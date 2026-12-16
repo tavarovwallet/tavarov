@@ -286,6 +286,7 @@ async function main(){
     if (fs.existsSync(file)) throw new Error(file + ' already exists: not overwriting a key');
     const pw = process.env.TRON_KEYSTORE_PASSWORD || await askHidden('New keystore password (12+ characters): ');
     if (pw.length < 12) throw new Error('password too short');
+    if (!process.env.TRON_KEYSTORE_PASSWORD && (await askHidden('Same password again: ')) !== pw) throw new Error('the two passwords differ: nothing saved');
     const w = E.Wallet.createRandom();
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, await w.encrypt(pw), { mode: 0o600 });
