@@ -327,10 +327,37 @@ export const txt = lang => T[lang] || T.en;
 /* ---------- уведомления, которые шлёт таймер ---------- */
 
 /* Счёт оплачен. rec — запись счёта API v1 с полем tg (номер чата). */
+/* Строчка про заказ Shopify в «Оплачено»: отметили сами или что делать. */
+function shopLine(rec){
+  const md = rec.md || {};
+  if (md.source !== 'shopify') return '';
+  const ru = (rec.tl || 'ru') !== 'en';
+  const n = esc(md.o || '');
+  const sp = rec.sp || { why: 'manual' };
+  const T = ru ? {
+    marked: '🛍 Заказ ' + n + ' в Shopify отмечен оплаченным — ничего делать не нужно.',
+    already: '🛍 Заказ ' + n + ' в Shopify уже был отмечен оплаченным.',
+    amount: '⚠️ Сумма не совпадает с заказом ' + n + ' в Shopify, поэтому заказ <b>не</b> отмечен. Сверьте сумму и, если всё верно, отметьте вручную: Collect payment → Mark as paid.',
+    cancelled: '⚠️ Заказ ' + n + ' в Shopify отменён — оплату не отмечаю. Решите с покупателем: отправить товар или вернуть деньги.',
+    not_found: '⚠️ Заказ ' + n + ' не нашёлся в Shopify — отметьте вручную: Collect payment → Mark as paid.',
+    manual: '🛍 Отметьте заказ ' + n + ' в Shopify: Collect payment → Mark as paid. Чтобы это делалось само — /shopify_auto',
+    fail: '⚠️ Не получилось отметить заказ ' + n + ' в Shopify — отметьте вручную: Collect payment → Mark as paid. Проверить подключение: /shopify_auto'
+  } : {
+    marked: '🛍 Order ' + n + ' is marked as paid in Shopify — nothing to do.',
+    already: '🛍 Order ' + n + ' was already marked as paid in Shopify.',
+    amount: '⚠️ The amount does not match order ' + n + ' in Shopify, so the order was <b>not</b> marked. Check the amount and, if it is right, mark it by hand: Collect payment → Mark as paid.',
+    cancelled: '⚠️ Order ' + n + ' is cancelled in Shopify, so I did not mark it. Decide with the customer: ship it or refund.',
+    not_found: '⚠️ Order ' + n + ' was not found in Shopify — mark it by hand: Collect payment → Mark as paid.',
+    manual: '🛍 Mark order ' + n + ' as paid in Shopify: Collect payment → Mark as paid. To make this automatic: /shopify_auto',
+    fail: '⚠️ Could not mark order ' + n + ' in Shopify — mark it by hand: Collect payment → Mark as paid. Check the connection: /shopify_auto'
+  };
+  return '\n\n' + (T[sp.why] || (sp.ok ? T.marked : T.fail));
+}
+
 export async function notifyPaid(env, rec){
   const L = txt(rec.tl || 'ru');
   const p = rec.pay || {};
-  const text = L.paid(rec.a, rec.c, rec.i, p.got || null, p.tx || null, !!p.late, rec.net || 'bnb');
+  const text = L.paid(rec.a, rec.c, rec.i, p.got || null, p.tx || null, !!p.late, rec.net || 'bnb') + shopLine(rec);
   const r = await tgCall(env, 'sendMessage', { chat_id: rec.tg, text, parse_mode: 'HTML',
     disable_web_page_preview: true, reply_markup: appButtons(L, 'open') });
   /* 403 — человек заблокировал бота: повторять бессмысленно, считаем доставленным. */

@@ -35,6 +35,7 @@ import { readBoundedBody } from '../_bounded-body.js';
 import { recordInvoiceStat, recordChainPaid } from '../_admin-events.js';
 import { syncAdminInvoice } from '../_admin-history.js';
 import { notifyPaid, notifyProblem } from '../_tg.js';
+import { markOrderPaid } from '../_shopify.js';
 import { scanReferrals, readPartner, partnerView } from '../_ref.js';
 import { partnerSolMerchants } from '../_solref.js';
 import { SOL, SOLNETS, solCheckInvoice, isSolWallet } from '../_sol.js';
@@ -627,6 +628,18 @@ async function deliver(env, rec, origin){
      продавца. Вебхук кабинета для таких счетов не шлём: у магазина с
      сайтом нет такого заказа, и «оплачено» по нему его бы только сбило. */
   let res;
+  /* Заказ Shopify: если продавец подключил магазин (/shopify auto) —
+     отметить заказ оплаченным до сообщения, чтобы в «Оплачено» сразу
+     сказать, получилось ли. Пробуем один раз: повтор сообщения после
+     сбоя Telegram второй раз заказ не трогает. */
+  if (rec.tg && rec.md && rec.md.source === 'shopify' && rec.md.sh && !rec.sp){
+    let sp;
+    try{
+      const m = await kvGet(env, 'tg:shop:' + rec.md.sh);
+      sp = m && m.api ? await markOrderPaid(env, m.api, rec.md) : { ok: false, why: 'manual' };
+    } catch(e){ sp = { ok: false, why: 'error' }; }
+    rec.sp = { ok: !!sp.ok, why: sp.why || '', at: sec() };
+  }
   if (rec.tg) res = await notifyPaid(env, rec);
   else res = await sendWebhook(await kvGet(env, kAcct(rec.w)), paidEvent(rec, origin));
   const wh = rec.wh || { n: 0 };
@@ -639,13 +652,15 @@ async function deliver(env, rec, origin){
   rec.wh = wh;
   return wh.next;
 }
+/* Для проверок (audit/t119): та же доставка «оплачено», без сети. */
+export const deliverPaidForTest = (env, rec) => deliver(env, rec, 'https://wallet.tavarov.com');
 const webhookDone = rec => !!(rec.wh && (rec.wh.ok || rec.wh.none || rec.wh.dead));
 
 /* Обновить счёт по сети и, если он только что стал оплаченным (или вебхук
    ждёт повтора, и время пришло), сообщить магазину. */
 async function refresh(env, rec, origin, opts){
   const o = opts || {};
-  const before = JSON.stringify([rec.st || 'pending', rec.pay || null, rec.wh || null, rec.tgw || 0]);
+  const before = JSON.stringify([rec.st || 'pending', rec.pay || null, rec.wh || null, rec.tgw || 0, rec.sp || null]);
   const chain = await readChain(env, rec, o.log);
   if (chain.st){ rec.st = chain.st; rec.pay = chain.pay; }
   if (rec.tg && (rec.st === 'underpaid' || rec.st === 'wrong_currency') && !rec.tgw){
@@ -662,7 +677,7 @@ async function refresh(env, rec, origin, opts){
   else if (rec.st === 'paid' && !webhookDone(rec) && (o.force || !(rec.wh && rec.wh.next > sec())))
     retryAt = await deliver(env, rec, origin);
   else if (rec.st === 'paid' && rec.wh && rec.wh.next) retryAt = rec.wh.next;
-  const after = JSON.stringify([rec.st || 'pending', rec.pay || null, rec.wh || null, rec.tgw || 0]);
+  const after = JSON.stringify([rec.st || 'pending', rec.pay || null, rec.wh || null, rec.tgw || 0, rec.sp || null]);
   if (after !== before) {
     await kvPut(env, kInv(rec.h), rec, INV_TTL);
     if (chain.st) await syncAdminInvoice(env, rec);
@@ -1016,7 +1031,7 @@ export async function createTgInvoice(env, o){
   const now = o.ct || sec();
   if (o.h && !okHash(o.h)) return null;
   const rec = { h: o.h || randomHex32(), w: checksumAddress(o.w), mode: 'live', net, a: fmtUnits(units, tk.d), c,
-                o: '', i: o.i || '', n: o.n || '', r: '', md: { source: o.src || 'telegram' },
+                o: '', i: o.i || '', n: o.n || '', r: '', md: Object.assign({}, o.md || {}, { source: o.src || 'telegram' }),
                 /* pl: язык страницы оплаты. Пусто — страница возьмёт язык браузера покупателя
                    (магазин Shopify: покупатель не тот, кто пишет боту). */
                 l: o.pl !== undefined ? String(o.pl) : (o.tl === 'en' ? 'en' : 'ru'),

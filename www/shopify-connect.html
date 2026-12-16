@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Connect Shopify — Tavarov Pay</title>
+<link rel="icon" href="/tg-icon.png">
+<style>
+/* Подключение магазина Shopify (16.12.2026): продавец создаёт своё
+   приложение в панели разработчика Shopify и вставляет сюда два ключа.
+   Ссылка сюда — из бота (/shopify_auto), подписана и живёт 30 минут;
+   данные ссылки лежат после решётки и на сервер в журнал не попадают. */
+:root{--bg:#F7F2FE;--card:#fff;--label:#1C1330;--l2:rgba(48,33,79,.74);--l3:rgba(48,33,79,.5);--sep:rgba(90,60,150,.16);
+--accent:#4B1FE8;--ok:#0E8A4F;--err:#C2261C;--font:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,Roboto,sans-serif;--mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace}
+@media (prefers-color-scheme: dark){:root{--bg:#140B2B;--card:#20153D;--label:#fff;--l2:rgba(235,225,255,.76);--l3:rgba(235,225,255,.5);--sep:rgba(190,160,255,.18);--accent:#8B5CF6;--ok:#3DD68C;--err:#FF7A70}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--label);font-family:var(--font);font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased}
+.wrap{max-width:640px;margin:0 auto;padding:22px 18px 60px}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.brand{font-weight:750;display:flex;gap:9px;align-items:center}.brand svg{width:26px;height:26px}
+.lang button{border:1px solid var(--sep);background:var(--card);color:var(--l2);border-radius:8px;padding:4px 9px;font-weight:650;cursor:pointer;margin-left:4px}
+.lang button[aria-pressed="true"]{color:var(--label);border-color:var(--accent)}
+h1{font-size:26px;line-height:1.2;margin:6px 0 8px;letter-spacing:-.01em}
+.lead{color:var(--l2);margin:0 0 18px}
+ol.steps{list-style:none;padding:0;margin:0 0 18px;counter-reset:s}
+ol.steps>li{counter-increment:s;background:var(--card);border:1px solid var(--sep);border-radius:14px;padding:14px 16px 14px 52px;margin-bottom:10px;position:relative;color:var(--l2)}
+ol.steps>li:before{content:counter(s);position:absolute;left:14px;top:13px;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-weight:750;font-size:14px;display:flex;align-items:center;justify-content:center}
+ol.steps b{color:var(--label)}
+code{font-family:var(--mono);font-size:14px;background:rgba(124,58,237,.12);padding:1px 6px;border-radius:6px;color:var(--label);word-break:break-all}
+.copy{border:0;background:var(--accent);color:#fff;border-radius:7px;font-size:12.5px;font-weight:700;padding:3px 9px;margin-left:6px;cursor:pointer;vertical-align:1px}
+a{color:var(--accent)}
+form{background:var(--card);border:1px solid var(--sep);border-radius:16px;padding:18px}
+label{display:block;font-weight:700;margin:0 0 6px}
+.hint{color:var(--l3);font-size:14px;margin:-2px 0 8px}
+input{width:100%;font:inherit;font-family:var(--mono);font-size:15px;padding:12px;border-radius:11px;border:1px solid var(--sep);background:var(--bg);color:var(--label);margin-bottom:14px}
+input:focus{outline:2px solid var(--accent);outline-offset:1px}
+button.main{width:100%;font:inherit;font-weight:750;font-size:17px;padding:14px;border:0;border-radius:13px;background:var(--accent);color:#fff;cursor:pointer}
+button.main[disabled]{opacity:.6;cursor:default}
+.msg{margin-top:14px;padding:12px 14px;border-radius:12px;font-weight:600}
+.msg.err{background:rgba(194,38,28,.10);color:var(--err)}
+.msg.ok{background:rgba(14,138,79,.12);color:var(--ok)}
+.note{color:var(--l3);font-size:14px;margin-top:16px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand"><svg viewBox="0 0 120 120" aria-hidden="true"><path d="M33 22a48 48 0 0 0 0 76M87 22a48 48 0 0 1 0 76" fill="none" stroke="#9875F5" stroke-width="16" stroke-linecap="round"/><circle cx="60" cy="60" r="19" fill="#9875F5"/></svg>Tavarov Pay</div>
+    <div class="lang"><button type="button" data-l="en">EN</button><button type="button" data-l="ru">RU</button></div>
+  </div>
+
+  <div id="bad" class="msg err hidden" data-t="badLink"></div>
+
+  <div id="main">
+    <h1 data-t="title"></h1>
+    <p class="lead" data-t="lead"></p>
+    <ol class="steps">
+      <li data-t="s1"></li>
+      <li data-t="s2"></li>
+      <li data-t="s3"></li>
+      <li data-t="s4"></li>
+      <li data-t="s5"></li>
+    </ol>
+    <form id="f" autocomplete="off">
+      <label for="shop" data-t="fShop"></label>
+      <p class="hint" data-t="fShopHint"></p>
+      <input id="shop" name="shop" spellcheck="false" autocapitalize="off" placeholder="mystore.myshopify.com" required>
+      <label for="cid">Client ID</label>
+      <input id="cid" name="cid" spellcheck="false" autocapitalize="off" required>
+      <label for="secret">Client secret</label>
+      <input id="secret" name="secret" type="password" spellcheck="false" autocapitalize="off" required>
+      <button class="main" id="go" type="submit" data-t="go"></button>
+      <div id="msg" class="msg hidden" role="status"></div>
+    </form>
+    <p class="note" data-t="note"></p>
+  </div>
+</div>
+<script>
+const T = {
+  en: {
+    title: 'Mark Shopify orders as paid automatically',
+    lead: 'Create a small app for your own shop once and paste two keys below. About 10 minutes. The app can only see orders and mark them paid.',
+    s1: 'Open <a href="https://dev.shopify.com/dashboard" target="_blank" rel="noopener noreferrer">dev.shopify.com/dashboard</a> and sign in with the Shopify account that owns the shop. (Or in the Shopify admin: <b>Settings → Apps → Develop apps → Build apps in Dev Dashboard</b>.)',
+    s2: 'Press <b>Apps → Create app → Start from Dev Dashboard</b>. Name it <code>Tavarov Pay</code> and press <b>Create</b>.',
+    s3: 'On the <b>Versions</b> page leave the suggested App URL. In <b>Scopes</b> enter <code>read_orders,write_orders</code><button type="button" class="copy" data-copy="read_orders,write_orders">Copy</button> and press <b>Release</b>.',
+    s4: 'Open the app, press <b>Install app</b> in the <b>Installs</b> card, choose your shop and press <b>Install</b>.',
+    s5: 'Open <b>App settings</b>. In <b>Credentials</b> copy the <b>Client ID</b> and <b>Client secret</b> and paste them below.',
+    fShop: 'Shop address',
+    fShopHint: 'Copy it from the address bar of your Shopify admin, e.g. admin.shopify.com/store/mystore, or mystore.myshopify.com.',
+    go: 'Connect', going: 'Checking with Shopify…',
+    ok: '✅ Connected: %s. Go back to Telegram — the bot has sent you a message. You can close this page.',
+    note: 'We store the secret encrypted and use it only to find the order and mark it paid. To disconnect, send /shopify_off to the bot or delete the app in Shopify.',
+    badLink: 'This link has expired or is incomplete. Send /shopify_auto to the bot to get a new one.',
+    copied: 'Copied',
+    e: {
+      link: 'This link has expired. Send /shopify_auto to the bot to get a new one.',
+      shop_format: 'I could not read the shop address. Copy it from your Shopify admin address bar (admin.shopify.com/store/…) or use …myshopify.com.',
+      shop: 'No Shopify shop was found at this address. Check the address: it must be the …myshopify.com one, not your own domain.',
+      creds_format: 'The Client ID or Client secret does not look right. Copy both again from App settings → Credentials.',
+      creds: 'Shopify did not accept the Client ID or Client secret. Copy both again from App settings → Credentials (step 5).',
+      org: 'Shopify refused: the app is not installed in this shop yet (step 4), or it was created under a different account than the shop.',
+      scopes: 'The app has no access to orders. In step 3 add read_orders,write_orders, press Release, then update the app in your shop (step 4).',
+      network: 'Shopify did not answer. Try again in a minute.',
+      busy: 'Too many attempts. Try again in 10 minutes.',
+      other: 'Something went wrong. Try again, and if it repeats, write to the bot.'
+    }
+  },
+  ru: {
+    title: 'Заказы в Shopify будут отмечаться оплаченными сами',
+    lead: 'Один раз создайте маленькое приложение для своего магазина и вставьте ниже два ключа. Минут 10. Приложение видит только заказы и может только отметить оплату.',
+    s1: 'Откройте <a href="https://dev.shopify.com/dashboard" target="_blank" rel="noopener noreferrer">dev.shopify.com/dashboard</a> и войдите аккаунтом Shopify, которому принадлежит магазин. (Или в админке Shopify: <b>Settings → Apps → Develop apps → Build apps in Dev Dashboard</b>.)',
+    s2: 'Нажмите <b>Apps → Create app → Start from Dev Dashboard</b>. Название — <code>Tavarov Pay</code>, затем <b>Create</b>.',
+    s3: 'На странице <b>Versions</b> адрес App URL оставьте как есть. В поле <b>Scopes</b> впишите <code>read_orders,write_orders</code><button type="button" class="copy" data-copy="read_orders,write_orders">Копировать</button> и нажмите <b>Release</b>.',
+    s4: 'Откройте приложение, в блоке <b>Installs</b> нажмите <b>Install app</b>, выберите свой магазин и нажмите <b>Install</b>.',
+    s5: 'Откройте <b>App settings</b>. В блоке <b>Credentials</b> скопируйте <b>Client ID</b> и <b>Client secret</b> и вставьте ниже.',
+    fShop: 'Адрес магазина',
+    fShopHint: 'Скопируйте из адресной строки админки Shopify, например admin.shopify.com/store/mystore, или mystore.myshopify.com.',
+    go: 'Подключить', going: 'Проверяю в Shopify…',
+    ok: '✅ Подключено: %s. Вернитесь в Telegram — бот прислал сообщение. Эту страницу можно закрыть.',
+    note: 'Секрет храним зашифрованным и используем только для того, чтобы найти заказ и отметить оплату. Отключить: /shopify_off в боте или удалите приложение в Shopify.',
+    badLink: 'Ссылка устарела или неполная. Отправьте боту /shopify_auto — пришлю новую.',
+    copied: 'Скопировано',
+    e: {
+      link: 'Ссылка устарела. Отправьте боту /shopify_auto — пришлю новую.',
+      shop_format: 'Не понял адрес магазина. Скопируйте его из адресной строки админки Shopify (admin.shopify.com/store/…) или вставьте …myshopify.com.',
+      shop: 'По этому адресу магазин Shopify не найден. Нужен адрес вида …myshopify.com, а не ваш собственный домен.',
+      creds_format: 'Client ID или Client secret выглядят неправильно. Скопируйте оба ещё раз: App settings → Credentials.',
+      creds: 'Shopify не принял Client ID или Client secret. Скопируйте оба ещё раз: App settings → Credentials (шаг 5).',
+      org: 'Shopify отказал: приложение ещё не установлено в этот магазин (шаг 4) или создано под другим аккаунтом, не тем, что у магазина.',
+      scopes: 'У приложения нет доступа к заказам. На шаге 3 впишите read_orders,write_orders, нажмите Release и обновите приложение в магазине (шаг 4).',
+      network: 'Shopify не ответил. Попробуйте через минуту.',
+      busy: 'Слишком много попыток. Попробуйте через 10 минут.',
+      other: 'Что-то пошло не так. Попробуйте ещё раз, а если повторится — напишите боту.'
+    }
+  }
+};
+const hash = new URLSearchParams(location.hash.slice(1));
+const K = hash.get('k') || '';
+let L = hash.get('lang') === 'ru' ? 'ru' : (hash.get('lang') === 'en' ? 'en' : ((navigator.language || 'en').slice(0, 2) === 'ru' ? 'ru' : 'en'));
+const $ = id => document.getElementById(id);
+function apply(){
+  document.documentElement.lang = L;
+  document.querySelectorAll('[data-t]').forEach(el => { el.innerHTML = T[L][el.dataset.t]; });
+  document.querySelectorAll('.lang button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === L)));
+  bindCopy();
+}
+function bindCopy(){
+  document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
+    try{ await navigator.clipboard.writeText(b.dataset.copy); const was = b.textContent; b.textContent = T[L].copied; setTimeout(() => b.textContent = was, 1500); } catch(e){}
+  });
+}
+document.querySelectorAll('.lang button').forEach(b => b.onclick = () => { L = b.dataset.l; apply(); });
+apply();
+const okK = /^[0-9a-f]{24}\.\d{9,11}\.[0-9a-f]{32}$/.test(K);
+if (!okK || parseInt(K.split('.')[1], 10) * 1000 < Date.now()){ $('bad').classList.remove('hidden'); $('f').classList.add('hidden'); }
+function show(kind, text){ const m = $('msg'); m.className = 'msg ' + kind; m.textContent = text; }
+$('f').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const go = $('go');
+  go.disabled = true; go.textContent = T[L].going; $('msg').className = 'msg hidden';
+  try{
+    const r = await fetch('/api/tg/shop/' + K.split('.')[0] + '/connect', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ k: K, shop: $('shop').value, cid: $('cid').value, secret: $('secret').value }) });
+    let j = {}; try{ j = await r.json(); } catch(e){}
+    if (j.ok){
+      show('ok', T[L].ok.replace('%s', j.name || j.shop || ''));
+      $('secret').value = ''; go.classList.add('hidden');
+      try{ history.replaceState(null, '', location.pathname); } catch(e){}
+      return;
+    }
+    show('err', T[L].e[j.code] || T[L].e.other);
+  } catch(e){ show('err', T[L].e.network); }
+  go.disabled = false; go.textContent = T[L].go;
+});
+</script>
+</body></html>

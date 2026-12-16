@@ -24,6 +24,7 @@ import { SOL } from '../_sol.js';
 import { qrPng } from '../_qr.js';
 import { createTgInvoice, readTgInvoice, checkTgInvoice, checksumAddress, tgPayUrl, partnerInfo, TG_TTL } from '../v1/[[path]].js';
 import { overLimit } from '../_limit.js';
+import { normShop, sealSecret, shopToken, shopName, findOrder, outstanding } from '../_shopify.js';
 import { TG_CODE, kTgPend, kTgDon } from '../donate.js';
 
 const okAddr = v => /^0x[0-9a-fA-F]{40}$/.test(v || '');
@@ -346,6 +347,9 @@ async function onMessage(env, m){
     if (!arg){ u.step = 'sol'; await kvPut(env, kUser(chat), u); return send(env, chat, L.solAsk); }
     return saveSolAddress(env, chat, u, arg, L);
   }
+  if (cmd === 'shopify_auto' || (cmd === 'shopify' && /^auto$/i.test(arg))) return shopifyAuto(env, chat, u, L, lang);
+  if (cmd === 'shopify_off' || (cmd === 'shopify' && /^off$/i.test(arg))) return shopifyOff(env, chat, u, L, lang);
+  if (cmd === 'shopify_new') return shopifyCmd(env, chat, u, 'new', L, lang);
   if (cmd === 'shopify') return shopifyCmd(env, chat, u, arg, L, lang);
   if (cmd === 'list') return listInvoices(env, chat, u, L, lang);
   if (cmd === 'stats') return stats(env, chat, u, L, lang);
@@ -536,9 +540,10 @@ const SHOP_TXT = {
       '<b>2.</b> <b>Settings → Notifications → Customer notifications → Order confirmation → Edit code</b>. Найдите <code>{{ email_body }}</code> (поиск: Ctrl+F или ⌘F) и сразу после строки с ним вставьте код из следующего сообщения. Если такой строки нет — вставьте сразу после <code>&lt;body&gt;</code>. Нажмите <b>Save</b>.\n\n' +
       '<b>3.</b> Сделайте пробный заказ на 1–2 доллара, выберите «USDT / USDC» и оплатите по кнопке из письма. Сюда придёт «Оплачено».\n\n' +
       '<b>4.</b> Дальше так: пришло «Оплачено» — сверьте номер заказа и сумму и в заказе нажмите <b>Collect payment → Mark as paid</b>.\n\n' +
+      '⚡️ <b>Чтобы заказы отмечались оплаченными сами</b> — /shopify_auto (ещё минут 10, один раз).\n\n' +
       'Деньги приходят на ваш кошелёк в той сети, что выбрана в /network. Цены не в долларах (EUR, GBP…) пересчитываются в доллары по текущему курсу (с округлением вверх до цента), оплата — в USDT или USDC.' +
       (n ? '' : '\n\nНазвание магазина на странице оплаты: /name') +
-      '\nСсылка из кода утекла или больше не нужна — отправьте <code>/shopify new</code> (старая перестанет работать).\nПодробно: tavarov.com/en/shopify',
+      '\nСсылка из кода утекла или больше не нужна — /shopify_new (старая перестанет работать).\nПодробно: tavarov.com/en/shopify',
     renewed: '🔁 Выдана новая ссылка. Старая больше не работает — замените код в письме Shopify на этот:',
   },
   en: {
@@ -549,12 +554,95 @@ const SHOP_TXT = {
       '<b>2.</b> <b>Settings → Notifications → Customer notifications → Order confirmation → Edit code</b>. Find <code>{{ email_body }}</code> (Ctrl+F or ⌘F) and paste the code from the next message right after that line. If there is no such line, paste it right after <code>&lt;body&gt;</code>. Press <b>Save</b>.\n\n' +
       '<b>3.</b> Place a $1–2 test order, choose "USDT / USDC" and pay with the button in the email. You will get "Paid" here.\n\n' +
       '<b>4.</b> From then on: when "Paid" arrives, check the order number and amount, then open the order and press <b>Collect payment → Mark as paid</b>.\n\n' +
+      '⚡️ <b>To have orders marked as paid automatically</b>: /shopify_auto (about 10 more minutes, once).\n\n' +
       'The money goes to your wallet on the network set in /network. Prices in other currencies (EUR, GBP…) are converted to US dollars at the current daily rate (rounded up to the cent); the customer pays in USDT or USDC.' +
       (n ? '' : '\n\nShop name on the payment page: /name') +
-      '\nIf the link leaked or you no longer need it, send <code>/shopify new</code> (the old one stops working).\nDetails: tavarov.com/en/shopify',
+      '\nIf the link leaked or you no longer need it: /shopify_new (the old one stops working).\nDetails: tavarov.com/en/shopify',
     renewed: '🔁 New link issued. The old one no longer works — replace the code in your Shopify email with this one:',
   }
 };
+
+async function ensureShop(env, chat, u, lang, api){
+  const l = lang === 'ru' ? 'ru' : 'en';
+  if (!u.sh){
+    u.sh = hexRand(12);
+    const m = { c: chat, l, ct: now() };
+    if (api) m.api = api;
+    await kvPut(env, kShop(u.sh), m);
+    await kvPut(env, kUser(chat), u);
+    return m;
+  }
+  /* Язык уведомлений — тот, на котором продавец говорит с ботом сейчас. */
+  const m = (await kvGet(env, kShop(u.sh))) || { c: chat, l, ct: now() };
+  if (m.l !== l){ m.l = l; await kvPut(env, kShop(u.sh), m); }
+  return m;
+}
+
+/* Подключение магазина: ссылка на страницу с полями живёт 30 минут и
+   подписана ботом — подключить чужой магазин к чужому чату по ней нельзя. */
+const CONNECT_TTL = 1800;
+async function connectLink(env, sh, lang){
+  const d = sh + '.' + (now() + CONNECT_TTL);
+  return 'https://wallet.tavarov.com/shopify-connect#k=' + d + '.' + await linkSig(env, 'shop-connect:' + d) + '&lang=' + (lang === 'ru' ? 'ru' : 'en');
+}
+async function shopifyAuto(env, chat, u, L, lang){
+  if (!u || !u.w) return send(env, chat, L.needWallet + (lang === 'ru' ? '\n\nПотом снова отправьте /shopify_auto.' : '\n\nThen send /shopify_auto again.'), { reply_markup: appButtons(L, 'get') });
+  if (await chatLimited(env, chat, 'shopify', 10, 3600))
+    return send(env, chat, lang === 'ru' ? 'Слишком часто. Попробуйте через час.' : 'Too many attempts. Try again in an hour.');
+  const m = await ensureShop(env, chat, u, lang, null);
+  const url = await connectLink(env, u.sh, lang);
+  const ru = lang === 'ru';
+  const on = m.api && m.api.shop;
+  const text = on
+    ? (ru ? '⚡️ Магазин <b>' + esc(m.api.name || m.api.shop) + '</b> подключён: оплаченные заказы отмечаются в Shopify сами.\n\nПодключить другой магазин или новые ключи — по кнопке (ссылка работает 30 минут). Отключить: /shopify_off'
+          : '⚡️ Shop <b>' + esc(m.api.name || m.api.shop) + '</b> is connected: paid orders are marked in Shopify automatically.\n\nTo connect another shop or new keys, use the button (the link works for 30 minutes). Disconnect: /shopify_off')
+    : (ru ? '⚡️ <b>Заказы будут отмечаться оплаченными сами.</b>\n\nВ Shopify нужно один раз создать маленькое приложение для своего магазина и вставить два ключа на нашей странице — там всё по шагам, минут 10. Доступ — только к заказам: найти заказ и отметить оплату.\n\nСначала сделайте /shopify, если ещё не делали. Ссылка работает 30 минут.'
+          : '⚡️ <b>Orders will be marked as paid automatically.</b>\n\nIn Shopify you create a small app for your own shop once and paste two keys on our page — step by step, about 10 minutes. Access is to orders only: find the order and mark it paid.\n\nDo /shopify first if you have not yet. The link works for 30 minutes.');
+  return send(env, chat, text, { reply_markup: { inline_keyboard: [[{ text: on ? (ru ? 'Подключить заново' : 'Reconnect') : (ru ? 'Подключить магазин' : 'Connect my shop'), url }]] } });
+}
+async function shopifyOff(env, chat, u, L, lang){
+  const ru = lang === 'ru';
+  const m = u && u.sh ? await kvGet(env, kShop(u.sh)) : null;
+  if (!m || !m.api) return send(env, chat, ru ? 'Магазин и так не подключён. Кнопка в письме работает, заказы отмечаются вручную.' : 'No shop is connected. The email button works; orders are marked by hand.');
+  delete m.api;
+  await kvPut(env, kShop(u.sh), m);
+  return send(env, chat, ru ? '🔌 Магазин отключён, ключи удалены. Кнопка в письме работает как раньше, заказы отмечайте вручную. Удалите и приложение «Tavarov Pay» в Shopify: dev.shopify.com → Apps.'
+                            : '🔌 Shop disconnected, keys deleted. The email button keeps working; mark orders by hand. Also delete the "Tavarov Pay" app in Shopify: dev.shopify.com → Apps.');
+}
+
+const CONNECT_ERR = {
+  link: 'link', shop: 'shop', creds: 'creds', org: 'org', scopes: 'scopes', network: 'network'
+};
+/* Страница подключения прислала ключи. */
+async function shopConnect(request, env, sh){
+  if (await overLimit(request, env, 'tgshopc', 10, 600)) return json({ ok: false, code: 'busy' }, 429);
+  let b = null;
+  try{ const t = await request.text(); if (t.length > 4096) throw 0; b = JSON.parse(t); } catch(e){ return json({ ok: false, code: 'bad' }, 400); }
+  const k = String(b && b.k || '').split('.');
+  if (k.length !== 3 || k[0] !== sh || !okShopId(sh) || !/^\d{9,11}$/.test(k[1]) || !/^[0-9a-f]{32}$/.test(k[2]) ||
+      !safeEqual(k[2], await linkSig(env, 'shop-connect:' + k[0] + '.' + k[1])) || parseInt(k[1], 10) < now())
+    return json({ ok: false, code: 'link' }, 403);
+  const m = await kvGet(env, kShop(sh));
+  if (!m) return json({ ok: false, code: 'link' }, 403);
+  const shop = normShop(b.shop);
+  const cid = String(b.cid || '').trim(), secret = String(b.secret || '').trim();
+  if (!shop) return json({ ok: false, code: 'shop_format' }, 400);
+  if (!/^[A-Za-z0-9_-]{16,80}$/.test(cid) || !/^[A-Za-z0-9_-]{16,120}$/.test(secret) || cid === secret) return json({ ok: false, code: 'creds_format' }, 400);
+  const api = { shop, cid, secret };
+  const t = await shopToken(env, api, true);
+  if (!t.ok) return json({ ok: false, code: CONNECT_ERR[t.why] || 'other', missing: t.missing || [], detail: t.why }, 400);
+  const nm = await shopName(env, api);
+  if (!nm.ok) return json({ ok: false, code: CONNECT_ERR[nm.why] || 'other', detail: nm.why }, 400);
+  m.api = { shop, cid, enc: await sealSecret(env, secret), name: cleanMemo(nm.name, 64), ct: now() };
+  await kvPut(env, kShop(sh), m);
+  const ru = m.l === 'ru';
+  try{
+    await send(env, String(m.c), ru
+      ? '✅ Магазин <b>' + esc(m.api.name || shop) + '</b> подключён. Теперь оплаченные заказы отмечаются в Shopify сами, а в «Оплачено» я напишу, что заказ отмечен.\n\nСделайте пробный заказ на 1–2 доллара, чтобы увидеть это. Отключить: /shopify_off'
+      : '✅ Shop <b>' + esc(m.api.name || shop) + '</b> is connected. Paid orders are now marked in Shopify automatically, and the "Paid" message will say so.\n\nPlace a $1–2 test order to see it. Disconnect: /shopify_off');
+  } catch(e){}
+  return json({ ok: true, name: m.api.name || shop, shop });
+}
 
 async function shopifyCmd(env, chat, u, arg, L, lang){
   if (!u || !u.w) return send(env, chat, L.needWallet + (lang === 'ru' ? '\n\nПотом снова отправьте /shopify — пришлю инструкцию и код.' : '\n\nThen send /shopify again and I will send the steps and the code.'), { reply_markup: appButtons(L, 'get') });
@@ -562,17 +650,15 @@ async function shopifyCmd(env, chat, u, arg, L, lang){
   const renew = /^(new|новая|новый)$/i.test(arg);
   if (await chatLimited(env, chat, 'shopify', 10, 3600))
     return send(env, chat, lang === 'ru' ? 'Слишком часто. Попробуйте через час.' : 'Too many attempts. Try again in an hour.');
-  if (renew && u.sh){ await env.TILL.delete(kShop(u.sh)); delete u.sh; }
-  if (!u.sh){
-    u.sh = hexRand(12);
-    await kvPut(env, kShop(u.sh), { c: chat, l: lang === 'ru' ? 'ru' : 'en', ct: now() });
-    await kvPut(env, kUser(chat), u);
-  } else {
-    /* Язык уведомлений — тот, на котором продавец говорит с ботом сейчас. */
-    const m = await kvGet(env, kShop(u.sh));
-    const l = lang === 'ru' ? 'ru' : 'en';
-    if (m && m.l !== l){ m.l = l; await kvPut(env, kShop(u.sh), m); }
+  let keep = null;
+  if (renew && u.sh){
+    /* Новая ссылка — подключение к магазину (если было) переезжает к ней:
+       утекла ссылка, а не ключ магазина. */
+    const old = await kvGet(env, kShop(u.sh));
+    keep = old && old.api ? old.api : null;
+    await env.TILL.delete(kShop(u.sh)); delete u.sh;
   }
+  await ensureShop(env, chat, u, lang, keep);
   if (renew) await send(env, chat, S.renewed);
   else await send(env, chat, S.steps(u.n));
   return send(env, chat, '<pre>' + esc(shopSnippet(u.sh)) + '</pre>');
@@ -607,7 +693,9 @@ const SHOP_PAGE = {
   gone: 'This payment link is no longer active. Please contact the shop.',
   fx: 'We could not get the exchange rate right now. Please try again in a minute.',
   range: 'This amount cannot be paid with USDT or USDC here. Please contact the shop.',
-  busy: 'Too many requests, please try again in a few minutes.'
+  busy: 'Too many requests, please try again in a few minutes.',
+  paid: 'This order is already paid. Thank you!',
+  cancelled: 'This order was cancelled. Please contact the shop.'
 };
 const cents2 = n => (Math.floor(n / 100)) + '.' + String(n % 100).padStart(2, '0');
 
@@ -625,21 +713,47 @@ async function shop(request, env, sh){
   if (!m || !/^\d{1,16}$/.test(String(m.c))) return page('Tavarov Pay', SHOP_PAGE.gone, 404);
   const u = await kvGet(env, kUser(String(m.c)));
   if (!u || !u.w || u.sh !== sh) return page('Tavarov Pay', SHOP_PAGE.gone, 404);
-  const cents = parseInt(t, 10);
+  /* Магазин подключён — сумму и валюту берём из самого заказа, а не из
+     ссылки: поправить их в ссылке тогда бесполезно. Shopify не ответил —
+     берём из ссылки, а сверка перед отметкой «оплачен» всё равно будет. */
+  let T = t, C = cur, oid = '';
+  if (m.api){
+    let f = null;
+    try{ f = await findOrder(env, m.api, order); } catch(e){}
+    if (f && f.ok){
+      const o = f.order;
+      if (o.displayFinancialStatus === 'PAID') return page('Tavarov Pay', SHOP_PAGE.paid, 200);
+      if (o.cancelledAt) return page('Tavarov Pay', SHOP_PAGE.cancelled, 400);
+      const out = outstanding(o)[0];
+      if (out){
+        if (out.t <= 0) return page('Tavarov Pay', SHOP_PAGE.paid, 200);
+        T = String(out.t); C = out.c; oid = o.id;
+      }
+    }
+  }
+  let hh = h;
+  if (T !== t || C !== cur){
+    hh = '0x' + await sha256hex('tg-shop:' + sh + ':' + order + ':' + T + ':' + C);
+    const again = await readTgInvoice(env, hh);
+    if (again) return Response.redirect(tgPayUrl(again.rec), 302);
+  }
+  const cents = parseInt(T, 10);
+  const curX = C;
   let usd = cents;
-  if (cur !== 'USD'){
-    const r = await fxRate(cur);
+  if (curX !== 'USD'){
+    const r = await fxRate(curX);
     if (!r) return page('Tavarov Pay', SHOP_PAGE.fx, 503);
     /* Вверх до цента: недоплата из-за округления продавцу не нужна. */
     usd = Math.ceil(cents * r - 1e-7);
   }
   if (!(usd >= 50 && usd <= 10000000)) return page('Tavarov Pay', SHOP_PAGE.range, 400);
-  const memo = 'Shopify ' + order + (cur !== 'USD' ? ' · ' + cents2(cents) + ' ' + cur : '');
+  const memo = 'Shopify ' + order + (curX !== 'USD' ? ' · ' + cents2(cents) + ' ' + curX : '');
   const net = userNet(u) === 'solana' && !okSolWallet(u.sw) ? 'bnb' : userNet(u);
   const made = await createTgInvoice(env, { w: u.w, a: cents2(usd), c: 'USDT', i: cleanMemo(memo, 64), n: u.n || '',
-    tl: m.l === 'ru' ? 'ru' : 'en', pl: '', chat: String(m.c), h, src: 'shopify', net, sm: u.sw, ttl: SHOP_TTL });
+    tl: m.l === 'ru' ? 'ru' : 'en', pl: '', chat: String(m.c), h: hh, src: 'shopify', net, sm: u.sw, ttl: SHOP_TTL,
+    md: Object.assign({ sh, o: order, t: cents, c: curX }, oid ? { oid } : {}) });
   if (!made) return page('Tavarov Pay', SHOP_PAGE.bad, 400);
-  rememberInvoice(u, h);
+  rememberInvoice(u, hh);
   try{ await kvPut(env, kUser(String(m.c)), u); } catch(e){ /* счёт уже есть — уведомление дойдёт и без списка */ }
   return Response.redirect(made.url, 302);
 }
@@ -656,6 +770,7 @@ async function setup(env){
          { command: 'network', description: 'Сеть счетов: BNB, Ethereum, Base, Solana' },
          { command: 'ref', description: 'Партнёрская программа: 20% нашей комиссии' },
          { command: 'shopify', description: 'Оплата USDT в магазине Shopify' },
+         { command: 'shopify_auto', description: 'Shopify: заказы отмечаются оплаченными сами' },
          { command: 'wallet', description: 'Кошелёк для оплат' }, { command: 'name', description: 'Название на странице оплаты' },
          { command: 'help', description: 'Как пользоваться' }],
     en: [{ command: 'start', description: 'Start' }, { command: 'list', description: 'Recent invoices' },
@@ -663,6 +778,7 @@ async function setup(env){
          { command: 'network', description: 'Invoice network: BNB, Ethereum, Base, Solana' },
          { command: 'ref', description: 'Partner program: 20% of our fee' },
          { command: 'shopify', description: 'USDT payments in a Shopify store' },
+         { command: 'shopify_auto', description: 'Shopify: mark orders paid automatically' },
          { command: 'wallet', description: 'Wallet for payments' }, { command: 'name', description: 'Name on the payment page' },
          { command: 'help', description: 'How it works' }]
   };
@@ -693,6 +809,11 @@ export async function handle(request, env, waitUntil){
     if (!hasBot(env)) return page('Tavarov Pay', 'Not found', 404);
     try{ return await go(request, env); }
     catch(e){ console.log('tg go error', e && e.stack || e); return page('Tavarov Pay', 'Something went wrong, try again.', 500); }
+  }
+  if (parts[0] === 'shop' && parts[1] && parts[2] === 'connect' && !parts[3] && method === 'POST'){
+    if (!hasBot(env)) return json({ ok: false, code: 'other' }, 404);
+    try{ return await shopConnect(request, env, parts[1]); }
+    catch(e){ console.log('tg shop connect error', e && e.stack || e); return json({ ok: false, code: 'other' }, 500); }
   }
   if (parts[0] === 'shop' && parts[1] && !parts[2] && method === 'GET'){
     if (!hasBot(env)) return page('Tavarov Pay', 'Not found', 404);
