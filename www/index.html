@@ -1088,6 +1088,39 @@ input[type=number]{ -moz-appearance:textfield; appearance:textfield; }
 .don-tip .link-btn{ background:none; border:none; padding:0; margin-left:4px; font:inherit; font-weight:600; color:var(--accent); cursor:pointer; }
 #donGreet{ font-family:inherit; font-size:15px; min-height:88px; }
 
+/* Полоса сетей под кошельком вернулась (16.12.2026, по просьбе владельца):
+   ею быстрее переключаться, чем через кнопку сверху. Кнопка справа сверху
+   осталась — ею сеть меняют с любой вкладки. Сегмент с «шайбой», как до
+   28.11.2026; на узком экране имена короткие (BNB, ETH), чтобы не
+   обрезались. */
+#homeNets.netpills{ --n:4; --i:0; position:relative; display:grid; grid-template-columns:repeat(var(--n),1fr); gap:0;
+  padding:3px; margin:0 0 20px; border-radius:14px; background:var(--fill-2); overflow:visible; }
+#homeNets.netpills::before{ content:''; position:absolute; top:3px; bottom:3px; left:3px;
+  width:calc((100% - 6px) / var(--n)); border-radius:11px; background:var(--bg-grouped);
+  box-shadow:0 1px 2px rgba(14,14,22,.06), 0 4px 14px -6px rgba(14,14,22,.14);
+  transform:translateX(calc(var(--i) * 100%)); transition:transform .38s cubic-bezier(.3,.8,.25,1); }
+#homeNets .netpill{ position:relative; z-index:1; flex:none; min-width:0; display:flex; align-items:center; justify-content:center; gap:6px;
+  padding:9px 4px; border:none; border-radius:11px; background:none; font:inherit; color:var(--label-2); font-size:13px; font-weight:600; letter-spacing:-.015em;
+  white-space:nowrap; cursor:pointer; -webkit-tap-highlight-color:transparent; transition:color .25s ease; }
+#homeNets .netpill.active{ background:none; color:var(--label); }
+#homeNets .netpill .nn{ overflow:hidden; text-overflow:ellipsis; }
+#homeNets .netpill .ns{ display:none; }
+#homeNets .nl{ position:relative; width:16px; height:16px; flex:none; border-radius:50%; overflow:hidden; display:block;
+  filter:grayscale(1); opacity:.7; transition:filter .3s ease, opacity .3s ease, transform .3s ease; }
+#homeNets .nl svg{ display:block; width:100%; height:100%; }
+#homeNets .nl .coin-logo{ box-shadow:none; }
+#homeNets .netpill.active .nl{ filter:none; opacity:1; }
+#homeNets .netpill:active .nl{ transform:scale(.9); }
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) #homeNets.netpills::before{ background:rgba(255,255,255,.10); box-shadow:none; } }
+:root[data-theme="dark"] #homeNets.netpills::before{ background:rgba(255,255,255,.10); box-shadow:none; }
+@media (max-width:430px){
+  #homeNets .netpill{ gap:4px; padding:9px 2px; font-size:12.5px; letter-spacing:-.02em; }
+  #homeNets .nl{ width:14px; height:14px; }
+  #homeNets .netpill .nn{ display:none; }
+  #homeNets .netpill .ns{ display:inline; overflow:hidden; text-overflow:ellipsis; }
+}
+@media (max-width:340px){ #homeNets .nl{ display:none; } }
+@media (prefers-reduced-motion: reduce){ #homeNets.netpills::before{ transition:none; } }
 /* Сеть — кнопкой справа сверху (28.11.2026). Раньше под кошельком стояла
    полоса из пяти сетей: на телефоне «Ethereum» обрезался до «Ethere…», а
    полоса съедала место над суммой. Теперь сеть видна на любой вкладке, и
@@ -1410,6 +1443,7 @@ html.android .push-in, html.android .pop-in{ animation-duration:.2s; }
         </button>
       </div>
       <div class="notice notice-info hidden" id="solPathNote" role="status" style="text-align:left; margin:0 0 14px; cursor:pointer;" onclick="solPathNote(false)"><span data-i18n="kcba7f18a">Нашли ваши монеты Solana по адресу, как в Trust Wallet, и переключили кошелёк на него. Поменять можно в настройках.</span></div>
+      <div class="netpills hidden" id="homeNets" role="tablist" aria-label="Сеть" data-i18n-aria-label="k547743e8"></div>
       <div class="group group-pad hidden" id="netSingle">
         <div class="kv" style="margin:0;"><span data-i18n="kc897949f">Работаем в сети</span><b id="netSingleName">BNB Chain</b></div>
       </div>
@@ -6677,7 +6711,39 @@ function renderNetChip(){
   nm.textContent = netShortName(network);
   if (lg && lg.dataset.net !== network){ lg.innerHTML = netLogoHtml(network).replace(/^<span class="nl"[^>]*>|<\/span>$/g, ''); lg.dataset.net = network; }
 }
+/* Короткое имя для полосы на узком экране. */
+const NET_TINY = { bnb:'BNB', eth:'ETH', base:'Base', xlayer:'X Layer', solana:'Solana' };
+function renderHomeNets(){
+  const row = document.getElementById('homeNets');
+  if (!row) return;
+  const many = ENABLED_NETS.length > 1;
+  row.classList.toggle('hidden', !many);
+  if (!many) return;
+  if (row.dataset.built !== ENABLED_NETS.join(',')){
+    row.innerHTML = '';
+    ENABLED_NETS.forEach(n => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'netpill';
+      el.dataset.net = n;
+      el.setAttribute('role', 'tab');
+      el.innerHTML = netLogoHtml(n);
+      const nm = document.createElement('span');
+      nm.className = 'nn'; nm.textContent = NETWORKS[n].name;
+      const ns = document.createElement('span');
+      ns.className = 'ns'; ns.textContent = NET_TINY[n] || NETWORKS[n].name;
+      el.append(nm, ns);
+      el.onclick = () => switchNetwork(n);
+      row.appendChild(el);
+    });
+    row.dataset.built = ENABLED_NETS.join(',');
+  }
+  row.querySelectorAll('.netpill').forEach(el => { const on = el.dataset.net === network; el.classList.toggle('active', on); el.setAttribute('aria-selected', on ? 'true' : 'false'); });
+  row.style.setProperty('--n', ENABLED_NETS.length);
+  row.style.setProperty('--i', Math.max(0, ENABLED_NETS.indexOf(network)));
+}
 function renderNetPills(){
+  renderHomeNets();
   const pills = document.getElementById('netPills');
   const single = document.getElementById('netSingle');
   renderNetChip();
@@ -13938,7 +14004,7 @@ async function askPersistentStorage(){
 
 /* Номер сборки. Нужен ровно для одного: понять, ту ли версию человек
    смотрит. Без него на вопрос «а вы обновились?» ответить нечем. */
-const BUILD = '2026-11-28.4';   // 1.1.5: касса через страницу оплаты, Solana — выбор кошелька
+const BUILD = '2026-12-16.1';   // 1.1.5: касса через страницу оплаты, Solana — выбор кошелька
 /* Версия приложения — та же, что у Android-сборки (versionName). Её видно
    в подвале настроек; раньше там стояло «версия 1.0», вписанное прямо в
    перевод, и оно не менялось с выпусками. Номер сборки (дата) остаётся
