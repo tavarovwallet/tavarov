@@ -538,7 +538,7 @@ const SHOP_TXT = {
       '<b>4.</b> Дальше так: пришло «Оплачено» — сверьте номер заказа и сумму и в заказе нажмите <b>Collect payment → Mark as paid</b>.\n\n' +
       'Деньги приходят на ваш кошелёк в той сети, что выбрана в /network. Цены не в долларах (EUR, GBP…) пересчитываются в доллары по текущему курсу (с округлением вверх до цента), оплата — в USDT или USDC.' +
       (n ? '' : '\n\nНазвание магазина на странице оплаты: /name') +
-      '\nСсылка из кода утекла или больше не нужна — /shopify new (старая перестанет работать).\nПодробно: tavarov.com/en/shopify',
+      '\nСсылка из кода утекла или больше не нужна — отправьте <code>/shopify new</code> (старая перестанет работать).\nПодробно: tavarov.com/en/shopify',
     renewed: '🔁 Выдана новая ссылка. Старая больше не работает — замените код в письме Shopify на этот:',
   },
   en: {
@@ -551,7 +551,7 @@ const SHOP_TXT = {
       '<b>4.</b> From then on: when "Paid" arrives, check the order number and amount, then open the order and press <b>Collect payment → Mark as paid</b>.\n\n' +
       'The money goes to your wallet on the network set in /network. Prices in other currencies (EUR, GBP…) are converted to US dollars at the current daily rate (rounded up to the cent); the customer pays in USDT or USDC.' +
       (n ? '' : '\n\nShop name on the payment page: /name') +
-      '\nIf the link leaked or you no longer need it: /shopify new (the old one stops working).\nDetails: tavarov.com/en/shopify',
+      '\nIf the link leaked or you no longer need it, send <code>/shopify new</code> (the old one stops working).\nDetails: tavarov.com/en/shopify',
     renewed: '🔁 New link issued. The old one no longer works — replace the code in your Shopify email with this one:',
   }
 };
