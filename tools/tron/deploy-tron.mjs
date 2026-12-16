@@ -133,7 +133,7 @@ const loadState = f => { try{ return JSON.parse(fs.readFileSync(f, 'utf8')); } c
 const saveState = (f, st) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(st, null, 2) + '\n'); };
 const trx = sun => (Number(BigInt(sun)) / 1e6).toFixed(2) + ' TRX';
 
-async function waitInfo(call, txid, log){
+export async function waitInfo(call, txid, log){
   for (let i = 0; i < 60; i++){
     const info = await call('/wallet/gettransactioninfobyid', { value: txid });
     if (info && info.id){
@@ -147,7 +147,7 @@ async function waitInfo(call, txid, log){
   throw new Error('no answer about ' + txid + ' after 3 minutes; run "deploy" again later, it will check before sending anything');
 }
 
-async function constant(call, owner, contract, sig, params){
+export async function constant(call, owner, contract, sig, params){
   const r = await call('/wallet/triggerconstantcontract', { owner_address: owner, contract_address: contract,
     function_selector: sig, parameter: params || '', visible: false });
   if (!r || !r.result || r.result.result !== true || (r.transaction && r.transaction.ret && r.transaction.ret[0] && r.transaction.ret[0].ret === 'FAILED'))
@@ -257,10 +257,10 @@ export async function verify(cfg, call, st = loadState(cfg.stateFile), log = con
 }
 
 /* ---------- keystore and terminal ---------- */
-function askLine(q){
+export function askLine(q){
   return new Promise(res => { process.stdout.write(q); process.stdin.resume(); process.stdin.once('data', d => { process.stdin.pause(); res(String(d)); }); });
 }
-function askHidden(q){
+export function askHidden(q){
   return new Promise(res => {
     process.stdout.write(q);
     const stdin = process.stdin;

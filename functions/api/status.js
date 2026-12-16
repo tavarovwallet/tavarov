@@ -88,7 +88,9 @@ const NETS = {
   /* Nile, Tron's test network: free test TRX and test USDT
      (TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf), for checking the deploy. */
   tronNile:   { rpcs: ['https://nile.trongrid.io/jsonrpc'], tron: true,
-                pay: null, payOld: null, conf: 20, blockSeconds: 3, transferLookback: 1200, lookback: 1200,
+                /* Deployed 16 Dec 2026 with tools/tron/deploy-tron.mjs
+                   (TR7qMD43PyTbmqajZKYMbEbeJjH2WR1kdn). */
+                pay: '0xa62b8e44e178012ceda2be518c30245d313609f2', payOld: null, conf: 20, blockSeconds: 3, transferLookback: 1200, lookback: 1200,
                 tokens: { USDT: { a:'0xeca9bc828a3005b9a3b909f2cc5c2a54794de05f', d:6 } } }
 };
 const NET_KEYS = Object.keys(NETS);
