@@ -286,6 +286,7 @@ label, .lbl, .sec, .sum-row .k{ text-transform:none !important; letter-spacing:-
             <button type="button" data-v="eth">Ethereum</button>
             <button type="button" data-v="base">Base</button>
             <button type="button" data-v="solana">Solana</button>
+            <button type="button" data-v="tron" class="hidden">Tron</button>
           </div>
           <div id="netHint"></div>
         </div>
@@ -669,17 +670,36 @@ const SOL = (() => {
 </script>
 <script>
 const $ = id => document.getElementById(id);
-const NET_NAMES = { bnb:'BNB Chain', bnbTestnet:'BNB testnet', eth:'Ethereum', base:'Base', solana:'Solana' };
+const NET_NAMES = { bnb:'BNB Chain', bnbTestnet:'BNB testnet', eth:'Ethereum', base:'Base', solana:'Solana', tron:'Tron' };
+/* Tron (ветка tron): выключена, пока адрес контракта null; тот же адрес —
+   TRON_PAY в pay.html и tron.pay в functions/api/status.js. Hex: 0x и 20 байт. */
+const TRON_PAY = null;
 /* Сети, в которых эта страница выставляет счета. Только настоящие: см.
    пояснение в разметке выше — тестовая сеть здесь инструмент обмана. */
-const NETS = ['bnb', 'eth', 'base', 'solana'];
+const NETS = ['bnb', 'eth', 'base', 'solana'].concat(TRON_PAY ? ['tron'] : []);
 const NET = () => (NETS.includes($('net').value) ? $('net').value : 'bnb');
 const isSol = n => n === 'solana';
+const isTron = n => n === 'tron';
+/* Tron: адрес «T…». Вид проверяем здесь, контрольную сумму — при выставлении
+   счёта (tronChecksumOk): она считается асинхронно. */
+const TRON_RE = /^T[1-9A-HJ-NP-Za-km-z]{33}$/;
+async function tronChecksumOk(addr){
+  if (!TRON_RE.test(addr || '')) return false;
+  const A = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+  let n = 0n;
+  for (const ch of addr) n = n * 58n + BigInt(A.indexOf(ch));
+  const raw = new Uint8Array(25);
+  for (let i = 24; i >= 0; i--){ raw[i] = Number(n & 0xffn); n >>= 8n; }
+  if (n !== 0n || raw[0] !== 0x41) return false;
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', await crypto.subtle.digest('SHA-256', raw.slice(0, 21))));
+  return h[0] === raw[21] && h[1] === raw[22] && h[2] === raw[23] && h[3] === raw[24];
+}
 /* Кошелёк Solana — это точка на кривой. Адрес счёта монеты (его часто
    копируют из обозревателя по ошибке) на кривой не лежит, и оплата на него
    не соберётся: лучше сказать сразу, чем покупателю у прилавка. */
 function okWallet(n, v){
   v = String(v || '').trim();
+  if (isTron(n)) return TRON_RE.test(v);
   if (!isSol(n)) return /^0x[0-9a-fA-F]{40}$/.test(v);
   try{ return SOL.isAddress(v) && SOL.isOnCurve(SOL.b58dec(v, 32)); } catch(e){ return false; }
 }
@@ -689,12 +709,14 @@ function okWallet(n, v){
 const RPCS = {
   bnb:  ['https://bsc-rpc.publicnode.com', 'https://bsc-dataseed.binance.org'],
   eth:  ['https://ethereum-rpc.publicnode.com', 'https://eth.drpc.org'],
-  base: ['https://base-rpc.publicnode.com', 'https://mainnet.base.org']
+  base: ['https://base-rpc.publicnode.com', 'https://mainnet.base.org'],
+  tron: ['https://api.trongrid.io/jsonrpc']
 };
 const PAY = {
   bnb:  '0x1Fc681FA250A17e66B57B7150F2EeD4e71D1Ca35',
   eth:  '0x5046399643c387d93e1467bad3fd7edf3fb459da',
-  base: '0x5046399643c387d93e1467bad3fd7edf3fb459da'
+  base: '0x5046399643c387d93e1467bad3fd7edf3fb459da',
+  tron: TRON_PAY
 };
 /* В Base только USDC: USDT там перенесённый мостом, не от самой Tether. */
 const TOKENS = {
@@ -702,14 +724,16 @@ const TOKENS = {
           USDC:'0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d' },
   eth:  { USDT:'0xdAC17F958D2ee523a2206206994597C13D831ec7',
           USDC:'0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48' },
-  base: { USDC:'0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' }
+  base: { USDC:'0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' },
+  /* Tron: только USDT от Tether (TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t). */
+  tron: { USDT:'0xa614f803b6fd780986a42c78ec9c7f77e6ded13c' }
 };
 /* Знаков после запятой у монеты. Нужны, чтобы собрать код для кошелька:
    там сумма пишется не как «0.2», а целым числом мельчайших долей. На BNB
    Chain и USDT, и USDC восемнадцатизначные — не шестизначные, как привыкли
    те, кто до этого работал с Ethereum. Ошибиться здесь — значит показать
    покупателю сумму в миллиард раз больше или меньше. */
-const DECIMALS = { bnb: { USDT: 18, USDC: 18 }, eth: { USDT: 6, USDC: 6 }, base: { USDC: 6 } };
+const DECIMALS = { bnb: { USDT: 18, USDC: 18 }, eth: { USDT: 6, USDC: 6 }, base: { USDC: 6 }, tron: { USDT: 6 } };
 /* Сколько знаков после точки можно вписать в сумму: в Ethereum, Base и
    Solana у долларов шесть, и седьмой знак заплатить было бы нечем. */
 const AMOUNT_DEC = n => (n === 'bnb' ? 18 : 6);
@@ -787,6 +811,8 @@ const RU = {
   netHintSol:'Solana: USDC и USDT, платят из Phantom, Solflare или NoN Wallet. Нужен адрес кошелька Solana — не 0x. 1% удерживается в той же операции.',
   errWalletSol:'Впишите адрес кошелька Solana — 32–44 знака, без 0x (например, из Phantom). Именно кошелька, а не счёта монеты.',
   phWalletSol:'адрес Solana…',
+  netHintTron:'Tron: только USDT (TRC-20), платят из TronLink, Trust Wallet или OKX. Нужен адрес кошелька Tron — начинается на T. Покупатель платит комиссию сети в TRX.',
+  errWalletTron:'Впишите адрес кошелька Tron — 34 знака, начинается на T (например, из TronLink). Проверьте каждый знак: опечатка даёт чужой адрес.',
   qrHintSol:'Этот код читают Phantom, Solflare и NoN Wallet: покупатель сканирует и сразу подтверждает оплату, страница ему не нужна. Вам — сумма минус 1%, 1% удерживается в той же операции.',
   expired:'Срок счёта вышел. Выставьте новый.'
 };
@@ -855,6 +881,8 @@ const T = {
     netHintSol:'Solana: USDC and USDT, paid from Phantom, Solflare or NoN Wallet. You need a Solana wallet address — not 0x. The 1% is kept in the same operation.',
     errWalletSol:'Enter a Solana wallet address — 32 to 44 characters, no 0x (for example, from Phantom). The wallet itself, not a token account.',
     phWalletSol:'Solana address…',
+    netHintTron:'Tron: USDT (TRC-20) only, paid from TronLink, Trust Wallet or OKX. You need a Tron wallet address — it starts with T. The buyer pays the network fee in TRX.',
+    errWalletTron:'Enter a Tron wallet address — 34 characters, starts with T (for example, from TronLink). Check every character: a typo is someone else’s address.',
     qrHintSol:'This code is read by Phantom, Solflare and NoN Wallet: the buyer scans it and confirms the payment right away, with no page in between. You get the amount minus 1%; the 1% is kept in the same operation.',
     expired:'The invoice has expired. Create a new one.'
   },
@@ -920,6 +948,8 @@ const T = {
     netHintSol:'Solana: USDC y USDT, se paga desde Phantom, Solflare o NoN Wallet. Hace falta una dirección de monedero de Solana, no 0x. El 1% se descuenta en la misma operación.',
     errWalletSol:'Escriba la dirección de un monedero de Solana: de 32 a 44 caracteres, sin 0x (por ejemplo, de Phantom). La del monedero, no la de una cuenta de token.',
     phWalletSol:'dirección de Solana…',
+    netHintTron:'Tron: solo USDT (TRC-20), se paga desde TronLink, Trust Wallet u OKX. Hace falta una dirección de monedero de Tron, que empieza por T. El comprador paga la comisión de red en TRX.',
+    errWalletTron:'Escriba la dirección de un monedero de Tron: 34 caracteres, empieza por T (por ejemplo, de TronLink). Revise cada carácter: un error da la dirección de otra persona.',
     qrHintSol:'Este código lo leen Phantom, Solflare y NoN Wallet: el comprador lo escanea y confirma el pago al instante, sin página de por medio. Usted recibe el importe menos el 1%; el 1% se descuenta en la misma operación.',
     expired:'La factura ha vencido. Cree una nueva.'
   },
@@ -985,6 +1015,8 @@ const T = {
     netHintSol:'Solana: USDC ve USDT, Phantom, Solflare ya da NoN Wallet ile ödenir. 0x değil, bir Solana cüzdan adresi gerekir. %1 aynı işlemde kesilir.',
     errWalletSol:'Bir Solana cüzdan adresi yazın — 32–44 karakter, 0x olmadan (örneğin Phantom\'dan). Token hesabı değil, cüzdanın kendisi.',
     phWalletSol:'Solana adresi…',
+    netHintTron:'Tron: yalnızca USDT (TRC-20), TronLink, Trust Wallet ya da OKX ile ödenir. T ile başlayan bir Tron cüzdan adresi gerekir. Ağ ücretini alıcı TRX olarak öder.',
+    errWalletTron:'Bir Tron cüzdan adresi yazın — 34 karakter, T ile başlar (örneğin TronLink\'ten). Her karakteri kontrol edin: bir yazım hatası başkasının adresidir.',
     qrHintSol:'Bu kodu Phantom, Solflare ve NoN Wallet okur: alıcı tarar ve ödemeyi hemen onaylar, araya sayfa girmez. Size tutarın %1 eksiği gelir; %1 aynı işlemde kesilir.',
     expired:'Faturanın süresi doldu. Yenisini oluşturun.'
   },
@@ -1050,6 +1082,8 @@ const T = {
     netHintSol:'Solana: USDC e USDT, pagos pela Phantom, Solflare ou NoN Wallet. É preciso um endereço de carteira Solana — não 0x. O 1% é descontado na mesma operação.',
     errWalletSol:'Informe um endereço de carteira Solana — 32 a 44 caracteres, sem 0x (por exemplo, da Phantom). O da carteira, não o de uma conta de token.',
     phWalletSol:'endereço Solana…',
+    netHintTron:'Tron: só USDT (TRC-20), pago pela TronLink, Trust Wallet ou OKX. É preciso um endereço de carteira Tron, que começa com T. O comprador paga a taxa de rede em TRX.',
+    errWalletTron:'Informe um endereço de carteira Tron — 34 caracteres, começa com T (por exemplo, da TronLink). Confira cada caractere: um erro é o endereço de outra pessoa.',
     qrHintSol:'Este código é lido pela Phantom, Solflare e NoN Wallet: o comprador escaneia e confirma o pagamento na hora, sem página no meio. Você recebe o valor menos 1%; o 1% é descontado na mesma operação.',
     expired:'A fatura venceu. Crie uma nova.'
   },
@@ -1115,6 +1149,8 @@ const T = {
     netHintSol:'Solana: USDC dan USDT, dibayar dari Phantom, Solflare, atau NoN Wallet. Anda perlu alamat dompet Solana — bukan 0x. Biaya 1% dipotong dalam transaksi yang sama.',
     errWalletSol:'Masukkan alamat dompet Solana — 32 sampai 44 karakter, tanpa 0x (misalnya dari Phantom). Alamat dompetnya, bukan akun token.',
     phWalletSol:'Alamat Solana…',
+    netHintTron:'Tron: hanya USDT (TRC-20), dibayar dari TronLink, Trust Wallet, atau OKX. Anda perlu alamat dompet Tron yang diawali T. Pembeli membayar biaya jaringan dalam TRX.',
+    errWalletTron:'Masukkan alamat dompet Tron — 34 karakter, diawali T (misalnya dari TronLink). Periksa setiap karakter: salah ketik berarti alamat orang lain.',
     qrHintSol:'Kode ini dibaca oleh Phantom, Solflare, dan NoN Wallet: pembeli memindainya dan langsung mengonfirmasi pembayaran, tanpa halaman perantara. Anda menerima jumlahnya dikurangi 1%; biaya 1% dipotong dalam transaksi yang sama.',
     expired:'Tagihan sudah kedaluwarsa. Buat yang baru.'
   }
@@ -1205,14 +1241,17 @@ const KEY = 'tavarov.invoice.v1';
 /* Кошельков у продавца два вида: 0x… (BNB Chain, Ethereum, Base — один и
    тот же адрес) и Solana. Помним оба, чтобы при переключении сети не
    набирать адрес заново и, главное, не подставить 0x-адрес в Solana. */
-const walletBy = { evm: '', sol: '' };
+const walletBy = { evm: '', sol: '', tron: '' };
+/* Сеть, по правилам которой проверяем адрес из ячейки. */
+const KIND_NET = { evm: 'bnb', sol: 'solana', tron: 'tron' };
 let walletKind = 'evm';
-const kindOf = n => (isSol(n) ? 'sol' : 'evm');
+const kindOf = n => (isSol(n) ? 'sol' : isTron(n) ? 'tron' : 'evm');
 function restore(){
   let v = {};
   try{ v = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch(e){}
   walletBy.evm = typeof v.wallet === 'string' ? v.wallet : '';
   walletBy.sol = typeof v.walletSol === 'string' ? v.walletSol : '';
+  walletBy.tron = typeof v.walletTron === 'string' ? v.walletTron : '';
   $('net').value    = NETS.includes(v.net) ? v.net : 'bnb';
   walletKind = kindOf(NET());
   $('wallet').value = walletBy[walletKind];
@@ -1228,10 +1267,10 @@ function remember(){
      Иначе адрес Solana, вставленный, пока выбрана BNB Chain, затирал
      запомненный 0x-кошелёк (проверка 2.10.2026). */
   const w = $('wallet').value.trim();
-  if (!w || okWallet(walletKind === 'sol' ? 'solana' : 'bnb', w)) walletBy[walletKind] = w;
+  if (!w || okWallet(KIND_NET[walletKind], w)) walletBy[walletKind] = w;
   try{
     localStorage.setItem(KEY, JSON.stringify({
-      wallet: walletBy.evm, walletSol: walletBy.sol, net: NET(),
+      wallet: walletBy.evm, walletSol: walletBy.sol, walletTron: walletBy.tron, net: NET(),
       shop: $('shop').value.trim(), cur: $('cur').value, ttl: $('ttl').value
     }));
   } catch(e){}
@@ -1317,8 +1356,11 @@ function renderSum(){
    зовёт смена языка); кошелёк меняется только здесь. */
 function paintNet(){
   const n = NET();
-  $('wallet').placeholder = isSol(n) ? t('phWalletSol') : '0x…';
-  $('netHint').textContent = { eth: t('netHintEth'), base: t('netHintBase'), solana: t('netHintSol') }[n] || '';
+  $('wallet').placeholder = isSol(n) ? t('phWalletSol') : isTron(n) ? 'T…' : '0x…';
+  $('netHint').textContent = { eth: t('netHintEth'), base: t('netHintBase'), solana: t('netHintSol'), tron: t('netHintTron') }[n] || '';
+  /* Кнопка Tron видна, только когда сеть включена. */
+  const tb = $('netSeg').querySelector('button[data-v="tron"]');
+  if (tb) tb.classList.toggle('hidden', !NETS.includes('tron'));
   /* Монета, которой в этой сети у нас нет, не выбирается вовсе. */
   $('curSeg').querySelectorAll('button[data-v]').forEach(b => {
     b.disabled = n !== 'solana' && !(TOKENS[n] || {})[b.dataset.v];
@@ -1334,13 +1376,14 @@ function applyNet(){
          адрес остаётся в поле и идёт в ячейку этой сети. */
       walletBy[kind] = v;
     } else {
-      if (!v || okWallet(walletKind === 'sol' ? 'solana' : 'bnb', v)) walletBy[walletKind] = v;
+      if (!v || okWallet(KIND_NET[walletKind], v)) walletBy[walletKind] = v;
       $('wallet').value = walletBy[kind] || '';
     }
     walletKind = kind;
     editingWho = false;
   }
   if (n === 'base' && $('cur').value !== 'USDC'){ $('cur').value = 'USDC'; }
+  if (n === 'tron' && $('cur').value !== 'USDT'){ $('cur').value = 'USDT'; }
   paintNet();
   segPaintAll();
   curOk = null;
@@ -1528,20 +1571,22 @@ function drawQr(){
   if (!drawn) holder.textContent = t('qrFail');
 }
 
-$('makeBtn').onclick = () => {
+$('makeBtn').onclick = async () => {
   $('formErr').classList.add('hidden');
   const wallet = $('wallet').value.trim();
   const amount = $('amount').value.trim().replace(',', '.');
 
   const net = NET();
-  if (!okWallet(net, wallet)) return fail(t(isSol(net) ? 'errWalletSol' : 'errWallet'));
+  if (!okWallet(net, wallet)) return fail(t(isSol(net) ? 'errWalletSol' : isTron(net) ? 'errWalletTron' : 'errWallet'));
+  /* Tron: опечатка в «T…» даёт адрес, по которому оплату не найти никогда. */
+  if (isTron(net) && !(await tronChecksumOk(wallet))) return fail(t('errWalletTron'));
   /* Только цифры и одна точка. «1,000.50» раньше превращалось в «1.000.50»,
      «12abc» и «1e3» проходили — и покупатель получал ссылку, которую
      оплатить нельзя, а страница оплаты молча ждала вечно. */
   if (!/^\d{1,12}(\.\d{1,18})?$/.test(amount) || !(parseFloat(amount) > 0)) return fail(t('errAmount'));
   if ((amount.split('.')[1] || '').replace(/0+$/, '').length > AMOUNT_DEC(net)) return fail(t('errAmount'));
   /* В Base у нас только USDC — даже если в памяти осталась другая монета. */
-  const cur = net === 'base' ? 'USDC' : $('cur').value;
+  const cur = net === 'base' ? 'USDC' : net === 'tron' ? 'USDT' : $('cur').value;
 
   const ttl = Number($('ttl').value) || 900;
   inv = {
