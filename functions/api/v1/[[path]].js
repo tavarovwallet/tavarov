@@ -1016,7 +1016,10 @@ export async function createTgInvoice(env, o){
   const now = o.ct || sec();
   if (o.h && !okHash(o.h)) return null;
   const rec = { h: o.h || randomHex32(), w: checksumAddress(o.w), mode: 'live', net, a: fmtUnits(units, tk.d), c,
-                o: '', i: o.i || '', n: o.n || '', r: '', md: { source: o.src || 'telegram' }, l: o.tl === 'en' ? 'en' : 'ru',
+                o: '', i: o.i || '', n: o.n || '', r: '', md: { source: o.src || 'telegram' },
+                /* pl: язык страницы оплаты. Пусто — страница возьмёт язык браузера покупателя
+                   (магазин Shopify: покупатель не тот, кто пишет боту). */
+                l: o.pl !== undefined ? String(o.pl) : (o.tl === 'en' ? 'en' : 'ru'),
                 ct: now, t: now + (o.ttl || TG_TTL), st: 'pending', tg: String(o.chat), tl: o.tl === 'en' ? 'en' : 'ru' };
   if (sol) rec.sm = o.sm;
   await kvPut(env, kInv(rec.h), rec, INV_TTL);
