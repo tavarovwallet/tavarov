@@ -17,10 +17,11 @@
      TRON_KEYSTORE           encrypted key file        (default ~/.tavarov/tron-deployer.json)
      TRON_KEYSTORE_PASSWORD  if unset, asked in the terminal (not echoed)
      TRONGRID_KEY            free key from trongrid.io (mainnet allows few requests without one)
-     TRON_TREASURY           where the 1% goes. Default: the same 20 bytes as the treasury
-                             on the other networks (0x73bb…f432 = the T… address below).
-                             Only right if that treasury is an ordinary wallet (one key):
-                             the same key then controls the Tron address too.
+     TRON_TREASURY           where the 1% goes. Default: TDUhxV55sf7yyLjDhsswJVNcgz8Eui3aRk,
+                             the owner's own Tron address (given 16 Dec 2026). Not the
+                             0x73bb…f432 of the other networks: a seed phrase gives a
+                             different Tron address than its 0x one, so fees there would
+                             be reachable only by exporting that wallet's private key.
      TRON_NEW_OWNER          hand the payment contract to this T… address at the end
      TRON_STATE              progress file             (default tools/tron/state-<net>.json)
      TRON_YES=1              do not ask "yes"
@@ -51,7 +52,7 @@ export const NETS = {
   mainnet: { api: 'https://api.trongrid.io', name: 'Tron', explorer: 'https://tronscan.org/#/transaction/',
              usdt: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t' }
 };
-const TREASURY_HEX = '0x73bbcd23735257660a9f6be57d057dc4a2abf432';   // the treasury on BNB Chain, Ethereum, Base, X Layer
+const TREASURY_TRON = 'TDUhxV55sf7yyLjDhsswJVNcgz8Eui3aRk';   // the owner's Tron address for the 1%
 const HALVING = 5000000000000000000000000n;
 const VESTING = 7776000n;          // 90 days
 const FEE_LIMIT = { vault: 300_000000n, pay: 1500_000000n, call: 100_000000n };   // caps, in sun (1 TRX = 1e6)
@@ -85,7 +86,7 @@ const num = v => BigInt(v).toString(16).padStart(64, '0');
 export function config(env = process.env){
   const net = env.TRON_NET;
   if (!NETS[net]) throw new Error('Set TRON_NET=nile or TRON_NET=mainnet');
-  const treasury = toHex41(env.TRON_TREASURY || TREASURY_HEX);
+  const treasury = toHex41(env.TRON_TREASURY || TREASURY_TRON);
   const newOwner = env.TRON_NEW_OWNER ? toHex41(env.TRON_NEW_OWNER) : null;
   return {
     net, ...NETS[net], usdtHex: toHex41(NETS[net].usdt), treasury, newOwner,

@@ -101,7 +101,7 @@ ok(deploys.length === 2 && deploys[0]._deploy.name === 'MerchantVaultTron' && de
 ok(deploys[1]._deploy.bytecode === build.TavarovPayV3.bytecode, 'TavarovPayV3 bytes are the ones in build.json');
 const p = deploys[1]._deploy.parameter;
 ok(p.slice(24, 64) === 'eca9bc828a3005b9a3b909f2cc5c2a54794de05f', 'constructor: reward slot = Nile USDT');
-ok(p.slice(88, 128) === '73bbcd23735257660a9f6be57d057dc4a2abf432', 'constructor: treasury = the same 20 bytes as on the other networks');
+ok(p.slice(88, 128) === '267c9c75f8d604fd066e983d0d5e24edac07121b', 'constructor: treasury = TDUhxV55… (the owner\'s Tron address)');
 ok(BigInt('0x' + p.slice(192, 256)) === 7776000n, 'constructor: vesting 90 days');
 ok('41' + p.slice(280, 320) === st.vault.address, 'constructor: vault template = the MerchantVaultTron just deployed');
 const calls = chain.sent.filter(t => t._call).map(t => t._call.sig);

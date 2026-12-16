@@ -31,8 +31,8 @@ TRON_NET=nile node tools/tron/deploy-tron.mjs verify
 ```
 
 It prints the payment contract in hex at the end: that is what goes into `TRON_NILE_PAY` / `tronNile.pay`.
-The treasury defaults to the same 20 bytes as on the other networks (`0x73bb…f432`); that is right only if the
-treasury is an ordinary wallet with one key. Otherwise set `TRON_TREASURY=T…`.
+The 1% fee goes to `TDUhxV55sf7yyLjDhsswJVNcgz8Eui3aRk`, the owner's Tron address (set 16 Dec 2026).
+`TRON_TREASURY=T…` overrides it.
 
 The bytes are in `build.json` (`node build.mjs` rebuilds them after a contract change; the deploy refuses
 stale bytes).
