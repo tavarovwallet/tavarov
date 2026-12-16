@@ -13,7 +13,29 @@ Tavarov Pay on Tron. Done so far, all switched off until a contract address is f
 3. Optional: a Cloudflare secret `TRONGRID_KEY` (free key from trongrid.io), sent as `TRON-PRO-API-KEY`.
 4. Run `audit/t115`, `t116` and the old `t107`, `t83`, `t29`, `t113`.
 
-Still to do: invoices and the till (`www/invoice.html`), the merchant API v1, the WooCommerce plugin, a deploy script.
+4. The invoice page (`www/invoice.html`): a Tron button, T… wallet, USDT only (test `audit/t117-tron-invoice.mjs`).
+5. The deploy script (`deploy-tron.mjs`, test `test-deploy.mjs`).
+
+Still to do: the merchant API v1 and the WooCommerce plugin, the till.
+
+## Deploying (on your own computer)
+
+Node 18 or newer; nothing to install. From the repository folder:
+
+```
+node tools/tron/deploy-tron.mjs keystore             # new deployer wallet, encrypted; prints its T… address
+# send free Nile test TRX to that address: https://nileex.io/join/getJoinPage
+TRON_NET=nile node tools/tron/deploy-tron.mjs plan   # checks and a cost estimate; sends nothing
+TRON_NET=nile node tools/tron/deploy-tron.mjs deploy # asks "yes", then: vault template, TavarovPayV3, accept USDT
+TRON_NET=nile node tools/tron/deploy-tron.mjs verify
+```
+
+It prints the payment contract in hex at the end: that is what goes into `TRON_NILE_PAY` / `tronNile.pay`.
+The treasury defaults to the same 20 bytes as on the other networks (`0x73bb…f432`); that is right only if the
+treasury is an ordinary wallet with one key. Otherwise set `TRON_TREASURY=T…`.
+
+The bytes are in `build.json` (`node build.mjs` rebuilds them after a contract change; the deploy refuses
+stale bytes).
 
 ## Step 1: the contracts
 
