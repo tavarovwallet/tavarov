@@ -533,7 +533,7 @@ const SHOP_TXT = {
       '<b>1.</b> Shopify → <b>Settings → Payments → Manual payment methods → Create custom payment method</b>.\n' +
       'Название: <code>USDT / USDC (crypto)</code> — слово USDT в названии обязательно.\n' +
       'Additional details: <code>After you place the order, we will email you a link to pay in USDT or USDC from any crypto wallet.</code>\n\n' +
-      '<b>2.</b> <b>Settings → Notifications → Customer notifications → Order confirmation → Edit code</b>. Найдите <code>{{ email_body }}</code> и сразу после строки с ним вставьте код из следующего сообщения. Сохраните.\n\n' +
+      '<b>2.</b> <b>Settings → Notifications → Customer notifications → Order confirmation → Edit code</b>. Найдите <code>{{ email_body }}</code> (поиск: Ctrl+F или ⌘F) и сразу после строки с ним вставьте код из следующего сообщения. Если такой строки нет — вставьте сразу после <code>&lt;body&gt;</code>. Нажмите <b>Save</b>.\n\n' +
       '<b>3.</b> Сделайте пробный заказ на 1–2 доллара, выберите «USDT / USDC» и оплатите по кнопке из письма. Сюда придёт «Оплачено».\n\n' +
       '<b>4.</b> Дальше так: пришло «Оплачено» — сверьте номер заказа и сумму и в заказе нажмите <b>Collect payment → Mark as paid</b>.\n\n' +
       'Деньги приходят на ваш кошелёк в той сети, что выбрана в /network. Цены не в долларах (EUR, GBP…) пересчитываются в доллары по текущему курсу (с округлением вверх до цента), оплата — в USDT или USDC.' +
@@ -546,7 +546,7 @@ const SHOP_TXT = {
       '<b>1.</b> Shopify → <b>Settings → Payments → Manual payment methods → Create custom payment method</b>.\n' +
       'Name: <code>USDT / USDC (crypto)</code> — the word USDT must be in the name.\n' +
       'Additional details: <code>After you place the order, we will email you a link to pay in USDT or USDC from any crypto wallet.</code>\n\n' +
-      '<b>2.</b> <b>Settings → Notifications → Customer notifications → Order confirmation → Edit code</b>. Find <code>{{ email_body }}</code> and paste the code from the next message right after that line. Save.\n\n' +
+      '<b>2.</b> <b>Settings → Notifications → Customer notifications → Order confirmation → Edit code</b>. Find <code>{{ email_body }}</code> (Ctrl+F or ⌘F) and paste the code from the next message right after that line. If there is no such line, paste it right after <code>&lt;body&gt;</code>. Press <b>Save</b>.\n\n' +
       '<b>3.</b> Place a $1–2 test order, choose "USDT / USDC" and pay with the button in the email. You will get "Paid" here.\n\n' +
       '<b>4.</b> From then on: when "Paid" arrives, check the order number and amount, then open the order and press <b>Collect payment → Mark as paid</b>.\n\n' +
       'The money goes to your wallet on the network set in /network. Prices in other currencies (EUR, GBP…) are converted to US dollars at the current daily rate (rounded up to the cent); the customer pays in USDT or USDC.' +
@@ -557,7 +557,7 @@ const SHOP_TXT = {
 };
 
 async function shopifyCmd(env, chat, u, arg, L, lang){
-  if (!u || !u.w) return send(env, chat, L.needWallet, { reply_markup: appButtons(L, 'get') });
+  if (!u || !u.w) return send(env, chat, L.needWallet + (lang === 'ru' ? '\n\nПотом снова отправьте /shopify — пришлю инструкцию и код.' : '\n\nThen send /shopify again and I will send the steps and the code.'), { reply_markup: appButtons(L, 'get') });
   const S = SHOP_TXT[lang === 'ru' ? 'ru' : 'en'];
   const renew = /^(new|новая|новый)$/i.test(arg);
   if (await chatLimited(env, chat, 'shopify', 10, 3600))
