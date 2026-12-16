@@ -23,6 +23,7 @@
 
 import { SOL, solCheckInvoice } from './_sol.js';
 import { overLimit, tooMany } from './_limit.js';
+import { tronToHex, hexToTron } from './_tron.js';
 
 const PAID_TOPIC =
   '0x5862fc5c885dd22d0d12c28144427d16ae076a4ce245f7525c310fcc15d08861';
@@ -69,7 +70,26 @@ const NETS = {
                 pay: '0x29a318431053127e2fbf3c0ae9cbaf84cb6aa1d4', payOld: null, conf: 20, blockSeconds: 1, transferLookback: 1800, lookback: 1800,
                 logSpan: 100,   // OKX nodes refuse eth_getLogs over 100 blocks: read in pieces
                 tokens: { USDT: { a:'0x779Ded0c9e1022225f8E0630b35a9b54bE713736', d:6 },
-                          USDC: { a:'0xB6CEceAB302E2E4948951eE7843FC24E92933061', d:6 } } }
+                          USDC: { a:'0xB6CEceAB302E2E4948951eE7843FC24E92933061', d:6 } } },
+  /* Tron (December 2026, branch tron). Asked through TronGrid's
+     Ethereum-style JSON-RPC: the same contract code, the same events, the
+     same 20-byte addresses in hex. Two differences change the logic:
+     - eth_call reads only the LATEST state (no historical blocks), so the
+       depth check moves to the Paid log, which can be read at any height
+       (tron: true below);
+     - the shop and the buyer write addresses as "T…" (functions/api/_tron.js).
+     One block every 3 seconds; 20 blocks ≈ a minute, about when Tron makes a
+     block irreversible. USDT is Tether's own TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t;
+     Tron has no USDC worth taking. pay is null until the deploy. TronGrid
+     returns at most 5000 blocks of logs per request. */
+  tron:       { rpcs: ['https://api.trongrid.io/jsonrpc'], tron: true,
+                pay: null, payOld: null, conf: 20, blockSeconds: 3, transferLookback: 1200, lookback: 1200,
+                tokens: { USDT: { a:'0xa614f803b6fd780986a42c78ec9c7f77e6ded13c', d:6 } } },
+  /* Nile, Tron's test network: free test TRX and test USDT
+     (TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf), for checking the deploy. */
+  tronNile:   { rpcs: ['https://nile.trongrid.io/jsonrpc'], tron: true,
+                pay: null, payOld: null, conf: 20, blockSeconds: 3, transferLookback: 1200, lookback: 1200,
+                tokens: { USDT: { a:'0xeca9bc828a3005b9a3b909f2cc5c2a54794de05f', d:6 } } }
 };
 const NET_KEYS = Object.keys(NETS);
 
@@ -133,9 +153,12 @@ async function getLogs(cfg, filter, from, to, stop){
 
 async function rpc(urls, method, params){
   let last = null;
-  for (const url of urls){
+  for (const node of urls){
+    /* A node is a URL, or { url, headers } when it wants a key (TronGrid). */
+    const url = typeof node === 'string' ? node : node.url;
+    const headers = Object.assign({ 'content-type': 'application/json' }, typeof node === 'string' ? null : node.headers);
     try{
-      const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' },
+      const r = await fetch(url, { method: 'POST', headers,
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
       if (!r.ok){ last = 'node answered ' + r.status; continue; }
       const d = await r.json();
@@ -234,8 +257,14 @@ async function findDirectTransfer(cfg, merchant, want, since, safeBlock){
 function netConfig(net, env){
   const base = NETS[net];
   const e = env || {};
+  /* TronGrid serves without a key, but slowly and with a small allowance;
+     with TRONGRID_KEY (a Cloudflare secret) it is sent as TRON-PRO-API-KEY. */
+  let rpcs = e.TAVAROV_RPC ? [e.TAVAROV_RPC] : base.rpcs;
+  if (base.tron && e.TRONGRID_KEY && !e.TAVAROV_RPC)
+    rpcs = rpcs.map(url => ({ url, headers: { 'TRON-PRO-API-KEY': e.TRONGRID_KEY } }));
   return {
-    rpcs: e.TAVAROV_RPC ? [e.TAVAROV_RPC] : base.rpcs,
+    rpcs,
+    tron: !!base.tron,
     pay:  e.TAVAROV_PAY || base.pay,
     payOld: e.TAVAROV_PAY_OLD || (e.TAVAROV_PAY ? null : base.payOld),
     tokens: base.tokens,
@@ -247,13 +276,31 @@ function netConfig(net, env){
   };
 }
 
-export async function onRequestGet({ request, env }){
+/* Tron answers speak Tron: payer and token as "T…", the transaction id
+   without 0x (that is how Tronscan and the wallets show it). */
+async function tronOut(o){
+  const out = Object.assign({}, o);
+  for (const k of ['payer', 'token']) if (typeof out[k] === 'string' && /^0x[0-9a-f]{40}$/i.test(out[k])) out[k] = await hexToTron(out[k]);
+  if (typeof out.tx === 'string') out.tx = out.tx.replace(/^0x/, '');
+  return out;
+}
+
+export async function onRequestGet(ctx){
+  const res = await check(ctx);
+  const net = new URL(ctx.request.url).searchParams.get('net') || '';
+  if (!(NETS[net] && NETS[net].tron)) return res;
+  let body;
+  try{ body = await res.clone().json(); } catch(e){ return res; }
+  return json(await tronOut(body), res.status);
+}
+
+async function check({ request, env }){
   /* Аудит 2.10.2026: без предела один запрос в Solana — до двадцати
      обращений к узлу; щедро для касс и страниц оплаты. */
   if (await overLimit(request, env, 'status', 300, 60)) return tooMany();
   const url = new URL(request.url);
   const h = (url.searchParams.get('h') || '').toLowerCase();
-  const m = url.searchParams.get('m') || '';
+  let m = url.searchParams.get('m') || '';
   /* No network is the main one, as before: old links carry no net at all.
      A known one is taken as is. A network we do not serve (the Sepolia,
      Base Sepolia and Solana devnet links from before 1 October 2026) is
@@ -297,9 +344,16 @@ export async function onRequestGet({ request, env }){
       return json({ error: 'network did not answer: ' + String(e && e.message || e).slice(0, 120), paid: false }, 502);
     }
   }
+  const cfg = netConfig(net, env);
+  /* Tron: the merchant comes as "T…"; everything below works in hex, and the
+     answer goes back in Tron's own form (tronOut). */
+  if (cfg.tron){
+    const hx = await tronToHex(m);
+    if (!hx) return json({ error: 'bad merchant address' }, 400);
+    m = hx;
+  }
   if (!/^0x[0-9a-fA-F]{40}$/.test(m)) return json({ error: 'bad merchant address' }, 400);
 
-  const cfg = netConfig(net, env);
   if (!cfg.pay) return json({ error: 'payment contract is not configured', paid: false }, 503);
 
   /* What was to be paid, and how much. Without this there is nothing to check
@@ -348,8 +402,10 @@ export async function onRequestGet({ request, env }){
     for (const hub of [cfg.pay, cfg.payOld].filter(Boolean)){
       let one = null;
       try{
+        /* Tron reads only the latest state; depth is checked on the Paid
+           log below instead. */
         const raw = await rpc(cfg.rpcs, 'eth_call',
-          [{ to: hub, data: SALE_OF_SELECTOR + h.slice(2) }, hex(safe)]);
+          [{ to: hub, data: SALE_OF_SELECTOR + h.slice(2) }, cfg.tron ? 'latest' : hex(safe)]);
         if (raw && raw.length >= 2 + 64 * 7){
           one = { merchant: addrAt(raw, 0), amount: BigInt(word(raw, 1)),
                   buyer: addrAt(raw, 2), refunded: BigInt(word(raw, 3)),
@@ -412,7 +468,28 @@ export async function onRequestGet({ request, env }){
       /* The transaction hash, for the record: look for it in recent blocks. Not
          finding it is no tragedy — it does not affect the "paid" answer. */
       let tx = null, block = null;
-      try{
+      if (cfg.tron){
+        /* Tron: the sale was read at the LATEST block, so it may be seconds
+           old. Its Paid log says how deep it is. Looked for up to the head of
+           the chain: in the window and shallower than cfg.conf — not yet;
+           in the window and deep enough — paid; not in the window at all —
+           older than the window, so certainly deep. A node that will not give
+           the logs is "don't know", never "paid". */
+        let logs;
+        try{
+          logs = await getLogs(cfg, { address: saleHub, topics: [PAID_TOPIC, pad(m)] },
+            Math.max(0, latest - cfg.lookback), latest,
+            got => got.some(l => word(l.data, 3).toLowerCase() === h));
+        } catch(e){
+          return json({ error: 'network did not give the payment logs', paid: false, unknown: true }, 502);
+        }
+        for (const l of (logs || [])){
+          if (word(l.data, 3).toLowerCase() !== h) continue;
+          tx = l.transactionHash; block = parseInt(l.blockNumber, 16); break;
+        }
+        if (block !== null && block > safe)
+          return json({ paid: false, confirming: true, tx, block, confirmations: latest - block });
+      } else try{
         const logs = await getLogs(cfg, { address: saleHub, topics: [PAID_TOPIC, pad(m)] },
           Math.max(0, safe - cfg.lookback), safe,
           got => got.some(l => word(l.data, 3).toLowerCase() === h));
