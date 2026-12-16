@@ -425,7 +425,7 @@ label, .lbl, .sec, .sum-row .k{ text-transform:none !important; letter-spacing:-
    счёта считается из них же, и подделанный магазин просто не узнает. */
 
 const $ = id => document.getElementById(id);
-const NET_NAMES = { bnb:'BNB Chain', bnbTestnet:'BNB testnet', eth:'Ethereum', base:'Base', solana:'Solana', xlayer:'X Layer' };
+const NET_NAMES = { bnb:'BNB Chain', bnbTestnet:'BNB testnet', eth:'Ethereum', base:'Base', solana:'Solana', xlayer:'X Layer', tron:'Tron', tronNile:'Tron Nile testnet' };
 /* X Layer (сеть OKX, chainId 196, комиссия в OKB). ВЫКЛЮЧЕНА, пока адрес
    контракта оплаты там null: ссылка со счётом в X Layer отклоняется, как
    любая незнакомая сеть, и страница работает ровно как раньше. Включается
@@ -436,7 +436,14 @@ const XLAYER_PAY = '0x29a318431053127E2fBf3C0Ae9cbaF84Cb6Aa1D4';   // X Layer ma
    подлог: такой счёт не показываем. */
 /* Тестовые Sepolia, Base Sepolia и Solana devnet убраны 1 октября 2026.
    Тестовый BNB остался для тестовых ключей API (tp_test_…). */
-const KNOWN_NETS = ['bnb', 'bnbTestnet', 'eth', 'base', 'solana'].concat(XLAYER_PAY ? ['xlayer'] : []);
+/* Tron (ветка tron, декабрь 2026). ВЫКЛЮЧЕНА, пока адрес контракта оплаты
+   null — как была X Layer до выпуска. Адрес — в hex (0x и 20 байт, без 41):
+   так его ждёт TronGrid /jsonrpc, через который страница читает сеть.
+   Тот же адрес — в functions/api/status.js (tools/tron/README.md). */
+const TRON_PAY = null;        // Tron mainnet
+const TRON_NILE_PAY = null;   // Nile, тестовая сеть Tron
+const KNOWN_NETS = ['bnb', 'bnbTestnet', 'eth', 'base', 'solana'].concat(XLAYER_PAY ? ['xlayer'] : [])
+  .concat(TRON_PAY ? ['tron'] : []).concat(TRON_NILE_PAY ? ['tronNile'] : []);
 /* Сети, которых не знают приложения NoN Wallet в магазинах: Android и iPhone
    носят в себе копию кошелька от своей сборки и узнают X Layer только после
    пересборки. Код tavarov:pay из такой сети старое приложение не отвергло бы,
@@ -444,7 +451,7 @@ const KNOWN_NETS = ['bnb', 'bnbTestnet', 'eth', 'base', 'solana'].concat(XLAYER_
    этих сетей код на экране — ссылка на эту же страницу (её открывает обычная
    камера телефона), «скопировать ссылку» даёт её же, подсказки «наведите
    камеру из приложения» и про iPhone не показываем. */
-const WEB_ONLY_NETS = ['xlayer'];
+const WEB_ONLY_NETS = ['xlayer', 'tron', 'tronNile'];
 /* А кнопку «Оплатить в NoN Wallet» в X Layer — показываем (20.11.2026), но
    только если она ведёт в веб-кошелёк, который выкладывается вместе с этой
    страницей (тот же проект Cloudflare Pages, www/): он X Layer знает. Кнопка —
@@ -454,8 +461,9 @@ const WEB_ONLY_NETS = ['xlayer'];
 const WEB_WALLET_NETS = ['xlayer'];
 const FRESH_WALLET_ORIGINS = ['https://wallet.tavarov.com', 'https://tavarov-wallet.pages.dev'];
 const isSolNet = n => n === 'solana';
+const isTronNet = n => n === 'tron' || n === 'tronNile';
 /* Монета, которой сеть берёт комиссию. */
-const NATIVE_SYM = { bnb:'BNB', bnbTestnet:'tBNB', eth:'ETH', base:'ETH', solana:'SOL', xlayer:'OKB' };
+const NATIVE_SYM = { bnb:'BNB', bnbTestnet:'tBNB', eth:'ETH', base:'ETH', solana:'SOL', xlayer:'OKB', tron:'TRX', tronNile:'TRX' };
 
 /* ================= ЯЗЫКИ =================
    Счёт выставляют в одной стране, открывают в другой. Язык берём из браузера
@@ -790,6 +798,9 @@ const T2 = {
     wCancel:'Отмена',
     wNone:'В этом браузере кошелёк не найден.',
     wNoneDesk:'В этом браузере кошелёк не найден. Поставьте расширение MetaMask, Trust или OKX — или откройте страницу на телефоне.',
+    wNoneTron:'Кошелёк Tron не найден. Откройте эту страницу в браузере TronLink на телефоне или поставьте расширение TronLink на компьютер.',
+    tronFee:'В сети Tron комиссию берут в TRX. Оплата через контракт стоит дороже обычного перевода: держите на кошельке запас TRX.',
+    wTronNet:'Кошелёк подключён к другой сети Tron. Переключите сеть в самом TronLink на ту, что указана в счёте, и повторите.',
     wFoundHint:'Уже стоит здесь',
     wAppHint:'Страница откроется в его браузере',
     wBrowser:'Кошелёк этого браузера',
@@ -831,6 +842,9 @@ const T2 = {
     wCancel:'Cancel',
     wNone:'No wallet found in this browser.',
     wNoneDesk:'No wallet found in this browser. Install the MetaMask, Trust or OKX extension — or open this page on your phone.',
+    wNoneTron:'No Tron wallet found. Open this page in the TronLink app’s browser on your phone, or install the TronLink extension on your computer.',
+    tronFee:'Tron charges its network fee in TRX. Paying through the contract costs more than a plain transfer, so keep some TRX in the wallet.',
+    wTronNet:'The wallet is on a different Tron network. Switch TronLink itself to the network shown on this invoice and try again.',
     wFoundHint:'Already installed here',
     wAppHint:'The page will open in its browser',
     wBrowser:'This browser’s wallet',
@@ -872,6 +886,9 @@ const T2 = {
     wCancel:'Cancelar',
     wNone:'No se encontró ningún monedero en este navegador.',
     wNoneDesk:'No se encontró ningún monedero en este navegador. Instale la extensión de MetaMask, Trust u OKX, o abra esta página en el teléfono.',
+    wNoneTron:'No se encontró ningún monedero de Tron. Abra esta página en el navegador de la app TronLink en el teléfono o instale la extensión TronLink en el ordenador.',
+    tronFee:'Tron cobra la comisión de red en TRX. Pagar mediante el contrato cuesta más que una transferencia simple: tenga algo de TRX en el monedero.',
+    wTronNet:'El monedero está en otra red de Tron. Cambie en el propio TronLink a la red que indica esta factura e inténtelo de nuevo.',
     wFoundHint:'Ya instalado aquí',
     wAppHint:'La página se abrirá en su navegador',
     wBrowser:'Monedero de este navegador',
@@ -913,6 +930,9 @@ const T2 = {
     wCancel:'Vazgeç',
     wNone:'Bu tarayıcıda cüzdan bulunamadı.',
     wNoneDesk:'Bu tarayıcıda cüzdan bulunamadı. MetaMask, Trust veya OKX eklentisini kurun ya da sayfayı telefonda açın.',
+    wNoneTron:'Tron cüzdanı bulunamadı. Bu sayfayı telefonda TronLink uygulamasının tarayıcısında açın ya da bilgisayara TronLink eklentisini kurun.',
+    tronFee:'Tron ağ ücretini TRX olarak alır. Sözleşme üzerinden ödeme düz bir transferden daha pahalıdır; cüzdanda biraz TRX bulundurun.',
+    wTronNet:'Cüzdan başka bir Tron ağında. TronLink’in kendisinde bu faturada yazan ağa geçip tekrar deneyin.',
     wFoundHint:'Burada zaten kurulu',
     wAppHint:'Sayfa onun tarayıcısında açılır',
     wBrowser:'Bu tarayıcının cüzdanı',
@@ -954,6 +974,9 @@ const T2 = {
     wCancel:'Cancelar',
     wNone:'Nenhuma carteira encontrada neste navegador.',
     wNoneDesk:'Nenhuma carteira encontrada neste navegador. Instale a extensão MetaMask, Trust ou OKX — ou abra esta página no celular.',
+    wNoneTron:'Nenhuma carteira Tron encontrada. Abra esta página no navegador do app TronLink no celular ou instale a extensão TronLink no computador.',
+    tronFee:'A Tron cobra a taxa de rede em TRX. Pagar pelo contrato custa mais que uma transferência simples: deixe um pouco de TRX na carteira.',
+    wTronNet:'A carteira está em outra rede Tron. Troque no próprio TronLink para a rede indicada nesta fatura e tente de novo.',
     wFoundHint:'Já instalada aqui',
     wAppHint:'A página vai abrir no navegador dela',
     wBrowser:'Carteira deste navegador',
@@ -995,6 +1018,9 @@ const T2 = {
     wCancel:'Batal',
     wNone:'Tidak ada dompet di browser ini.',
     wNoneDesk:'Tidak ada dompet di browser ini. Pasang ekstensi MetaMask, Trust, atau OKX — atau buka halaman ini di ponsel.',
+    wNoneTron:'Dompet Tron tidak ditemukan. Buka halaman ini di browser aplikasi TronLink di ponsel, atau pasang ekstensi TronLink di komputer.',
+    tronFee:'Tron memungut biaya jaringan dalam TRX. Membayar lewat kontrak lebih mahal daripada transfer biasa, jadi sisakan sedikit TRX di dompet.',
+    wTronNet:'Dompet ada di jaringan Tron lain. Ganti jaringan di TronLink sendiri ke jaringan yang tertera di tagihan ini, lalu coba lagi.',
     wFoundHint:'Sudah terpasang di sini',
     wAppHint:'Halaman akan terbuka di browser-nya',
     wBrowser:'Dompet browser ini',
@@ -1576,7 +1602,10 @@ function readInvoice(){
     const o = JSON.parse(b64urlDecode(raw));
     /* Продавец: адрес сети типа Ethereum или, для счёта в Solana, адрес
        Solana. Чужое в поле — счёт не показываем. */
-    if (isSolNet(o.net) ? !SOL.isAddress(o.m || '') : !/^0x[0-9a-fA-F]{40}$/.test(o.m || '')) return null;
+    /* В Tron — адрес «T…»; контрольную сумму проверяет запуск (tronToHex),
+       здесь — только вид. */
+    if (isTronNet(o.net) ? !/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(o.m || '')
+        : isSolNet(o.net) ? !SOL.isAddress(o.m || '') : !/^0x[0-9a-fA-F]{40}$/.test(o.m || '')) return null;
     if (isSolNet(o.net) && o.c !== undefined && !['USDC', 'USDT'].includes(String(o.c))) return null;
     /* Сумма — только цифры и точка. «1,000» раньше показывалось как тысяча,
        а платилась одна монета; «1e3» показывалось как есть и не платилось
@@ -1584,7 +1613,7 @@ function readInvoice(){
     if (!/^\d{1,12}(\.\d{1,18})?$/.test(String(o.a)) || !(parseFloat(o.a) > 0)) return null;
     /* В Ethereum, Base и Solana у долларов шесть знаков — седьмой заплатить
        нечем, и оплата падала бы с «bad amount» (аудит 7.10.2026). */
-    if (['eth', 'base', 'solana', 'xlayer'].includes(o.net) && (String(o.a).split('.')[1] || '').replace(/0+$/, '').length > 6) return null;
+    if (['eth', 'base', 'solana', 'xlayer', 'tron', 'tronNile'].includes(o.net) && (String(o.a).split('.')[1] || '').replace(/0+$/, '').length > 6) return null;
     if (o.c !== undefined && !/^[A-Z]{2,8}$/.test(String(o.c))) return null;
     if (!/^0x[0-9a-fA-F]{64}$/.test(o.h || '')) return null;
     /* Всё, что уедет в href или в переход, чистим сразу на входе, а не в
@@ -1664,7 +1693,7 @@ applyLang(NAMES[startLang] ? startLang : 'en');
    имеют восемнадцать знаков после точки — не шесть, как привыкли те, кто
    имел дело с Ethereum. Ошибка здесь не «показалось не то число», а
    платёж в миллион раз меньше нужного. */
-const CHAIN_IDS = { bnb: 56, bnbTestnet: 97, eth: 1, base: 8453, xlayer: 196 };
+const CHAIN_IDS = { bnb: 56, bnbTestnet: 97, eth: 1, base: 8453, xlayer: 196, tron: 728126428, tronNile: 3448148188 };
 /* В Ethereum и Base у USDT и USDC шесть знаков — не восемнадцать, как в BNB. */
 const TOKENS = {
   bnb:        { USDT:{ a:'0x55d398326f99059fF775485246999027B3197955', d:18 },
@@ -1678,7 +1707,11 @@ const TOKENS = {
   /* X Layer: USDT — это USDT0 (Tether/OKX), USDC — родной от Circle (с 7.08.2026).
      Мостовые USDT/USDC.e не берём. Шесть знаков. */
   xlayer:     { USDT:{ a:'0x779Ded0c9e1022225f8E0630b35a9b54bE713736', d:6 },
-                USDC:{ a:'0xB6CEceAB302E2E4948951eE7843FC24E92933061', d:6 } }
+                USDC:{ a:'0xB6CEceAB302E2E4948951eE7843FC24E92933061', d:6 } },
+  /* Tron: USDT от Tether (TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t), шесть знаков.
+     В Nile — тестовый USDT (TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf). */
+  tron:       { USDT:{ a:'0xa614f803b6fd780986a42c78ec9c7f77e6ded13c', d:6 } },
+  tronNile:   { USDT:{ a:'0xeca9bc828a3005b9a3b909f2cc5c2a54794de05f', d:6 } }
 };
 
 /* «12.5» в целые единицы — строкой, без дробных чисел. В них 0.1 + 0.2 не
@@ -2167,7 +2200,7 @@ function paidNow(){
 const PAY_CONTRACT = { bnb:'0x1Fc681FA250A17e66B57B7150F2EeD4e71D1Ca35',
                        bnbTestnet:'0x3A3Ba9776ea9c48AE6C69Ae6153d9bBc892ed6e6',
                        eth: '0x5046399643c387d93e1467bad3fd7edf3fb459da', base: '0x5046399643c387d93e1467bad3fd7edf3fb459da',
-                       xlayer: XLAYER_PAY };
+                       xlayer: XLAYER_PAY, tron: TRON_PAY, tronNile: TRON_NILE_PAY };
 const CHAIN_PARAMS = {
   bnb: { chainId:'0x38', chainName:'BNB Smart Chain',
          nativeCurrency:{ name:'BNB', symbol:'BNB', decimals:18 },
@@ -2182,6 +2215,10 @@ const CHAIN_PARAMS = {
   base: { chainId:'0x2105', chainName:'Base',
          nativeCurrency:{ name:'Ether', symbol:'ETH', decimals:18 },
          rpcUrls:['https://mainnet.base.org'], blockExplorerUrls:['https://basescan.org'] },
+  /* Tron сеть не переключают по просьбе страницы: это делает сам человек в
+     TronLink (tronProvider отвечает на просьбу словами wTronNet). */
+  tron:     { chainId:'0x2b6653dc', chainName:'TRON' },
+  tronNile: { chainId:'0xcd8690dc', chainName:'TRON Nile' },
   xlayer: { chainId:'0xc4', chainName:'X Layer Mainnet',
          nativeCurrency:{ name:'OKB', symbol:'OKB', decimals:18 },
          rpcUrls:['https://rpc.xlayer.tech'], blockExplorerUrls:['https://web3.okx.com/explorer/x-layer'] }
@@ -2215,7 +2252,11 @@ const READ_RPCS = {
   bnbTestnet: ['https://data-seed-prebsc-1-s1.bnbchain.org:8545', 'https://bsc-testnet-rpc.publicnode.com'],
   eth:        ['https://ethereum-rpc.publicnode.com', 'https://eth.drpc.org', 'https://1rpc.io/eth'],
   base:       ['https://base-rpc.publicnode.com', 'https://mainnet.base.org', 'https://base.drpc.org'],
-  xlayer:     ['https://rpc.xlayer.tech', 'https://xlayer.drpc.org', 'https://xlayerrpc.okx.com']
+  xlayer:     ['https://rpc.xlayer.tech', 'https://xlayer.drpc.org', 'https://xlayerrpc.okx.com'],
+  /* TronGrid отвечает на eth_call только про последний блок — страница так
+     и спрашивает ('latest'). */
+  tron:       ['https://api.trongrid.io/jsonrpc'],
+  tronNile:   ['https://nile.trongrid.io/jsonrpc']
 };
 async function readRpc(net, method, params, opts){
   let last = null;
@@ -2289,7 +2330,99 @@ function legacyName(p){
   if (p.isMetaMask) return 'MetaMask';
   return t('wBrowser');
 }
+/* ---------- Tron ----------
+   Адрес Tron — те же 20 байт, что у Ethereum, но с байтом 0x41 впереди,
+   контрольной суммой (двойной SHA-256) позади и в base58: «T…». */
+const TRON_B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+async function tronSha2(b){ return new Uint8Array(await crypto.subtle.digest('SHA-256', await crypto.subtle.digest('SHA-256', b))); }
+async function tronToHex(addr){
+  if (typeof addr !== 'string' || !/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(addr)) return null;
+  let n = 0n;
+  for (const ch of addr) n = n * 58n + BigInt(TRON_B58.indexOf(ch));
+  const raw = new Uint8Array(25);
+  for (let i = 24; i >= 0; i--){ raw[i] = Number(n & 0xffn); n >>= 8n; }
+  if (n !== 0n || raw[0] !== 0x41) return null;
+  const sum = (await tronSha2(raw.slice(0, 21))).slice(0, 4);
+  for (let i = 0; i < 4; i++) if (sum[i] !== raw[21 + i]) return null;
+  return '0x' + [...raw.slice(1, 21)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function tronFromHex(hex){
+  const h = String(hex || '').toLowerCase().replace(/^0x/, '').replace(/^41(?=[0-9a-f]{40}$)/, '');
+  if (!/^[0-9a-f]{40}$/.test(h)) return null;
+  const raw = new Uint8Array(25);
+  raw[0] = 0x41;
+  for (let i = 0; i < 20; i++) raw[i + 1] = parseInt(h.slice(i * 2, i * 2 + 2), 16);
+  raw.set((await tronSha2(raw.slice(0, 21))).slice(0, 4), 21);
+  let n = 0n;
+  for (const b of raw) n = (n << 8n) + BigInt(b);
+  let out = '';
+  while (n > 0n){ out = TRON_B58[Number(n % 58n)] + out; n /= 58n; }
+  return out;
+}
+/* Кошелёк Tron в этой странице: TronLink кладёт window.tronLink и
+   window.tronWeb; Trust Wallet и OKX в своих браузерах — window.tronWeb. */
+function tronInjected(){
+  const tl = window.tronLink && typeof window.tronLink === 'object' ? window.tronLink : null;
+  const tw = (tl && tl.tronWeb) || window.tronWeb || null;
+  return (tl || tw) ? { tl, tw } : null;
+}
+/* Предел комиссии на одну операцию, в sun (1 TRX = 1 000 000 sun). Это
+   потолок, а не цена: сеть берёт столько, сколько ушло «энергии». */
+const TRON_FEE_LIMIT = 150000000;
+/* Мостик: payWith говорит с кошельком на языке Ethereum (eth_requestAccounts,
+   eth_chainId, eth_sendTransaction), а TronLink — на своём. Здесь одно
+   переводится в другое: та же оплата, те же проверки, те же шаги на экране.
+   Подписывает и отправляет сам кошелёк; ключа страница не видит. */
+function tronProvider(){
+  const sigs = { [SEL.approve]: 'approve(address,uint256)', [SEL.pay]: 'pay(address,address,uint256,bytes32)' };
+  const tw = () => { const i = tronInjected(); if (!i || !i.tw) throw human('wNoneTron'); return i.tw; };
+  return { request: async ({ method, params }) => {
+    if (method === 'eth_requestAccounts'){
+      const i = tronInjected();
+      if (!i) throw human('wNoneTron');
+      if (i.tl && typeof i.tl.request === 'function'){
+        const r = await i.tl.request({ method: 'tron_requestAccounts' });
+        if (r && r.code !== undefined && r.code !== 200){
+          const e = new Error((r && r.message) || 'rejected'); e.code = 4001; throw e;
+        }
+      }
+      const hex41 = tw().defaultAddress && tw().defaultAddress.hex;
+      return (typeof hex41 === 'string' && /^41[0-9a-fA-F]{40}$/.test(hex41)) ? ['0x' + hex41.slice(2).toLowerCase()] : [];
+    }
+    if (method === 'eth_chainId'){
+      const host = String((tw().fullNode && tw().fullNode.host) || '');
+      return /nile/i.test(host) ? '0xcd8690dc' : /shasta/i.test(host) ? '0x94a9059e' : '0x2b6653dc';
+    }
+    if (method === 'wallet_switchEthereumChain' || method === 'wallet_addEthereumChain') throw human('wTronNet');
+    if (method === 'eth_sendTransaction'){
+      const p = params && params[0];
+      const data = String(p && p.data || '');
+      const sig = sigs[data.slice(0, 10)];
+      if (!sig || !isAddr(p.to) || !isAddr(p.from)) throw new Error('unsupported call');
+      const w = tw();
+      const built = await w.transactionBuilder.triggerSmartContract(await tronFromHex(p.to), sig,
+        { feeLimit: TRON_FEE_LIMIT, callValue: 0, rawParameter: data.slice(10) }, [], await tronFromHex(p.from));
+      if (!built || !built.transaction) throw new Error((built && built.result && built.result.message) || 'the wallet could not build the operation');
+      const signed = await w.trx.sign(built.transaction);
+      const sent = await w.trx.sendRawTransaction(signed);
+      if (!sent || sent.result !== true) throw new Error((sent && (sent.message || sent.code)) || 'the network refused the operation');
+      const id = String(sent.txid || (signed && signed.txID) || '');
+      return /^[0-9a-fA-F]{64}$/.test(id) ? '0x' + id.toLowerCase() : id;
+    }
+    throw new Error('unsupported ' + method);
+  } };
+}
 function walletsHere(){
+  /* Tron: кошелёк один на страницу — тот, что TronLink (или кошелёк, умеющий
+     так же) положил в window.tronLink / window.tronWeb. Кошельки Ethereum
+     в Tron платить не умеют, их не показываем. */
+  if (isTronNet(inv && inv.net)){
+    if (!tronInjected()) return [];
+    const tw = tronInjected().tw;
+    const name = (window.trustwallet || (tw && tw.isTrust)) ? 'Trust Wallet'
+               : (window.okxwallet ? 'OKX Wallet' : 'TronLink');
+    return [{ name, icon: null, provider: tronProvider() }];
+  }
   const list = [...found.values()].map(d => ({
     name: String(d.info.name || '').slice(0, 40) || t('wBrowser'),
     icon: safeIcon(d.info.icon), provider: d.provider }));
@@ -2325,6 +2458,16 @@ function paymentUrl(){
 function walletApps(){
   const url = paymentUrl();
   const bare = url.replace(/^https?:\/\//, '');
+  /* Tron: TronLink открывает страницу в своём браузере по ссылке
+     tronlinkoutside://pull.activity (их DeepLink «open DApp»); Trust Wallet —
+     open_url с монетой Tron (195). */
+  if (isTronNet(inv && inv.net)) return [
+    { name:'TronLink',     color:'#135DCD', letter:'T',
+      href:'tronlinkoutside://pull.activity?param=' + encodeURIComponent(JSON.stringify(
+        { url, action:'open', protocol:'tronlink', version:'1.0' })) },
+    { name:'Trust Wallet', color:'#0500FF', letter:'T',
+      href:'https://link.trustwallet.com/open_url?coin_id=195&url=' + encodeURIComponent(url) }
+  ];
   return [
     { name:'MetaMask',     color:'#F6851B', letter:'M', href:'https://metamask.app.link/dapp/' + bare },
     { name:'Trust Wallet', color:'#0500FF', letter:'T',
@@ -2370,11 +2513,19 @@ function drawWallets(){
   if (!here.length){
     const p = document.createElement('div');
     p.className = 'empty';
-    p.textContent = IS_PHONE ? t('wNone') : t('wNoneDesk');
+    p.textContent = isTronNet(inv && inv.net) ? t('wNoneTron') : (IS_PHONE ? t('wNone') : t('wNoneDesk'));
     box.appendChild(p);
   }
   here.forEach(w => box.appendChild(rowButton({
     name: w.name, icon: w.icon, hint: t('wFoundHint'), onClick: () => payWith(w) })));
+  /* Tron: про комиссию в TRX — под кнопками, а не над ними. */
+  if (isTronNet(inv && inv.net)){
+    const f = document.createElement('div');
+    f.className = 'empty';
+    f.id = 'tronFee';
+    f.textContent = t('tronFee');
+    box.appendChild(f);
+  }
 
   /* Приложения — только на телефоне: на компьютере эти ссылки ведут на
      страницы загрузки, а не в кошелёк. */
@@ -2568,8 +2719,11 @@ async function payWith(w){
     alive();
     const me = accs && accs[0];
     if (!isAddr(me)) throw human('wNoAccount');
-    if (me.toLowerCase() === inv.m.toLowerCase()) throw human('wSelf');
-    inv.payer = me;                          // по нему узнаем «это заплатил я»
+    /* В Tron продавец в счёте — «T…», а кошелёк и контракт говорят hex. */
+    const mAddr = isTronNet(net) ? inv.mHex : inv.m;
+    if (!isAddr(mAddr)) throw human('wNotAccepted');
+    if (me.toLowerCase() === mAddr.toLowerCase()) throw human('wSelf');
+    inv.payer = isTronNet(net) ? await tronFromHex(me) : me;   // по нему узнаем «это заплатил я»
     clearTimeout(hintTimer); $('wHint').classList.add('hidden');
     stepSet('connect', 'done', shortAddr(me));
 
@@ -2646,7 +2800,7 @@ async function payWith(w){
     $('wHint').classList.add('hidden');
     const hint2 = setTimeout(() => { if (gen === payGen) $('wHint').classList.remove('hidden'); }, 9000);
     const h2 = await req('eth_sendTransaction', [{ from: me, to: payAddr,
-      data: SEL.pay + w32(inv.m) + w32(tk.a) + wNum(units) + w32(inv.h) }], 300000).finally(() => clearTimeout(hint2));
+      data: SEL.pay + w32(mAddr) + w32(tk.a) + wNum(units) + w32(inv.h) }], 300000).finally(() => clearTimeout(hint2));
     $('wHint').classList.add('hidden');
     alive();
     if (!isHash(h2)) throw human('wNoHash');
@@ -2922,10 +3076,19 @@ function goPay(built){
 window.addEventListener('hashchange', () => location.reload());
 
 /* ---------- запуск ---------- */
-if (inv) {
+async function startInvoice(){
+  /* Tron: контрольная сумма адреса продавца. Опечатка в «T…» — это другой
+     адрес или никакой, и платить по такому счёту нельзя. */
+  if (isTronNet(inv.net)){
+    inv.mHex = await tronToHex(inv.m);
+    if (!inv.mHex){ inv = null; fail(); return; }
+  }
   render();
   watch();
   if (AUTO_PICK) setTimeout(openWalletSheet, 350);
+}
+if (inv) {
+  startInvoice();
 } else if (till) {
   startTill();
 } else {

@@ -1,6 +1,21 @@
 # Tron tools (work in progress, branch `tron`)
 
-Tavarov Pay on Tron, step 1: the contracts.
+Tavarov Pay on Tron. Done so far, all switched off until a contract address is filled in:
+
+1. Contracts (this folder, below).
+2. `/api/status` for Tron (`functions/api/status.js`, `functions/api/_tron.js`; test `audit/t115-tron-status.mjs`).
+3. The payment page (`www/pay.html`): Tron invoices, TronLink / Trust Wallet / OKX through `window.tronWeb`, the same approve + `pay()` as on EVM (test `audit/t116-tron-pay.mjs`).
+
+## Turning Tron on (after the deploy)
+
+1. `www/pay.html`: `const TRON_PAY = null;` → the hub address in hex (`0x` + 20 bytes, no `41`). For the test network: `TRON_NILE_PAY`.
+2. `functions/api/status.js`: `tron: { … pay: null …` (or `tronNile`) → the same hex address.
+3. Optional: a Cloudflare secret `TRONGRID_KEY` (free key from trongrid.io), sent as `TRON-PRO-API-KEY`.
+4. Run `audit/t115`, `t116` and the old `t107`, `t83`, `t29`, `t113`.
+
+Still to do: invoices and the till (`www/invoice.html`), the merchant API v1, the WooCommerce plugin, a deploy script.
+
+## Step 1: the contracts
 
 | File | What it is |
 |---|---|
