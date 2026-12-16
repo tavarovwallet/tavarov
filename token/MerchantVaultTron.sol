@@ -2,9 +2,10 @@
 pragma solidity ^0.8.20;
 
 /**
- * MerchantVaultTron — MerchantVaultV2 для сети Tron. Отличие одно: функция
+ * MerchantVaultTron — MerchantVaultV2 для сети Tron. Отличий два: функция
  * _send (см. её описание), потому что USDT в Tron отвечает на transfer
- * словом false. Всё остальное — слово в слово как в MerchantVaultV2.
+ * словом false, и settle оставляет в приёмнике одну мельчайшую долю (KEEP),
+ * чтобы перевод покупателя стоил дешевле. Остальное — как в MerchantVaultV2.
  *
  * MerchantVaultV2 — личный адрес продавца для приёма оплаты (для TavarovPay v3).
  *
@@ -46,6 +47,9 @@ contract MerchantVaultTron {
 
     event Settled(address indexed token, uint256 toMerchant, uint256 fee, uint256 reward);
 
+    /// Сколько мельчайших долей остаётся в приёмнике после выплаты (см. settle).
+    uint256 public constant KEEP = 1;
+
     /// Вызывается один раз при создании копии. Повторно — уже нельзя.
     function init(address merchant_, address hub_) external {
         require(merchant == address(0), "Vault: already initialised");
@@ -67,8 +71,14 @@ contract MerchantVaultTron {
     function settle(address token) external returns (uint256 toMerchant, uint256 fee) {
         require(merchant != address(0), "Vault: not initialised");
 
+        /* Одна мельчайшая доля (0.000001 USDT) остаётся в приёмнике. В Tron
+           перевод USDT на адрес с нулевым балансом стоит покупателю примерно
+           вдвое больше энергии, чем на адрес, где USDT уже есть: так каждый
+           следующий покупатель платит по нижней цене. Эта доля — продавца:
+           она уйдёт ему со следующей выплатой. */
         uint256 balance = IERC20MinimalV2(token).balanceOf(address(this));
-        require(balance > 0, "Vault: nothing to settle");
+        require(balance > KEEP, "Vault: nothing to settle");
+        balance -= KEEP;
 
         (fee, toMerchant) = hub.splitOf(balance);
 

@@ -85,10 +85,16 @@ async function hub(vaultContract) {
   await (await usdt.mint(vault, U(50))).wait();
   const v = new ethers.Contract(vault, art('MerchantVaultTron.sol', 'MerchantVaultTron').abi, buyer);
   await (await v.settle(await usdt.getAddress())).wait();
-  ok(await bal(m) === U(49.5), 'MerchantVaultTron: продавец получил 49.5 из 50');
-  ok(await bal(treasury) - tBefore === U(0.5), 'MerchantVaultTron: казна получила 1%');
-  ok(await usdt.balanceOf(vault) === 0n, 'MerchantVaultTron: в приёмнике ничего не осталось');
-  ok(await reverts(v.settle(await usdt.getAddress())), 'MerchantVaultTron: пустой приёмник делить нечего');
+  // 50 пришло, 0.000001 остаётся: делится 49.999999 — продавцу 99% (с округлением вниз у комиссии).
+  const shared = U(50) - 1n, fee = shared / 100n;
+  ok(await bal(m) === shared - fee, 'MerchantVaultTron: продавец получил 99% (кроме оставленной доли)', String(await bal(m)));
+  ok(await bal(treasury) - tBefore === fee, 'MerchantVaultTron: казна получила 1%');
+  ok(await usdt.balanceOf(vault) === 1n, 'MerchantVaultTron: в приёмнике осталась одна мельчайшая доля');
+  ok(await reverts(v.settle(await usdt.getAddress())), 'MerchantVaultTron: с одной долей делить нечего');
+  await (await usdt.mint(vault, U(10))).wait();
+  const m2 = await bal(m);
+  await (await v.settle(await usdt.getAddress())).wait();
+  ok(await usdt.balanceOf(vault) === 1n && await bal(m) - m2 === U(10) - U(10) / 100n, 'MerchantVaultTron: следующая выплата отдаёт и прошлую долю, снова оставляя одну');
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
