@@ -1,0 +1,2 @@
+{ "private": true, "type": "module",
+  "devDependencies": { "solc": "0.8.34", "ganache": "7.9.2", "ethers": "6.17.0" } }
