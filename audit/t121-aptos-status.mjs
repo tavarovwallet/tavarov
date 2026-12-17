@@ -17,5 +17,6 @@ let r = await q('&a=0.1&c=USDT&tx='+tx1.hash); let j=await r.json(); ok('with tx
 r = await q('&a=0.1&c=USDT'); j=await r.json(); ok('no hash, no deposits: not paid', j.paid===false);
 r = await q('&a=0.2&c=USDT&tx='+tx1.hash); j=await r.json(); ok('billed more: underpaid', j.underpaid===true);
 r = await ST.onRequestGet({ request: new Request('https://x/api/status?net=aptos&h=0x'+'ab'.repeat(32)+'&m=0x1&a=1&c=USDT'), env }); ok('bad merchant: 400', r.status===400);
+A.APTNETS.aptos.module = null;
 r = await ST.onRequestGet({ request: new Request('https://x/api/status?net=aptos&h=0x'+'ab'.repeat(32)+'&m='+tx1.payload.arguments[1]+'&a=1&c=USDT'), env:{} }); j=await r.json(); ok('module not published: off', r.status===400 && j.unknown===true);
 process.exit(bad?1:0);

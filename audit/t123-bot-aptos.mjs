@@ -5,6 +5,8 @@
 import fs from 'node:fs';
 const BOT = await import(new URL('../functions/api/tg/[[path]].js', import.meta.url).href);
 const TG = await import(new URL('../functions/api/_tg.js', import.meta.url).href);
+const AP = await import(new URL('../functions/api/_apt.js', import.meta.url).href);
+AP.APTNETS.aptos.module = null;   // "off" = no module address; "on" comes from TAVAROV_APT_MODULE
 let okN = 0, badN = 0;
 const ok = (n, c, d) => { if (c) okN++; else badN++; console.log((c ? 'OK   ' : 'FAIL ') + n + (d !== undefined && d !== '' ? '  [' + String(d).slice(0, 200) + ']' : '')); };
 const fx = JSON.parse(fs.readFileSync(new URL('../aptos/fixtures/localnet-pay-tx.json', import.meta.url), 'utf8'));

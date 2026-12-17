@@ -452,7 +452,7 @@ const XLAYER_PAY = '0x29a318431053127E2fBf3C0Ae9cbaF84Cb6Aa1D4';   // X Layer ma
    (aptos/move). ВЫКЛЮЧЕНА, пока адрес модуля null: ссылка со счётом в Aptos
    отклоняется, как любая незнакомая сеть. Включается адресом модуля после
    публикации — здесь И в functions/api/_apt.js (aptos/README.md). */
-const APTOS_MODULE = null;
+const APTOS_MODULE = '0xd8e35e17bd362e6fd140a86fc26f4565119c42af6d66bea026141e632e5f7647';   // Aptos mainnet, published 17 Dec 2026
 const APTOS_TOKENS = { USDT: '0x357b0b74bc833e95a115ad22604854d6b0fca151cecd94111770e5d6ffc9dc2b',
                        USDC: '0xbae207659db88bea0cbead6da0ed00aac12edcdda169e591cd41c94180b46f3b' };
 const KNOWN_NETS = ['bnb', 'bnbTestnet', 'eth', 'base', 'solana'].concat(XLAYER_PAY ? ['xlayer'] : []).concat(APTOS_MODULE ? ['aptos'] : []);

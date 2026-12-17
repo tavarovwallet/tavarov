@@ -13,6 +13,7 @@ const fx = JSON.parse(fs.readFileSync(new URL('../aptos/fixtures/localnet-pay-tx
 const MOD = fx.payload.function.split('::')[0];
 const AM = '0x' + '4c'.repeat(32), BUYER = '0x' + 'b0'.repeat(32);
 const USDT = A.APTNETS.aptos.tokens.USDT.meta;
+A.APTNETS.aptos.module = null;   // "off" = no module address; "on" below comes from TAVAROV_APT_MODULE
 
 const map = new Map();
 const base = { TILL: { async get(k){ return map.has(k) ? map.get(k) : null; }, async put(k, v){ map.set(k, v); }, async delete(k){ map.delete(k); } },

@@ -805,7 +805,7 @@ async function setup(env){
   const cmds = {
     ru: [{ command: 'start', description: 'Начать' }, { command: 'list', description: 'Последние счета' },
          { command: 'stats', description: 'Сколько оплатили' },
-         { command: 'network', description: 'Сеть счетов: BNB, Ethereum, Base, Solana' },
+         { command: 'network', description: 'Сеть счетов: BNB, Ethereum, Base, Solana, Aptos' },
          { command: 'ref', description: 'Партнёрская программа: 20% нашей комиссии' },
          { command: 'shopify', description: 'Оплата USDT в магазине Shopify' },
          { command: 'shopify_auto', description: 'Shopify: заказы отмечаются оплаченными сами' },
@@ -813,7 +813,7 @@ async function setup(env){
          { command: 'help', description: 'Как пользоваться' }],
     en: [{ command: 'start', description: 'Start' }, { command: 'list', description: 'Recent invoices' },
          { command: 'stats', description: 'How much was paid' },
-         { command: 'network', description: 'Invoice network: BNB, Ethereum, Base, Solana' },
+         { command: 'network', description: 'Invoice network: BNB, Ethereum, Base, Solana, Aptos' },
          { command: 'ref', description: 'Partner program: 20% of our fee' },
          { command: 'shopify', description: 'USDT payments in a Shopify store' },
          { command: 'shopify_auto', description: 'Shopify: mark orders paid automatically' },

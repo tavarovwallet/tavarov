@@ -152,7 +152,7 @@ export const T = {
     walletBlocked: '⛔ Этот адрес помечен как небезопасный — деньги на него принимать нельзя. Пришлите другой кошелёк.',
     walletContract: '⚠️ Это адрес контракта Tavarov Pay или монеты, а не кошелёк. Пришлите адрес своего кошелька.',
     needWallet: 'Сначала пришлите адрес кошелька (начинается с <code>0x</code>) — один и тот же для BNB Chain, Ethereum и Base, туда будут приходить деньги.\n\n📲 Нет кошелька — создайте в NoN Wallet, это бесплатно.',
-    netAsk: cur => '🌐 <b>В какой сети выставлять счета?</b>\nСейчас: <b>' + netName(cur) + '</b>.\n\nПокупатель платит в USDT или USDC той сети, что вы выберете. Для Solana понадобится ваш адрес в Solana.',
+    netAsk: cur => '🌐 <b>В какой сети выставлять счета?</b>\nСейчас: <b>' + netName(cur) + '</b>.\n\nПокупатель платит в USDT или USDC той сети, что вы выберете. Для Solana и Aptos понадобится ваш адрес в этой сети.',
     netSaved: n => '✅ Счета теперь в сети <b>' + netName(n) + '</b>.' + (n === 'base' ? '\nВ Base принимается только USDC.' : ''),
     netLine: n => 'Сеть: <b>' + netName(n) + '</b>',
     solAsk: '🟣 Пришлите <b>ваш адрес в Solana</b> — на него будут приходить USDC и USDT. Это не адрес <code>0x</code>: в Phantom, Solflare, Trust Wallet или NoN Wallet он из 32–44 букв и цифр.',
@@ -202,7 +202,7 @@ export const T = {
       '• Перешлите ссылку покупателю или покажите QR-код со страницы оплаты.\n' +
       '• Оплатят — я напишу. Деньги сразу на вашем кошельке, комиссия 1%.\n\n' +
       '• В любом чате с клиентом: <code>@{bot} 25 кофе</code> — клиенту придёт кнопка «Оплатить».\n\n' +
-      '/list — последние счета\n/stats — сколько оплатили\n/network — сеть для счетов: BNB, Ethereum, Base или Solana\n/solana — адрес в Solana\n/ref — партнёрская программа: 20% нашей комиссии\n/wallet — кошелёк для оплат\n/name — название на странице оплаты\n\n' +
+      '/list — последние счета\n/stats — сколько оплатили\n/network — сеть для счетов: BNB, Ethereum, Base, Solana или Aptos\n/solana — адрес в Solana\n/aptos — адрес в Aptos\n/ref — партнёрская программа: 20% нашей комиссии\n/wallet — кошелёк для оплат\n/name — название на странице оплаты\n\n' +
       '📲 <b>NoN Wallet</b> — наш кошелёк: баланс, история оплат, возврат покупателю, касса с QR. Бесплатно: wallet.tavarov.com или приложение для Android на tavarov.com',
     groups: 'Я работаю только в личных сообщениях — напишите мне напрямую.',
     other: 'Напишите сумму, например <b>25</b>, — и я пришлю ссылку на оплату. Подсказка: /help',
@@ -251,7 +251,7 @@ export const T = {
     walletBlocked: '⛔ This address is flagged as unsafe — payments can\'t go there. Please send another wallet.',
     walletContract: '⚠️ That\'s the Tavarov Pay contract or a token address, not a wallet. Please send your wallet address.',
     needWallet: 'First, send your wallet address (starts with <code>0x</code>) — the same one on BNB Chain, Ethereum and Base; that\'s where payments will go.\n\n📲 No wallet? Create one in NoN Wallet, it\'s free.',
-    netAsk: cur => '🌐 <b>Which network should invoices use?</b>\nNow: <b>' + netName(cur) + '</b>.\n\nYour customer pays in USDT or USDC on the network you pick. Solana needs your Solana address.',
+    netAsk: cur => '🌐 <b>Which network should invoices use?</b>\nNow: <b>' + netName(cur) + '</b>.\n\nYour customer pays in USDT or USDC on the network you pick. Solana and Aptos need your address on that network.',
     netSaved: n => '✅ Invoices are now on <b>' + netName(n) + '</b>.' + (n === 'base' ? '\nBase takes USDC only.' : ''),
     netLine: n => 'Network: <b>' + netName(n) + '</b>',
     solAsk: '🟣 Send <b>your Solana address</b> — USDC and USDT will arrive there. It is not a <code>0x</code> address: in Phantom, Solflare, Trust Wallet or NoN Wallet it is 32–44 letters and digits.',
@@ -301,7 +301,7 @@ export const T = {
       '• Forward the link to your customer or show the QR code from the payment page.\n' +
       '• When it\'s paid, I\'ll message you. The money is already in your wallet, 1% fee.\n\n' +
       '• In any chat with a customer: <code>@{bot} 25 coffee</code> — they get a "Pay" button.\n\n' +
-      '/list — recent invoices\n/stats — how much was paid\n/network — invoice network: BNB, Ethereum, Base or Solana\n/solana — your Solana address\n/ref — partner program: 20% of our fee\n/wallet — wallet for payments\n/name — name on the payment page\n\n' +
+      '/list — recent invoices\n/stats — how much was paid\n/network — invoice network: BNB, Ethereum, Base, Solana or Aptos\n/solana — your Solana address\n/aptos — your Aptos address\n/ref — partner program: 20% of our fee\n/wallet — wallet for payments\n/name — name on the payment page\n\n' +
       '📲 <b>NoN Wallet</b> — our wallet: balance, payment history, refunds, a QR checkout. Free: wallet.tavarov.com or the Android app at tavarov.com',
     groups: 'I only work in private chats — message me directly.',
     other: 'Send an amount, like <b>25</b>, and I\'ll send a payment link. Tip: /help',

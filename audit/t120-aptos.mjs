@@ -59,8 +59,10 @@ ok('payload: our function, coin, merchant, units, no partner, invoice',
    && pl.functionArguments[1] === MERCHANT && pl.functionArguments[2] === '10000000'
    && pl.functionArguments[3] === '0x0' && pl.functionArguments[4] === INV1, JSON.stringify(pl));
 ok('payload: refuses a bad amount', A.aptPayPayload('aptos_testnet', { h: INV1, merchant: MERCHANT, amount: '0.123456789', cur: 'APT' }, {}) === null);
-ok('Aptos mainnet is off until the module is published', A.APTNETS.aptos.module === null
-   && (await A.aptCheckInvoice('aptos', { h: INV1, merchant: MERCHANT, amount: '1', cur: 'USDT' }, {})).unknown === true);
+ok('Aptos mainnet: the published module', A.APTNETS.aptos.module === '0xd8e35e17bd362e6fd140a86fc26f4565119c42af6d66bea026141e632e5f7647');
+const keepMod = A.APTNETS.aptos.module; A.APTNETS.aptos.module = null;
+ok('without a module address Aptos is off', (await A.aptCheckInvoice('aptos', { h: INV1, merchant: MERCHANT, amount: '1', cur: 'USDT' }, {})).unknown === true);
+A.APTNETS.aptos.module = keepMod;
 
 // ---- the whole check with a fake node and indexer ----
 const byHash = { [tx1.hash]: tx1, [tx2.hash]: tx2 }, byVer = { [tx1.version]: tx1, [tx2.version]: tx2 };

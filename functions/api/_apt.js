@@ -30,9 +30,9 @@ const APTNETS = {
     name: 'Aptos', chainId: 1,
     nodes: ['https://fullnode.mainnet.aptoslabs.com/v1', 'https://api.mainnet.aptoslabs.com/v1'],
     indexer: 'https://api.mainnet.aptoslabs.com/v1/graphql',
-    /* The address the module is published at. null until it is published:
-       while null, Aptos is switched off everywhere. */
-    module: null,
+    /* The address the module is published at (17 Dec 2026, tx 0x5aeb…bff7;
+       the on-chain bytecode is byte-for-byte aptos/move). null = Aptos off. */
+    module: '0xd8e35e17bd362e6fd140a86fc26f4565119c42af6d66bea026141e632e5f7647',
     /* Where the fee goes: the owner's own Petra wallet (17 Dec 2026). The
        module is told this address with set_treasury right after publishing. */
     treasury: '0x181928ce8f281ba32482613798d9633d902fcde0db09a1cce46cde90b670bd7d',
