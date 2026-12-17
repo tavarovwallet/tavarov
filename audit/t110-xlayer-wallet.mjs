@@ -157,7 +157,7 @@ const info = await page.evaluate(() => ({
     rpcs: MAINNET.xlayer.rpcs.length },
   pills: [...document.querySelectorAll('#netPills .netpill')].map(p => p.dataset.net + ':' + p.textContent.trim()),
   logo: netLogoHtml('xlayer'), contracts: CONTRACTS.xlayerMainnet, keys: CONTRACT_KEYS.xlayer }));
-R.ok('network listed: BNB, Ethereum, Base, X Layer, Solana', info.nets === 'bnb,eth,base,xlayer,solana', info.nets);
+R.ok('network listed: BNB, Ethereum, Base, X Layer, Solana, Aptos (17.12.2026)', info.nets === 'bnb,eth,base,xlayer,solana,aptos', info.nets);
 R.ok('pill "X Layer" with the OKB mark', info.pills.includes('xlayer:X Layer') && /coin-logo/.test(info.logo), info.pills.join(' | '));
 R.ok('chain 196, OKB, 18 decimals, logSpan 100', info.x && info.x.chainId === 196 && info.x.sym === 'OKB' && info.x.dec === 18 && info.x.span === 100);
 R.ok('tokens: USDT = USDT0, USDC = Circle, both 6 decimals, nothing else', info.x && Object.keys(info.x.toks).join() === 'USDT,USDC'

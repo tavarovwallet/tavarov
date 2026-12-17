@@ -481,7 +481,8 @@ const WEB_ONLY_NETS = ['xlayer', 'aptos'];
    обычная https-ссылка, приложений она не открывает (своих ссылок-перехватов
    у приложений нет). Старый адрес на Netlify больше не обновляется — туда не
    ведём. */
-const WEB_WALLET_NETS = ['xlayer'];
+/* Aptos (17.12.2026): веб-кошелёк Aptos знает, приложения в магазинах — после пересборки. */
+const WEB_WALLET_NETS = ['xlayer', 'aptos'];
 const FRESH_WALLET_ORIGINS = ['https://wallet.tavarov.com', 'https://tavarov-wallet.pages.dev'];
 const isSolNet = n => n === 'solana';
 const isAptNet = n => n === 'aptos';

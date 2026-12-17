@@ -23,6 +23,7 @@ try{ var __lk = JSON.parse(localStorage.getItem('tavarov.look.v1') || '{}') || {
 <!-- Локальные библиотеки: никакой загрузки из сети при старте -->
 <script src="./lib/ethers.umd.min.js"></script>
 <script src="./lib/nacl-fast.min.js"></script>
+<script src="./lib/aptcore.js"></script>
 <script src="./lib/qrcode.min.js"></script>
 <script src="./lib/qr-scanner.umd.min.js"></script>
 <script src="./lib/tokens-top.js?v=f119add9c8"></script>
@@ -2848,7 +2849,18 @@ const MAINNET = {
        узел Solana со своей стороны (functions/api/solrpc.js). */
     rpcs:['https://solana-rpc.publicnode.com','https://wallet.tavarov.com/api/solrpc'],
     explorer:addr=>'https://solscan.io/account/'+addr, explorerTx:h=>'https://solscan.io/tx/'+h,
-    tokens:{ USDT:{mint:'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB', decimals:6}, USDC:{mint:'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', decimals:6} } }
+    tokens:{ USDT:{mint:'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB', decimals:6}, USDC:{mint:'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', decimals:6} } },
+  /* Aptos — с 17 декабря 2026. Адрес — из той же фразы, путь m/44'/637'/0'/0'/0'
+     (как у Petra). Операции собирает и подписывает lib/aptcore.js — побайтно
+     как официальная библиотека Aptos. Номер сети — aptChain, а не chainId:
+     у Aptos он тоже 1, как у Ethereum, и путал бы разбор кодов EIP-681.
+     USDT и USDC — родные, от Tether и Circle (fungible asset). */
+  aptos: { name:'Aptos', kind:'aptos', nativeSym:'APT', decimalsNative:8, aptChain:1,
+    rpc:'https://fullnode.mainnet.aptoslabs.com/v1',
+    rpcs:['https://fullnode.mainnet.aptoslabs.com/v1','https://api.mainnet.aptoslabs.com/v1'],
+    indexer:'https://api.mainnet.aptoslabs.com/v1/graphql',
+    explorer:addr=>'https://explorer.aptoslabs.com/account/'+addr+'?network=mainnet', explorerTx:h=>'https://explorer.aptoslabs.com/txn/'+h+'?network=mainnet',
+    tokens:{ USDT:{meta:'0x357b0b74bc833e95a115ad22604854d6b0fca151cecd94111770e5d6ffc9dc2b', decimals:6}, USDC:{meta:'0xbae207659db88bea0cbead6da0ed00aac12edcdda169e591cd41c94180b46f3b', decimals:6} } }
 };
 const TOKEN_PROGRAM_ID_B58 = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
 
@@ -2990,7 +3002,7 @@ const KDF_ITERATIONS_LEGACY = 310000;       // для файлов, где чи�
 /* X Layer (20.11.2026) — между Base и Solana: остатки, приём, отправка,
    история и оплата счёта через контракт. Обмена, «без газа», бонусов,
    донатов и партнёрки там нет — они спрятаны по своим спискам сетей. */
-const ENABLED_NETS = ['bnb', 'eth', 'base', 'xlayer', 'solana'].filter(n => NETWORKS[n]);
+const ENABLED_NETS = ['bnb', 'eth', 'base', 'xlayer', 'solana', 'aptos'].filter(n => NETWORKS[n] && (n !== 'aptos' || (window.APT && window.nacl)));
 const DEFAULT_NET = ENABLED_NETS[0];
 
 let network = DEFAULT_NET;
@@ -3216,6 +3228,10 @@ async function walletFromMnemonicAll(mnemonic, pass){
   const kp = nacl.sign.keyPair.fromSeed(edSeed);
   const solAddress = base58Encode(kp.publicKey);
   const solSecretHex = ethers.utils.hexlify(kp.secretKey);
+  /* Aptos (17.12.2026): та же фраза, путь Petra m/44'/637'/0'/0'/0'. */
+  let aptos;
+  try{ if (window.APT){ const ask = await APT.keyFromSeed(bip39Seed); const akp = nacl.sign.keyPair.fromSeed(ask);
+    aptos = { address: APT.addressOf(akp.publicKey), secretKey: ethers.utils.hexlify(akp.secretKey) }; } } catch(e){ aptos = undefined; }
 
   return {
     mnemonic,
@@ -3224,7 +3240,8 @@ async function walletFromMnemonicAll(mnemonic, pass){
     pass: p || null,
     tron: { address: tronAddress, privateKey: tronHd.privateKey },
     evm: { address: evmAddress, privateKey: evmHd.privateKey },
-    solana: { address: solAddress, secretKey: solSecretHex }
+    solana: { address: solAddress, secretKey: solSecretHex },
+    aptos
   };
 }
 
@@ -3300,7 +3317,7 @@ window.addEventListener('storage', e => {
 
    Пароль один на всё приложение: тот же, что открывает хранилище. Ключи
    каждого кошелька зашифрованы вместе с остальными, никуда не уходят. */
-const WALLET_FIELDS = ['mnemonic', 'pass', 'tron', 'evm', 'solana', 'name', 'n', 'id'];
+const WALLET_FIELDS = ['mnemonic', 'pass', 'tron', 'evm', 'solana', 'aptos', 'name', 'n', 'id'];
 const WALLETS_MAX = 20;
 let addingWallet = false;
 function walletCore(w){
@@ -4500,6 +4517,7 @@ const TOKEN_META = {
   SOL:   { name:'Solana',    color:'#0E9F6E', glyph:'S', g:'solana' },
   ETH:   { name:'Ethereum',  color:'#627EEA', glyph:'Ξ', g:'ethereum' },
   OKB:   { name:'OKB',       color:'#111111', glyph:'O', g:'okb' },      // монета сети X Layer
+  APT:   { name:'Aptos',     color:'#111111', glyph:'A' },               // монета сети Aptos
   USDT:  { name:'Tether USD',color:'#1E9E57', glyph:'₮', g:'tether' },
   USDC:  { name:'USD Coin',  color:'#2775CA', glyph:'$', g:'usd-coin' },
   TVR:   { name:'Tavarov Token', color:'#4B1FE8', glyph:'T', svg:TVR_MARK },
@@ -6698,8 +6716,10 @@ document.addEventListener('touchcancel', () => {
    этой сети (та же клетка спрайта, что у монеты OKB). */
 const NET_LOGO_IDS = { bnb:'binancecoin', eth:'ethereum', xlayer:'okb', solana:'solana' };
 const BASE_LOGO = '<svg viewBox="0 0 111 111" aria-hidden="true"><circle cx="55.5" cy="55.5" r="55.5" fill="#fff"/><path d="M54.9 110C85.4 110 110 85.4 110 55S85.4 0 54.9 0C26 0 2.4 22.2 0 50.4h72.8v9.2H0C2.4 87.9 26 110 54.9 110Z" fill="#0052FF"/></svg>';
+/* Знак Aptos — простой, свой: тёмный круг и буква. */
+const APTOS_LOGO = '<svg viewBox="0 0 111 111" aria-hidden="true"><circle cx="55.5" cy="55.5" r="55.5" fill="#111"/><path fill="#fff" fill-rule="evenodd" d="M55.5 27 80.5 84h-11.4l-5.2-12.4H47.1L41.9 84H30.5zm0 23.5-5.1 12.2h10.2z"/></svg>';
 function netLogoHtml(n){
-  const inner = n === 'base' ? BASE_LOGO : coinLogoHtml(NET_LOGO_IDS[n]);
+  const inner = n === 'base' ? BASE_LOGO : n === 'aptos' ? APTOS_LOGO : coinLogoHtml(NET_LOGO_IDS[n]);
   return '<span class="nl" aria-hidden="true">' + (inner || '') + '</span>';
 }
 const NET_CHECK = '<svg class="ck" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -6712,7 +6732,7 @@ function renderNetChip(){
   if (lg && lg.dataset.net !== network){ lg.innerHTML = netLogoHtml(network).replace(/^<span class="nl"[^>]*>|<\/span>$/g, ''); lg.dataset.net = network; }
 }
 /* Короткое имя для полосы на узком экране. */
-const NET_TINY = { bnb:'BNB', eth:'ETH', base:'Base', xlayer:'X Layer', solana:'Solana' };
+const NET_TINY = { bnb:'BNB', eth:'ETH', base:'Base', xlayer:'X Layer', solana:'Solana', aptos:'Aptos' };
 function renderHomeNets(){
   const row = document.getElementById('homeNets');
   if (!row) return;
@@ -7032,6 +7052,7 @@ function renderWalletState(){
        имя, — и у большинства её просто не было. Теперь — при любом входе,
        один раз на устройство (дальше помним в хранилище). */
     try{ solLinkEnsure(); }catch(e){}
+    try{ aptosEnsure(); }catch(e){}
   }
   syncBack();
 }
@@ -7040,6 +7061,7 @@ function addressFor(net, w){
   if (kind==='tron') return w.tron && w.tron.address;
   if (kind==='evm') return w.evm && w.evm.address;
   if (kind==='solana') return w.solana && w.solana.address;
+  if (kind==='aptos') return w.aptos && w.aptos.address;
 }
 function showSetup(mode){
   ['new','import','restore'].forEach(m=>{
@@ -7450,6 +7472,7 @@ async function getBalances(net, address){
   if (cfg.kind==='tron') return await tronGetBalances(address);
   if (cfg.kind==='evm') return await evmGetBalances(net, address);
   if (cfg.kind==='solana') return await solGetBalances(address);
+  if (cfg.kind==='aptos') return await aptGetBalances(address);
 }
 let _balFails = 0, _balErrShown = false, _balRetry = null;
 async function refreshBalances(){
@@ -10978,6 +11001,7 @@ async function chainHistory(cfg, address){
     });
     return { items: items, sinceTs: items.length ? items[items.length-1].ts : null, partial: false };
   }
+  if (cfg.kind === 'aptos') return await aptHistory(address);
   if (cfg.kind === 'solana'){
     const sigs = await solRpc('getSignaturesForAddress', [address, { limit: 15 }]);
     const items = (sigs || []).map(s => ({ isIn: null, amt: null, sym: '', addr: null,
@@ -11502,14 +11526,14 @@ function payLinkFromUrl(text){
   try{
     let b = m[1].replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '=';
     const o = JSON.parse(decodeURIComponent(escape(atob(b))));
-    const solInv = o.net === 'solana';
-    if (solInv ? !SOL.isAddress(o.m || '') : !/^0x[0-9a-fA-F]{40}$/.test(o.m || '')) return null;
+    const solInv = o.net === 'solana', aptInv = o.net === 'aptos';
+    if (solInv ? !SOL.isAddress(o.m || '') : aptInv ? !(window.APT && APT.isAddress(o.m || '')) : !/^0x[0-9a-fA-F]{40}$/.test(o.m || '')) return null;
     if (!/^\d{1,12}(\.\d{1,18})?$/.test(String(o.a)) || !(parseFloat(o.a) > 0)) return null;
     if (o.c !== undefined && !/^[A-Z]{2,8}$/.test(String(o.c))) return null;
     if (!/^0x[0-9a-fA-F]{64}$/.test(o.h || '')) return null;
     const net = (o.net === undefined || o.net === null || o.net === '') ? 'bnb' : o.net;
     /* xlayer — с 20.11.2026: счета X Layer страница оплаты выписывает с 19 ноября. */
-    if (!['bnb','bnbTestnet','eth','base','xlayer','solana'].includes(net)) return null;
+    if (!['bnb','bnbTestnet','eth','base','xlayer','solana','aptos'].includes(net)) return null;
     const p = [];
     const add = (k, x) => { if (x) p.push(k + '=' + encodeURIComponent(x)); };
     add('to', o.m); add('net', net); add('m', o.m); add('cur', o.c || 'USDT'); add('amt', String(o.a));
@@ -12049,7 +12073,7 @@ async function applyScannedPayment(text){
      нет: они платят обычным переводом, и продавец разделит поступление. */
   let payTo = d.to || '';
   let forged = '';
-  if (d.structured && d.m && (contractsFor() || (solPayHere() && SOL.isAddress(d.m)))){
+  if (d.structured && d.m && (contractsFor() || (solPayHere() && SOL.isAddress(d.m)) || (aptPayHere() && APT.isAddress(d.m)))){
     payTo = d.m;
     scannedMerchant = d.m;
     scannedName = d.name || '';
@@ -13145,6 +13169,7 @@ function recipientAddrOk(to){
     try{ ethers.utils.getAddress(to); return true; } catch(e){ return false; }
   }
   if (kind === 'solana') return SOL.isAddress(to);
+  if (kind === 'aptos') return !!window.APT && APT.isAddress(to);
   if (kind === 'tron') return /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(to);
   return false;
 }
@@ -13367,6 +13392,7 @@ async function doSend(){
     if (cfg.kind==='tron') txUrl = await tronSend(w, send, cfg);
     else if (cfg.kind==='evm') txUrl = await evmSend(w, send, cfg);
     else if (cfg.kind==='solana') txUrl = await solSend(w, send, cfg);
+    else if (cfg.kind==='aptos') txUrl = await aptSend(w, send, cfg);
     if (!send.merchant && !send.invoice && sendIntent !== 'withdraw' && lastTxHash) {
       reportWebWalletEvent(testTransfer ? 'transfer_test_submitted' : 'transfer_submitted');
     }
@@ -13883,6 +13909,175 @@ const SOL = (() => {
 /* Перевод и оплата в Solana. Оплата продавцу по коду кассы — одной
    операцией: продавцу сумма минус 1%, кошельку развития 1%, с меткой счёта.
    Обычный перевод — просто перевод, ничего не удерживаем. */
+/* ===================== Aptos (17.12.2026) =====================
+   Ключ — из той же фразы (aptosFromMnemonic / walletFromMnemonicAll), путь
+   Petra. Операции собирает и подписывает lib/aptcore.js (побайтно как
+   официальная библиотека Aptos, проверено симуляцией в основной сети).
+   Оплата по счёту Tavarov Pay — вызов модуля tavarov::pay::pay: продавцу 99%,
+   1% в казну, номер счёта в событии Paid (aptos/move). Перед отправкой
+   операцию проверяет сама сеть (simulate): если она не пройдёт — человек
+   увидит причину словами, а не потеряет комиссию. */
+const APT_PAY_MODULE = '0xd8e35e17bd362e6fd140a86fc26f4565119c42af6d66bea026141e632e5f7647';
+function aptPayHere(){ return network === 'aptos' && !!APT_PAY_MODULE; }
+const APT_TXT = {
+  ru: { gas: 'Нужно немного APT на комиссию сети Aptos (около %f APT). Пополните APT на этом адресе — например, с биржи, сеть вывода Aptos.', fail: 'Сеть Aptos отклонила операцию: ', node: 'Узел Aptos не ответил' },
+  en: { gas: 'You need a little APT for the Aptos network fee (about %f APT). Top up APT on this address — e.g. from an exchange, withdrawal network Aptos.', fail: 'The Aptos network refused the transaction: ', node: 'The Aptos node did not answer' },
+  es: { gas: 'Necesita un poco de APT para la comisión de la red Aptos (unos %f APT). Recargue APT en esta dirección, por ejemplo desde un exchange, red de retiro Aptos.', fail: 'La red Aptos rechazó la operación: ', node: 'El nodo de Aptos no respondió' },
+  tr: { gas: 'Aptos ağ ücreti için biraz APT gerekiyor (yaklaşık %f APT). Bu adrese APT yükleyin — örneğin borsadan, çekim ağı Aptos.', fail: 'Aptos ağı işlemi reddetti: ', node: 'Aptos düğümü yanıt vermedi' },
+  pt: { gas: 'Você precisa de um pouco de APT para a taxa da rede Aptos (cerca de %f APT). Recarregue APT neste endereço — por exemplo, de uma corretora, rede de saque Aptos.', fail: 'A rede Aptos recusou a operação: ', node: 'O nó da Aptos não respondeu' },
+  id: { gas: 'Anda perlu sedikit APT untuk biaya jaringan Aptos (sekitar %f APT). Isi APT ke alamat ini — misalnya dari bursa, jaringan penarikan Aptos.', fail: 'Jaringan Aptos menolak transaksi: ', node: 'Node Aptos tidak menjawab' }
+};
+const aptT = k => (APT_TXT[lang] || (lang === 'tg' ? APT_TXT.ru : APT_TXT.en))[k];
+async function aptosFromMnemonic(mnemonic, pass){
+  const seed = await mnemonicToSeedBytes(mnemonic, pass || '');
+  const kp = nacl.sign.keyPair.fromSeed(await APT.keyFromSeed(seed));
+  return { address: APT.addressOf(kp.publicKey), secretKey: ethers.utils.hexlify(kp.secretKey) };
+}
+/* Кошельки, заведённые до 17.12.2026, адреса Aptos не знают: дописываем его
+   из их же фразы один раз — и в открытый, и в остальные кошельки списка. */
+let aptEnsured = false;
+async function aptosEnsure(){
+  if (aptEnsured || !wallet || flowStage !== 'ready' || !window.APT) return;
+  aptEnsured = true;
+  try{
+    const need = w => !!(w && w.mnemonic && !w.aptos);
+    if (!need(wallet) && !(wallet.others || []).some(need)) return;
+    const next = Object.assign({}, wallet);
+    if (need(next)) next.aptos = await aptosFromMnemonic(next.mnemonic, next.pass);
+    const others = [];
+    for (const o of (wallet.others || [])){ const c = walletCore(o); if (need(c)) c.aptos = await aptosFromMnemonic(c.mnemonic, c.pass); others.push(c); }
+    next.others = others;
+    await walletsCommit(next);
+    afterWalletChange();
+  } catch(e){ aptEnsured = false; logError('aptos: ' + (e && e.message || e)); }
+}
+async function aptApi(path, init){
+  const cfg = MAINNET.aptos; let last = null;
+  for (const base of cfg.rpcs){
+    let r;
+    try{ r = await withTimeout(fetch(base + path, init), 15000, aptT('node')); }
+    catch(e){ last = e; continue; }
+    if (r.status === 404) return { status: 404, json: null };
+    if (r.ok) return { status: r.status, json: await r.json() };
+    let txt = ''; try{ txt = await r.text(); } catch(e){}
+    last = new Error(aptT('fail') + (txt || ('HTTP ' + r.status)).slice(0, 160));
+    if (r.status >= 400 && r.status < 500 && r.status !== 429) throw last;   // наша ошибка — второй узел не поможет
+  }
+  throw last || new Error(aptT('node'));
+}
+async function aptView(fn, typeArgs, args){
+  const r = await aptApi('/view', { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ function: fn, type_arguments: typeArgs, arguments: args }) });
+  return (r.json || [])[0];
+}
+const aptFaBal = (owner, meta) => aptView('0x1::primary_fungible_store::balance', ['0x1::fungible_asset::Metadata'], [owner, meta]);
+/* APT: coin::balance считает и монету, и её «бумажный» двойник (FA 0xa). */
+async function aptNative(owner){
+  try{ return BigInt(await aptView('0x1::coin::balance', ['0x1::aptos_coin::AptosCoin'], [owner]) || 0); }
+  catch(e){ return BigInt(await aptFaBal(owner, '0xa') || 0); }
+}
+async function aptGetBalances(address){
+  const tk = tokensFor('aptos');
+  const syms = Object.keys(tk).filter(sym => tk[sym].meta);
+  const [nat, ...vals] = await Promise.all([aptNative(address)].concat(syms.map(sym => aptFaBal(address, tk[sym].meta))));
+  const out = { native: Number(nat) / 1e8 };
+  syms.forEach((sym, i) => { out[sym] = Number(vals[i] || 0) / 10 ** tk[sym].decimals; });
+  return out;
+}
+/* История: движения монет по индексатору Aptos. Одна операция — одна строка
+   на монету (у оплаты счёта списаний два: продавцу и в казну). */
+async function aptHistory(address){
+  const cfg = MAINNET.aptos, tk = tokensFor('aptos'), meta = {};
+  Object.keys(tk).forEach(sym => { if (tk[sym].meta) meta[APT.normAddr(tk[sym].meta)] = [sym, tk[sym].decimals]; });
+  meta['0x1::aptos_coin::AptosCoin'] = [cfg.nativeSym, 8]; meta[APT.normAddr('0xa')] = [cfg.nativeSym, 8];
+  const q = 'query($o:String!){ fungible_asset_activities(where:{owner_address:{_eq:$o}, is_transaction_success:{_eq:true}, type:{_in:["0x1::fungible_asset::Deposit","0x1::fungible_asset::Withdraw","0x1::coin::DepositEvent","0x1::coin::WithdrawEvent","0x1::coin::CoinDeposit","0x1::coin::CoinWithdraw"]}}, limit:40, order_by:{transaction_version:desc}){ transaction_version asset_type amount type transaction_timestamp } }';
+  const r = await withTimeout(fetch(cfg.indexer, { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ query: q, variables: { o: APT.normAddr(address) } }) }), 15000, aptT('node'));
+  const j = await r.json();
+  if (!r.ok || j.errors) throw new Error(aptT('node'));
+  const by = new Map();
+  for (const a of (j.data && j.data.fungible_asset_activities) || []){
+    const at = String(a.asset_type || ''), m = meta[at.indexOf('::') > 0 ? at : APT.normAddr(at)];
+    if (!m) continue;
+    const id = a.transaction_version + ':' + m[0];
+    const x = by.get(id) || { v: String(a.transaction_version), sym: m[0], dec: m[1], sum: 0n, ts: Date.parse(String(a.transaction_timestamp) + 'Z') };
+    x.sum += (/Deposit/.test(a.type) ? 1n : -1n) * BigInt(a.amount || 0);
+    by.set(id, x);
+  }
+  const items = [...by.values()].filter(x => x.sum !== 0n).slice(0, 20).map(x => ({
+    isIn: x.sum > 0n, amt: String(fromTokenUnits(x.sum < 0n ? -x.sum : x.sum, x.dec)), sym: x.sym, addr: null,
+    hash: x.v, ts: isFinite(x.ts) ? x.ts : Date.now() }));
+  return { items, sinceTs: null, partial: false };
+}
+async function aptSend(w, send, cfg){
+  if (!w.aptos || !w.aptos.secretKey || !window.APT) throw new Error(t('k53ddd673'));
+  const sk = ethers.utils.arrayify(w.aptos.secretKey), pub = sk.slice(32);
+  const sender = w.aptos.address;
+  if (!APT.isAddress(send.to)) throw new Error(t('k1095c664'));
+  const native = send.currency === 'native';
+  let payload, units;
+  if (native){
+    units = APT.toUnits(send.amount, 8);
+    if (units === null || units <= 0n) throw new Error(t('k0bbe90c2'));
+    payload = APT.entryFunction('0x1::aptos_account::transfer', [], [APT.arg.addr(send.to), APT.arg.u64(units)]);
+  } else {
+    const tk = tokensFor('aptos')[send.currency];
+    if (!tk || !tk.meta) throw new Error(t('kfc7e9be6') + cfg.name + t('k67b899db') + cfg.nativeSym);
+    units = APT.toUnits(send.amount, tk.decimals);
+    if (units === null || units <= 0n) throw new Error(t('k0bbe90c2'));
+    const have = BigInt(await aptFaBal(sender, tk.meta) || 0);
+    if (have < units){
+      const h = x => (Number(x) / 10 ** tk.decimals).toString();
+      throw new Error(t('k8d48be4c') + h(have) + ' ' + send.currency + t('k76d43e59') + h(units) + ' ' + send.currency + t('k30165b35'));
+    }
+    /* Счёт Tavarov Pay — через наш модуль: продавцу 99%, 1% в казну, номер счёта
+       записан в событии. Обычный перевод — прямо на адрес. */
+    const viaKassa = !!(send.merchant && aptPayHere() && APT.isAddress(send.merchant)
+      && APT.normAddr(send.merchant) !== APT.normAddr(sender) && /^0x[0-9a-fA-F]{64}$/.test(send.invoice || ''));
+    payload = viaKassa
+      ? APT.entryFunction(APT_PAY_MODULE + '::pay::pay', [], [APT.arg.addr(tk.meta), APT.arg.addr(send.merchant), APT.arg.u64(units), APT.arg.addr('0x0'), APT.arg.bytes(send.invoice)])
+      : APT.entryFunction('0x1::primary_fungible_store::transfer', ['0x1::fungible_asset::Metadata'], [APT.arg.addr(tk.meta), APT.arg.addr(send.to), APT.arg.u64(units)]);
+  }
+  const acc = await aptApi('/accounts/' + sender);
+  const aptHave = await aptNative(sender).catch(() => 0n);
+  if (acc.status === 404 || !acc.json) throw new Error(aptT('gas').replace('%f', '0.001'));
+  const price = BigInt(((await aptApi('/estimate_gas_price')).json || {}).gas_estimate || 100);
+  const expires = BigInt(Math.floor(Date.now() / 1000) + 600);
+  const base = { sender, sequence: acc.json.sequence_number, payload, gasPrice: price, expires, chainId: cfg.aptChain };
+  /* Сначала — проба в самой сети: пройдёт ли и сколько стоит. */
+  const simMax = aptHave / price > 200000n ? 200000n : (aptHave / price > 2000n ? aptHave / price : 2000n);
+  const sim = await aptApi('/transactions/simulate', { method: 'POST', headers: { 'content-type': 'application/x.aptos.signed_transaction+bcs' },
+    body: APT.simulationTransaction(APT.rawTransaction(Object.assign({ maxGas: simMax }, base)), pub) });
+  const s0 = sim.json && sim.json[0];
+  if (!s0) throw new Error(aptT('node'));
+  const fee0 = BigInt(s0.gas_used || 0) * price;
+  if (!s0.success){
+    if (/INSUFFICIENT_BALANCE_FOR_TRANSACTION_FEE|OUT_OF_GAS/i.test(String(s0.vm_status))) throw new Error(aptT('gas').replace('%f', (Math.max(Number(fee0), 100000) * 2 / 1e8).toFixed(4)));
+    throw new Error(aptT('fail') + String(s0.vm_status).slice(0, 140));
+  }
+  const maxGas = BigInt(s0.gas_used) * 3n / 2n + 100n;
+  if (aptHave < maxGas * price + (native ? units : 0n)) throw new Error(aptT('gas').replace('%f', (Number(maxGas * price) / 1e8).toFixed(4)));
+  const raw = APT.rawTransaction(Object.assign({ maxGas }, base));
+  const signed = APT.signedTransaction(raw, pub, m => nacl.sign.detached(m, sk));
+  const r = await aptApi('/transactions', { method: 'POST', headers: { 'content-type': 'application/x.aptos.signed_transaction+bcs' }, body: signed });
+  const hash = r.json && r.json.hash;
+  if (!/^0x[0-9a-fA-F]{64}$/.test(String(hash || ''))) throw new Error(aptT('node'));
+  lastTxHash = hash;
+  /* Aptos подтверждает за секунду-две: досматриваем сами, чтобы сразу
+     сказать «записано» или честно показать отказ сети. */
+  lastTxConfirmed = false;
+  for (let i = 0; i < 20; i++){
+    await new Promise(res => setTimeout(res, 700));
+    let tx = null;
+    try{ tx = await aptApi('/transactions/by_hash/' + hash); } catch(e){ continue; }
+    if (!tx.json || tx.json.type === 'pending_transaction') continue;
+    if (tx.json.success === false) throw new Error(aptT('fail') + String(tx.json.vm_status).slice(0, 140));
+    lastTxConfirmed = true;
+    break;
+  }
+  return cfg.explorerTx(hash);
+}
+
 async function solSend(w, send, cfg){
   if (!w.solana || !w.solana.secretKey) throw new Error(t('k53ddd673'));
   const secretKey = ethers.utils.arrayify(w.solana.secretKey);

@@ -49,7 +49,8 @@ await page.route(RPC, async route => {
 // ---- сети ----
 const pills = await page.evaluate(() => { renderNetPills(); return [...document.querySelectorAll('#netPills .netpill')].map(e => e.textContent); });
 /* С 20 ноября 2026 — пять: X Layer между Base и Solana (t110). */
-R.ok('пять сетей: BNB, Ethereum, Base, X Layer, Solana', JSON.stringify(pills) === JSON.stringify(['BNB Chain','Ethereum','Base','X Layer','Solana']), pills.join(', '));
+/* С 17 декабря 2026 — шесть: Aptos последней (t125). */
+R.ok('шесть сетей: BNB, Ethereum, Base, X Layer, Solana, Aptos', JSON.stringify(pills) === JSON.stringify(['BNB Chain','Ethereum','Base','X Layer','Solana','Aptos']), pills.join(', '));
 /* С 28.11.2026 сеть меняется кнопкой справа сверху (#navNet), список — в окне. */
 const where = await page.evaluate(() => ({ chip: !document.getElementById('navNet').classList.contains('hidden') && !!document.querySelector('.nav-right #navNet'), inSettings: !!document.querySelector('#settingsCard #netPills') }));
 R.ok('выбор сети — кнопкой сверху справа, а не в настройках', where.chip && !where.inSettings, JSON.stringify(where));
