@@ -132,14 +132,16 @@ module tavarov::pay {
     // ---- admin ----
 
     public entry fun set_fee(admin: &signer, fee_bps: u64) acquires Config {
-        let c = admin_config(admin);
+        assert_admin(admin);
+        let c = borrow_global_mut<Config>(@tavarov);
         assert!(fee_bps <= MAX_FEE_BPS, error::invalid_argument(E_FEE_TOO_HIGH));
         c.fee_bps = fee_bps;
         emit_changed(c);
     }
 
     public entry fun set_treasury(admin: &signer, treasury: address) acquires Config {
-        let c = admin_config(admin);
+        assert_admin(admin);
+        let c = borrow_global_mut<Config>(@tavarov);
         assert!(treasury != @0x0, error::invalid_argument(E_ZERO_ADDRESS));
         c.treasury = treasury;
         emit_changed(c);
@@ -147,7 +149,8 @@ module tavarov::pay {
 
     /// Two steps, so a typo cannot hand the settings to nobody.
     public entry fun propose_admin(admin: &signer, new_admin: address) acquires Config {
-        let c = admin_config(admin);
+        assert_admin(admin);
+        let c = borrow_global_mut<Config>(@tavarov);
         assert!(new_admin != @0x0, error::invalid_argument(E_ZERO_ADDRESS));
         c.pending_admin = new_admin;
     }
@@ -161,10 +164,8 @@ module tavarov::pay {
         emit_changed(c);
     }
 
-    fun admin_config(admin: &signer): &mut Config acquires Config {
-        let c = borrow_global_mut<Config>(@tavarov);
-        assert!(signer::address_of(admin) == c.admin, error::permission_denied(E_NOT_ADMIN));
-        c
+    fun assert_admin(admin: &signer) acquires Config {
+        assert!(signer::address_of(admin) == borrow_global<Config>(@tavarov).admin, error::permission_denied(E_NOT_ADMIN));
     }
 
     fun emit_changed(c: &Config) {
