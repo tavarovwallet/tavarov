@@ -22,6 +22,7 @@
    tell the shop "paid". */
 
 import { SOL, solCheckInvoice } from './_sol.js';
+import { aptCheckInvoice, isAptAddress } from './_apt.js';
 import { overLimit, tooMany } from './_limit.js';
 
 const PAID_TOPIC =
@@ -260,9 +261,9 @@ export async function onRequestGet({ request, env }){
      refused out loud — quietly checking BNB instead would answer "not
      paid" about a payment we never looked for. */
   const askedNet = url.searchParams.get('net') || 'bnb';
-  if (askedNet !== 'solana' && !NET_KEYS.includes(askedNet))
+  if (askedNet !== 'solana' && askedNet !== 'aptos' && !NET_KEYS.includes(askedNet))
     return json({ error: 'unknown network: ' + String(askedNet).slice(0, 20), paid: false }, 400);
-  const net = askedNet === 'solana' ? 'bnb' : askedNet;
+  const net = (askedNet === 'solana' || askedNet === 'aptos') ? 'bnb' : askedNet;
   const wantAmount = url.searchParams.get('a') || '';
   const wantCur = (url.searchParams.get('c') || '').toUpperCase();
 
@@ -272,6 +273,28 @@ export async function onRequestGet({ request, env }){
      это сам номер счёта в base58, так что сверять номер не нужно: чужая
      операция под эту метку попасть не может, не заплатив ровно этому
      продавцу. Подробности — functions/api/_sol.js. */
+  /* Aptos: оплата — событие Paid нашего модуля (functions/api/_apt.js).
+     Страница оплаты присылает хэш своей операции (tx) — тогда хватает одного
+     обращения к узлу; без него ищем среди последних поступлений продавца. */
+  if (url.searchParams.get('net') === 'aptos'){
+    if (await overLimit(request, env, 'statusapt', 60, 60)) return tooMany();
+    if (!isAptAddress(m)) return json({ error: 'bad merchant address' }, 400);
+    if (!wantAmount || !wantCur) return json({ error: 'amount (a) and currency (c) are required', paid: false }, 400);
+    const tx = url.searchParams.get('tx') || '';
+    try{
+      const curs = wantCur === 'USD' ? ['USDT', 'USDC'] : [wantCur];
+      let last = { paid: false };
+      for (const cur of curs){
+        const r = await aptCheckInvoice('aptos', { h, merchant: m, amount: wantAmount, cur, tx }, env);
+        if (r.paid || r.bad) return json(r, r.bad ? 400 : 200);
+        last = r;
+      }
+      return json(last, last.unknown ? 400 : 200);
+    } catch(e){
+      return json({ error: 'network did not answer: ' + String(e && e.message || e).slice(0, 120), paid: false }, 502);
+    }
+  }
+
   const solNet = url.searchParams.get('net');
   if (solNet === 'solana'){
     /* Один такой запрос — до двадцати с лишним обращений к узлу Solana,

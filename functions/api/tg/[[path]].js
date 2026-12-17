@@ -22,7 +22,8 @@
 import { tgCall, tgUpload, hasBot, hookSecret, linkSig, sha256hex, langOf, txt, esc, money, appButtons, TG_HOOK_URL, walletButtons, netName, TG_NET_NAMES } from '../_tg.js';
 import { SOL } from '../_sol.js';
 import { qrPng } from '../_qr.js';
-import { createTgInvoice, readTgInvoice, checkTgInvoice, checksumAddress, tgPayUrl, partnerInfo, TG_TTL } from '../v1/[[path]].js';
+import { createTgInvoice, readTgInvoice, checkTgInvoice, checksumAddress, tgPayUrl, tgAptOn, partnerInfo, TG_TTL } from '../v1/[[path]].js';
+import { isAptAddress, normAddr as aptNorm } from '../_apt.js';
 import { overLimit } from '../_limit.js';
 import { normShop, sealSecret, shopToken, shopName, findOrder, outstanding } from '../_shopify.js';
 import { TG_CODE, kTgPend, kTgDon } from '../donate.js';
@@ -35,6 +36,11 @@ function okSolWallet(v){
   try{ return SOL.isOnCurve(SOL.b58dec(v, 32)); } catch(e){ return false; }
 }
 const userNet = u => (u && TG_NET_NAMES[u.net]) ? u.net : 'bnb';
+/* Сеть для нового счёта: выбранная, если для неё есть всё нужное, иначе BNB. */
+const netFor = (env, u) => { const n = userNet(u);
+  if (n === 'solana' && !okSolWallet(u.sw)) return 'bnb';
+  if (n === 'aptos' && (!tgAptOn(env) || !isAptAddress(u.aw))) return 'bnb';
+  return n; };
 const kUser = chat => 'tg:u:' + chat;
 const K_ME = 'tg:me';
 const LIST_MAX = 50;
@@ -205,7 +211,12 @@ async function makeInvoice(env, chat, u, p, L, lang){
     u.step = 'sol'; await kvPut(env, kUser(chat), u);
     return send(env, chat, L.solAsk);
   }
-  const made = await createTgInvoice(env, { w: u.w, a: p.amount, c: p.cur, i: p.memo, n: u.n || '', tl: lang, chat, net, sm: u.sw });
+  if (net === 'aptos' && !tgAptOn(env)) return send(env, chat, L.aptOff, { reply_markup: netKeyboard('bnb', env) });
+  if (net === 'aptos' && !isAptAddress(u.aw)){
+    u.step = 'apt'; await kvPut(env, kUser(chat), u);
+    return send(env, chat, L.aptAsk);
+  }
+  const made = await createTgInvoice(env, { w: u.w, a: p.amount, c: p.cur, i: p.memo, n: u.n || '', tl: lang, chat, net, sm: u.sw, am: u.aw });
   if (!made) return send(env, chat, L.amountBad);
   const { rec, url } = made;
   rememberInvoice(u, rec.h);
@@ -263,9 +274,21 @@ async function stats(env, chat, u, L, lang){
   return send(env, chat, L.statsHead + '\n\n' + lines.join('\n') + L.statsWaiting(waiting) + L.statsNote, { reply_markup: appButtons(L, 'open') });
 }
 
-function netKeyboard(cur){
+function netKeyboard(cur, env){
   const b = n => ({ text: (n === cur ? '✓ ' : '') + netName(n), callback_data: 'n:' + n });
-  return { inline_keyboard: [[b('bnb'), b('eth')], [b('base'), b('solana')]] };
+  const rows = [[b('bnb'), b('eth')], [b('base'), b('solana')]];
+  /* Aptos — только когда модуль опубликован. */
+  if (tgAptOn(env)) rows.push([b('aptos')]);
+  return { inline_keyboard: rows };
+}
+async function saveAptAddress(env, chat, u, addr, L){
+  if (!isAptAddress(addr)) return send(env, chat, L.aptBad);
+  const on = !!(u.step === 'apt' || u.net === 'aptos');
+  u.aw = aptNorm(addr);
+  if (on){ u.net = 'aptos'; }
+  if (u.step === 'apt') delete u.step;
+  await kvPut(env, kUser(chat), u);
+  return send(env, chat, L.aptSaved(u.aw, on));
 }
 async function saveSolAddress(env, chat, u, addr, L){
   if (!okSolWallet(addr)) return send(env, chat, L.solBad);
@@ -340,7 +363,13 @@ async function onMessage(env, m){
   }
   if (cmd === 'network' || cmd === 'net'){
     if (!u || !u.w) return send(env, chat, L.needWallet, { reply_markup: appButtons(L, 'get') });
-    return send(env, chat, L.netAsk(userNet(u)), { reply_markup: netKeyboard(userNet(u)) });
+    return send(env, chat, L.netAsk(userNet(u)), { reply_markup: netKeyboard(userNet(u), env) });
+  }
+  if (cmd === 'aptos'){
+    if (!u || !u.w) return send(env, chat, L.needWallet, { reply_markup: appButtons(L, 'get') });
+    if (!tgAptOn(env)) return send(env, chat, L.aptOff);
+    if (!arg){ u.step = 'apt'; await kvPut(env, kUser(chat), u); return send(env, chat, L.aptAsk); }
+    return saveAptAddress(env, chat, u, arg, L);
   }
   if (cmd === 'solana'){
     if (!u || !u.w) return send(env, chat, L.needWallet, { reply_markup: appButtons(L, 'get') });
@@ -368,6 +397,9 @@ async function onMessage(env, m){
   /* Адрес кошелька — целиком или внутри короткого сообщения. */
   const addr = text.length <= 120 && text.match(/0x[0-9a-fA-F]{40}(?![0-9a-fA-F])/);
   if (addr) return saveWallet(env, chat, u, addr[0], L);
+  /* Адрес Aptos — 0x и до 64 знаков: длиннее адреса BNB Chain. */
+  if (u && u.w && tgAptOn(env) && /^0x[0-9a-fA-F]{41,64}$/.test(text)) return saveAptAddress(env, chat, u, text, L);
+  if (u && u.w && u.step === 'apt' && !parseAmount(text)) return send(env, chat, L.aptBad);
   if (/0x[0-9a-fA-F]{20,}/.test(text)) return send(env, chat, L.walletBad);
   /* Адрес Solana — когда мы его ждём или когда сообщение целиком похоже на него. */
   if (u && u.w && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(text)) return saveSolAddress(env, chat, u, text, L);
@@ -396,7 +428,7 @@ async function onCallback(env, q){
   const L = txt(lang);
   const answer = t => tgCall(env, 'answerCallbackQuery', { callback_query_id: q.id, text: t });
   const data = String(q.data || '');
-  const nm = data.match(/^n:(bnb|eth|base|solana)$/);
+  const nm = data.match(/^n:(bnb|eth|base|solana|aptos)$/);
   if (nm){
     const u = await kvGet(env, kUser(chat));
     if (!u || !u.w){ await answer(''); return send(env, chat, L.needWallet, { reply_markup: appButtons(L, 'get') }); }
@@ -404,6 +436,12 @@ async function onCallback(env, q){
       u.step = 'sol'; await kvPut(env, kUser(chat), u);
       await answer('');
       return send(env, chat, L.solAsk);
+    }
+    if (nm[1] === 'aptos' && !tgAptOn(env)){ await answer(''); return send(env, chat, L.aptOff); }
+    if (nm[1] === 'aptos' && !isAptAddress(u.aw)){
+      u.step = 'apt'; await kvPut(env, kUser(chat), u);
+      await answer('');
+      return send(env, chat, L.aptAsk);
     }
     u.net = nm[1]; await kvPut(env, kUser(chat), u);
     await answer(netName(nm[1]));
@@ -449,7 +487,7 @@ async function onInline(env, q){
   const p = parseAmount(q.query);
   if (!p || p.ambiguous || !(p.value >= 0.1 && p.value <= 100000)) return answer([], { text: fillBot(L.inlineHelp, me), start_parameter: 'help' });
   const nonce = [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('');
-  const net = userNet(u) === 'solana' && !okSolWallet(u.sw) ? 'bnb' : userNet(u);
+  const net = netFor(env, u);
   const d = b64url(JSON.stringify({ u: String(q.from.id), a: p.amount, c: p.cur, i: p.memo, t: now(), l: lang, n: nonce, k: net }));
   const go = 'https://wallet.tavarov.com/api/tg/go?d=' + d + '&s=' + await linkSig(env, d);
   return answer([{ type: 'article', id: nonce, title: L.inlineTitle(p.amount, p.cur, p.memo), description: L.inlineDesc,
@@ -484,7 +522,7 @@ async function go(request, env){
   if (!u || !u.w) return page('Tavarov Pay', L0.goNoWallet, 404);
   const net = TG_NET_NAMES[o.k] ? o.k : 'bnb';
   const made = await createTgInvoice(env, { w: u.w, a: String(o.a), c: o.c === 'USDC' ? 'USDC' : 'USDT', i: cleanMemo(o.i, 64),
-    n: u.n || '', tl: o.l, chat: String(o.u), h, ct: o.t, src: 'telegram-inline', net, sm: u.sw });
+    n: u.n || '', tl: o.l, chat: String(o.u), h, ct: o.t, src: 'telegram-inline', net, sm: u.sw, am: u.aw });
   if (!made) return page('Tavarov Pay', L0.goBad, 400);
   rememberInvoice(u, h);
   try{ await kvPut(env, kUser(String(o.u)), u); } catch(e){ /* счёт уже есть — уведомление дойдёт и без списка */ }
@@ -748,9 +786,9 @@ async function shop(request, env, sh){
   }
   if (!(usd >= 50 && usd <= 10000000)) return page('Tavarov Pay', SHOP_PAGE.range, 400);
   const memo = 'Shopify ' + order + (curX !== 'USD' ? ' · ' + cents2(cents) + ' ' + curX : '');
-  const net = userNet(u) === 'solana' && !okSolWallet(u.sw) ? 'bnb' : userNet(u);
+  const net = netFor(env, u);
   const made = await createTgInvoice(env, { w: u.w, a: cents2(usd), c: 'USDT', i: cleanMemo(memo, 64), n: u.n || '',
-    tl: m.l === 'ru' ? 'ru' : 'en', pl: '', chat: String(m.c), h: hh, src: 'shopify', net, sm: u.sw, ttl: SHOP_TTL,
+    tl: m.l === 'ru' ? 'ru' : 'en', pl: '', chat: String(m.c), h: hh, src: 'shopify', net, sm: u.sw, am: u.aw, ttl: SHOP_TTL,
     md: Object.assign({ sh, o: order, t: cents, c: curX }, oid ? { oid } : {}) });
   if (!made) return page('Tavarov Pay', SHOP_PAGE.bad, 400);
   rememberInvoice(u, hh);
@@ -767,7 +805,7 @@ async function setup(env){
   const cmds = {
     ru: [{ command: 'start', description: 'Начать' }, { command: 'list', description: 'Последние счета' },
          { command: 'stats', description: 'Сколько оплатили' },
-         { command: 'network', description: 'Сеть счетов: BNB, Ethereum, Base, Solana' },
+         { command: 'network', description: 'Сеть счетов: BNB, Ethereum, Base, Solana, Aptos' },
          { command: 'ref', description: 'Партнёрская программа: 20% нашей комиссии' },
          { command: 'shopify', description: 'Оплата USDT в магазине Shopify' },
          { command: 'shopify_auto', description: 'Shopify: заказы отмечаются оплаченными сами' },
@@ -775,7 +813,7 @@ async function setup(env){
          { command: 'help', description: 'Как пользоваться' }],
     en: [{ command: 'start', description: 'Start' }, { command: 'list', description: 'Recent invoices' },
          { command: 'stats', description: 'How much was paid' },
-         { command: 'network', description: 'Invoice network: BNB, Ethereum, Base, Solana' },
+         { command: 'network', description: 'Invoice network: BNB, Ethereum, Base, Solana, Aptos' },
          { command: 'ref', description: 'Partner program: 20% of our fee' },
          { command: 'shopify', description: 'USDT payments in a Shopify store' },
          { command: 'shopify_auto', description: 'Shopify: mark orders paid automatically' },

@@ -39,6 +39,7 @@ import { markOrderPaid } from '../_shopify.js';
 import { scanReferrals, readPartner, partnerView } from '../_ref.js';
 import { partnerSolMerchants } from '../_solref.js';
 import { SOL, SOLNETS, solCheckInvoice, isSolWallet } from '../_sol.js';
+import { APTNETS, aptCheckInvoice, isAptAddress, normAddr as aptNorm } from '../_apt.js';
 
 const NETS = {
   bnb: {
@@ -101,17 +102,24 @@ const NETWORK_PARAM = {
   eth:      { live: 'eth',  test: null },
   base:     { live: 'base', test: null },
   xlayer:   { live: 'xlayer', test: null },
-  solana:   { live: 'solana', test: null }
+  solana:   { live: 'solana', test: null },
+  aptos:    { live: 'aptos', test: null }
 };
 /* Список сетей для сообщений об ошибке — в том порядке, что в документации. */
-const NETWORK_NAMES = 'bnb, ethereum, base, xlayer, solana';
+const NETWORK_NAMES = 'bnb, ethereum, base, xlayer, solana, aptos';
 const isSolNet = n => n === 'solana';
+/* Aptos (17.12.2026): оплата — вызов модуля tavarov::pay (functions/api/_apt.js).
+   Работает, только когда адрес модуля задан (после публикации). */
+const isAptNet = n => n === 'aptos';
+const aptOn = env => !!((env && env.TAVAROV_APT_MODULE) || (APTNETS.aptos && APTNETS.aptos.module));
+/* Сеть без журнала контракта: оплату ищем по каждому счёту (Solana, Aptos). */
+const isQueueNet = n => isSolNet(n) || isAptNet(n);
 /* Очередь неоплаченных счетов в Solana. В Solana нет журнала контракта,
    который таймер мог бы пролистать: оплату ищут по метке каждого счёта.
    Поэтому неоплаченные счета Solana держим списком и обходим их сами. */
 const K_SOLQ = 'v1:solq';
 /* Сети этого режима, где контракт уже выпущен, — с их валютами. */
-function liveNetworks(mode){
+function liveNetworks(mode, env){
   const out = {};
   for (const [name, m] of Object.entries({ bnb: NETWORK_PARAM.bnb, ethereum: NETWORK_PARAM.ethereum, base: NETWORK_PARAM.base,
                                            xlayer: NETWORK_PARAM.xlayer })){
@@ -121,6 +129,7 @@ function liveNetworks(mode){
   /* В Solana контракта нет — касса работает всегда, где задан кошелёк развития. */
   const sn = SOLNETS[NETWORK_PARAM.solana[mode]];
   if (sn && sn.treasury) out.solana = Object.keys(sn.tokens);
+  if (mode === 'live' && aptOn(env)) out.aptos = Object.keys(APTNETS.aptos.tokens);
   return out;
 }
 
@@ -368,7 +377,7 @@ async function recoverByQuorum(urls, hash, sig){
 function b64urlText(s){ return b64url(new TextEncoder().encode(s)); }
 
 function payUrl(rec, origin){
-  const o = { m: rec.sm || rec.w, a: rec.a, c: rec.c, h: rec.h, net: rec.net, api: 1, t: rec.t };
+  const o = { m: rec.sm || rec.am || rec.w, a: rec.a, c: rec.c, h: rec.h, net: rec.net, api: 1, t: rec.t };
   if (rec.o) o.o = rec.o;
   if (rec.n) o.n = rec.n;
   if (rec.i) o.i = rec.i;
@@ -390,6 +399,7 @@ function publicInvoice(rec, origin){
     network: rec.net,
     merchant: rec.w,
     solana_address: rec.sm || undefined,
+    aptos_address: rec.am || undefined,
     amount: rec.a,
     currency: rec.c,
     order_id: rec.o || null,
@@ -492,6 +502,18 @@ function okMetadata(v){
    же, что у /api/status: «оплачено» только если совпало всё — этот счёт,
    этот продавец, эта валюта и сумма не меньше выставленной. */
 async function readChain(env, rec, knownLog){
+  if (isAptNet(rec.net)){
+    const r = await aptCheckInvoice('aptos', { h: rec.h, merchant: rec.am, amount: rec.a, cur: rec.c }, env);
+    if (r.paid){
+      const same = !!(rec.pay && rec.pay.tx === r.tx);
+      const pay = { payer: r.payer, amount: rec.a, cur: rec.c, refunded: '0', tx: r.tx, block: null,
+                    got: fmtUnits(BigInt(r.toMerchant), APTNETS.aptos.tokens[rec.c].d),
+                    late: (same && rec.pay.late) || (!same && sec() > rec.t) };
+      return { st: 'paid', pay };
+    }
+    if (r.underpaid) return { st: 'underpaid', pay: rec.pay || null };
+    return { st: null };
+  }
   if (isSolNet(rec.net)){
     const r = await solCheckInvoice(rec.net, { h: rec.h, merchant: rec.sm, amount: rec.a, cur: rec.c }, env);
     if (r.paid){
@@ -737,8 +759,10 @@ async function createInvoice(request, env, who, origin){
     if (!m) return fail(400, 'bad_network', 'network: one of ' + NETWORK_NAMES + '.');
     net = m[who.mode];
     if (!net) return fail(400, 'network_unavailable', 'Test keys work on the BNB testnet only. Use a live key for ' + b.network + '.');
-    if (!isSolNet(net) && (!NETS[net] || (!NETS[net].pay && !(env && env.TAVAROV_PAY))))   // TAVAROV_PAY — только для проверок
-      return fail(400, 'network_unavailable', 'Payments on ' + b.network + ' are not live yet. Available: ' + Object.keys(liveNetworks(who.mode)).join(', ') + '.');
+    if (isAptNet(net) && !aptOn(env))
+      return fail(400, 'network_unavailable', 'Payments on aptos are not live yet. Available: ' + Object.keys(liveNetworks(who.mode, env)).join(', ') + '.');
+    if (!isQueueNet(net) && (!NETS[net] || (!NETS[net].pay && !(env && env.TAVAROV_PAY))))   // TAVAROV_PAY — только для проверок
+      return fail(400, 'network_unavailable', 'Payments on ' + b.network + ' are not live yet. Available: ' + Object.keys(liveNetworks(who.mode, env)).join(', ') + '.');
   }
   /* Solana: адрес кошелька Solana продавца — в запросе. Вход в кабинет и
      ключ — по кошельку сети Ethereum, а деньги в Solana приходят на адрес
@@ -748,8 +772,16 @@ async function createInvoice(request, env, who, origin){
     sm = String(b.solana_address || '').trim();
     if (!isSolWallet(sm)) return fail(400, 'bad_solana_address', 'solana_address: your Solana wallet address (base58) is required for network "solana".');
   }
+  /* Aptos: так же — адрес кошелька Aptos продавца в запросе. */
+  let am = null;
+  if (isAptNet(net)){
+    if (!isAptAddress(b.aptos_address)) return fail(400, 'bad_aptos_address', 'aptos_address: your Aptos wallet address (0x…) is required for network "aptos".');
+    am = aptNorm(b.aptos_address);
+  }
   const cfg = isSolNet(net)
     ? { net, mode: who.mode, tokens: Object.fromEntries(Object.entries(SOLNETS[net].tokens).map(([k, v]) => [k, { a: v.mint, d: v.d }])) }
+    : isAptNet(net)
+    ? { net, mode: who.mode, tokens: Object.fromEntries(Object.entries(APTNETS.aptos.tokens).map(([k, v]) => [k, { a: v.meta, d: v.d }])) }
     : netConfig(net, env);
 
   const c = String(b.currency || 'USDT').toUpperCase();
@@ -800,8 +832,9 @@ async function createInvoice(request, env, who, origin){
   const rec = { h: randomHex32(), w: who.w, mode: who.mode, net, a, c,
                 o, i, n, r, md, l, ct: now, t: now + ttl, st: 'pending' };
   if (sm) rec.sm = sm;
+  if (am) rec.am = am;
   await kvPut(env, kInv(rec.h), rec, INV_TTL);
-  if (sm){
+  if (sm || am){
     try{
       const q = ((await kvGet(env, K_SOLQ)) || []).filter(e => e.t > now - 86400);
       q.push({ h: rec.h, t: rec.t });
@@ -928,7 +961,7 @@ async function runCron(env, origin, phase){
     const batch = sq.length > SOL_BATCH ? sq.slice(start).concat(sq.slice(0, start)).slice(0, SOL_BATCH) : sq.slice();
     for (const e of batch){
       const rec = await kvGet(env, kInv(e.h));
-      if (!rec || !isSolNet(rec.net)){ sq = sq.filter(x => x.h !== e.h); continue; }
+      if (!rec || !isQueueNet(rec.net)){ sq = sq.filter(x => x.h !== e.h); continue; }
       if (rec.st === 'paid' && webhookDone(rec)){ sq = sq.filter(x => x.h !== e.h); continue; }
       if (e.t < now - 86400){ sq = sq.filter(x => x.h !== e.h); continue; }
       checked++;
@@ -1012,17 +1045,20 @@ export const TG_TTL = 24 * 3600;
    (доллар есть доллар); в Solana деньги приходят на его адрес Solana.
    X Layer в боте нет: у бота нет ни выбора этой сети, ни её обозревателя —
    счета в X Layer выставляются через API и плагин WooCommerce. */
-const TG_NETS = ['bnb', 'eth', 'base', 'solana'];
+const TG_NETS = ['bnb', 'eth', 'base', 'solana', 'aptos'];
 export async function createTgInvoice(env, o){
   const net = TG_NETS.includes(o.net) ? o.net : 'bnb';
-  const sol = isSolNet(net);
-  if (!sol && !(NETS[net] && (NETS[net].pay || (env && env.TAVAROV_PAY)))) return null;
+  const sol = isSolNet(net), apt = isAptNet(net);
+  if (apt && !aptOn(env)) return null;
+  if (!sol && !apt && !(NETS[net] && (NETS[net].pay || (env && env.TAVAROV_PAY)))) return null;
   const tokens = sol ? Object.fromEntries(Object.entries(SOLNETS[net].tokens).map(([k, v]) => [k, { a: v.mint, d: v.d }]))
+               : apt ? Object.fromEntries(Object.entries(APTNETS.aptos.tokens).map(([k, v]) => [k, { a: v.meta, d: v.d }]))
                      : netConfig(net, env).tokens;
   const c = (o.c === 'USDT' || o.c === 'USDC') && tokens[o.c] ? o.c : (tokens.USDC ? 'USDC' : null);
   const tk = c && tokens[c];
   if (!tk || !okAddr(o.w)) return null;
   if (sol && !isSolWallet(o.sm || '')) return null;
+  if (apt && !isAptAddress(o.am || '')) return null;
   const units = toUnits(o.a, tk.d);
   if (units === null || units <= 0n) return null;
   /* h и ct можно задать: счёт из встроенного режима (@бот 25 в чужом чате)
@@ -1037,9 +1073,10 @@ export async function createTgInvoice(env, o){
                 l: o.pl !== undefined ? String(o.pl) : (o.tl === 'en' ? 'en' : 'ru'),
                 ct: now, t: now + (o.ttl || TG_TTL), st: 'pending', tg: String(o.chat), tl: o.tl === 'en' ? 'en' : 'ru' };
   if (sol) rec.sm = o.sm;
+  if (apt) rec.am = aptNorm(o.am);
   await kvPut(env, kInv(rec.h), rec, INV_TTL);
-  /* В Solana нет журнала контракта — таймер находит оплату по очереди. */
-  if (sol){
+  /* В Solana и Aptos нет журнала контракта — таймер находит оплату по очереди. */
+  if (sol || apt){
     try{
       const q = ((await kvGet(env, K_SOLQ)) || []).filter(e => e.t > now - 86400);
       if (!q.some(e => e.h === rec.h)){ q.push({ h: rec.h, t: rec.t }); await kvPut(env, K_SOLQ, q.slice(-300)); }
@@ -1050,6 +1087,8 @@ export async function createTgInvoice(env, o){
   return { rec, url: payUrl(rec, 'https://wallet.tavarov.com') };
 }
 export const tgPayUrl = rec => payUrl(rec, 'https://wallet.tavarov.com');
+/* Для бота: включён ли Aptos (модуль опубликован). */
+export const tgAptOn = env => aptOn(env);
 export async function readTgInvoice(env, h){
   if (!okHash(h)) return null;
   const rec = await kvGet(env, kInv(h));
@@ -1273,7 +1312,7 @@ export async function handle(request, env, waitUntil){
       if (parts[0] === 'me' && method === 'GET')
         return json({ merchant: who.w, livemode: who.mode === 'live', network: who.net,
                       currencies: Object.keys(NETS[who.net].tokens),
-                      networks: liveNetworks(who.mode) });
+                      networks: liveNetworks(who.mode, env) });
       if (parts[0] === 'invoices' && !parts[1] && method === 'POST'){
         /* Каждый счёт — три записи в KV, а их в сутки около тысячи на всех.
            Без счётчика один ключ (или украденный ключ) мог сжечь их за минуты,
