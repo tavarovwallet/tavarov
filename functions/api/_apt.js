@@ -33,6 +33,9 @@ const APTNETS = {
     /* The address the module is published at. null until it is published:
        while null, Aptos is switched off everywhere. */
     module: null,
+    /* Where the fee goes: the owner's own Petra wallet (17 Dec 2026). The
+       module is told this address with set_treasury right after publishing. */
+    treasury: '0x181928ce8f281ba32482613798d9633d902fcde0db09a1cce46cde90b670bd7d',
     feeBps: 100,
     explorer: 'https://explorer.aptoslabs.com/txn/{tx}?network=mainnet',
     tokens: {
