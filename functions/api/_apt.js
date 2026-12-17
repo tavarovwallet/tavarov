@@ -66,8 +66,10 @@ const ZERO = normAddr('0x0');
    digits are fine; the tiny special addresses (0x0…0xff: the framework,
    0x1, 0xa …) are never a merchant's wallet. */
 function isAptAddress(v){
-  const n = normAddr(v);
-  return !!n && BigInt(n) > 0xffn;
+  /* 50–64 hex digits: a 40-digit value is an EVM address (17.12.2026: the
+     wallet's till put the EVM address where the Aptos one belongs). */
+  const s = String(v || '').trim();
+  return /^0x[0-9a-fA-F]{50,64}$/.test(s) && BigInt(normAddr(s)) > 0xffn;
 }
 
 function toUnits(amount, decimals){

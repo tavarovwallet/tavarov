@@ -70,7 +70,10 @@
     if (!/^0x[0-9a-f]{1,64}$/.test(s)) return null;
     return '0x' + s.slice(2).padStart(64, '0');
   }
-  const isAddress = a => { const n = normAddr(a); return !!n && BigInt(n) > 0xffn; };
+  /* A wallet address: 0x and 50–64 hex digits. Explorers may drop a few
+     leading zeros, but a 40-digit value is an EVM address, never an Aptos
+     wallet: taking it for one would send money to an address with no key. */
+  const isAddress = a => { const s = String(a || '').trim(); return /^0x[0-9a-fA-F]{50,64}$/.test(s) && BigInt(normAddr(s)) > 0xffn; };
   const addressOf = publicKey => hex(sha3_256(concat(publicKey, new Uint8Array([0]))));
 
   // ---------- keys (SLIP-0010 ed25519, all levels hardened) ----------

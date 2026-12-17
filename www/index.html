@@ -12959,6 +12959,8 @@ async function createTicket(opts){
     /* Через контракт продавцу приходит сумма за вычетом комиссии — ждать
        полную значит не дождаться никогда. Ставку спрашиваем у контракта. */
     let feeBps = (solPayHere() && currency !== 'native') ? SOLPAY.feeBps : 0;
+    /* Aptos: модуль берёт 1% (aptos/move, потолок 2%). */
+    if (aptPayHere() && currency !== 'native') feeBps = 100;
     const c = contractsFor();
     if (c && currency !== 'native'){
       try{
@@ -12988,7 +12990,9 @@ async function createTicket(opts){
        обычным переводом на приёмник: деньги дойдут, но ни ему кешбэка, ни
        продавцу мгновенного зачисления не будет. */
     ticketInvoice = newInvoiceId();
-    const payLink = buildQrPayload({ to: dest.payTo, m: (network === 'solana' ? (w.solana ? w.solana.address : '') : (w.evm ? w.evm.address : '')),
+    /* 17.12.2026: в Aptos продавец — его адрес Aptos, а не адрес EVM (касса
+       подставляла EVM, и кошелёк счёл бы его коротким адресом Aptos). */
+    const payLink = buildQrPayload({ to: dest.payTo, m: (network === 'solana' ? (w.solana ? w.solana.address : '') : network === 'aptos' ? (w.aptos ? w.aptos.address : '') : (w.evm ? w.evm.address : '')),
                                      cur: currency === 'native' ? '' : currency,
                                      amt: amount, item: item, name: shopName(),
                                      inv: ticketInvoice });
@@ -13006,10 +13010,11 @@ async function createTicket(opts){
        Страница счёта даёт кнопки Phantom, Solflare и Trust Wallet и платит
        той же операцией: 99% продавцу, 1% кошельку развития. */
     const solWebQr = solPayHere() && !!w.solana && currency !== 'native';
-    const evmWeb = (!!contractsFor() && !!w.evm && currency !== 'native' && network !== 'solana') || solWebQr;
+    const aptWebQr = aptPayHere() && !!w.aptos && currency !== 'native';
+    const evmWeb = (!!contractsFor() && !!w.evm && currency !== 'native' && network !== 'solana') || solWebQr || aptWebQr;
     let qrText = payLink;
     if (evmWeb){
-      const webArgs = { merchant: solWebQr ? w.solana.address : w.evm.address, amt: amount, cur: currency, item: item,
+      const webArgs = { merchant: solWebQr ? w.solana.address : aptWebQr ? w.aptos.address : w.evm.address, amt: amount, cur: currency, item: item,
                         name: shopName(), net: netCode(), inv: ticketInvoice, order: 'k' + ticketInvoice.slice(2, 10) };
       qrText = buildWebInvoice(webArgs);
       if (qrText.length > 420) qrText = buildWebInvoice(Object.assign({}, webArgs, { item: '' }));
@@ -13032,10 +13037,11 @@ async function createTicket(opts){
     const webLbl  = document.getElementById('ticketWebLabel');
     const webBtn  = document.getElementById('ticketShareBtn');
     const solWeb  = solPayHere() && !!w.solana && currency !== 'native';
-    const canWeb  = solWeb || (!!contractsFor() && !!w.evm && currency !== 'native');
+    const aptWeb  = aptPayHere() && !!w.aptos && currency !== 'native';
+    const canWeb  = solWeb || aptWeb || (!!contractsFor() && !!w.evm && currency !== 'native');
     if (webBox){
       webBox.textContent = canWeb ? buildWebInvoice({
-        merchant: solWeb ? w.solana.address : w.evm.address, amt: amount, cur: currency, item: item,
+        merchant: solWeb ? w.solana.address : aptWeb ? w.aptos.address : w.evm.address, amt: amount, cur: currency, item: item,
         name: shopName(), net: netCode(), inv: ticketInvoice
       }) : '';
     }

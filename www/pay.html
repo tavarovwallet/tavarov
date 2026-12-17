@@ -489,7 +489,8 @@ const isAptNet = n => n === 'aptos';
 /* Адрес Aptos: 0x и до 64 знаков (обозреватели иногда съедают нули в
    начале); служебные 0x0…0xff — не кошелёк продавца. */
 const aptAddr = v => { const x = String(v || '').trim().toLowerCase();
-  return /^0x[0-9a-f]{1,64}$/.test(x) && BigInt(x) > 0xffn ? '0x' + x.slice(2).padStart(64, '0') : null; };
+  /* 50–64 знаков: 40 — это адрес EVM, а не кошелёк Aptos (17.12.2026). */
+  return /^0x[0-9a-f]{50,64}$/.test(x) && BigInt(x) > 0xffn ? '0x' + x.slice(2).padStart(64, '0') : null; };
 /* Монета, которой сеть берёт комиссию. */
 const NATIVE_SYM = { bnb:'BNB', bnbTestnet:'tBNB', eth:'ETH', base:'ETH', solana:'SOL', xlayer:'OKB', aptos:'APT' };
 

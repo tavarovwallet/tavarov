@@ -23,6 +23,7 @@ const base = { module: MOD, invoice: INV1, merchant: MERCHANT, meta: META, units
 // ---- addresses ----
 ok('short and long address are the same', A.normAddr('0xa') === '0x' + '0'.repeat(63) + 'a');
 ok('merchant written without leading zero still matches', A.normAddr(paid1.merchant) === A.normAddr('0x0' + paid1.merchant.slice(2)));
+ok('never a 40-digit EVM address', !A.isAptAddress('0x98AB7AC1e7002288a4Ef58E22f71E66c0E6bA2B2'));
 ok('wallet address: long or without leading zeros, never 0x1/0xa', A.isAptAddress('0x' + '1'.repeat(64)) && A.isAptAddress(paid1.merchant) && !A.isAptAddress('0x1') && !A.isAptAddress('0xa') && !A.isAptAddress('0x' + '0'.repeat(64)) && !A.isAptAddress('abc') && !A.isAptAddress('0x' + '1'.repeat(65)));
 
 // ---- the pure check ----

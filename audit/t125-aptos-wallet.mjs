@@ -143,6 +143,25 @@ const old = await page.evaluate(async () => {
 });
 R.ok('9. a wallet from before 17 Dec gets the same Aptos address after unlock', old.before === false && old.after === old.keep, JSON.stringify(old));
 
+// ---------- 10. never an EVM address as an Aptos one ----------
+const evmLike = await page.evaluate(() => { switchNetwork('aptos'); return { rec: recipientAddrOk('0x98AB7AC1e7002288a4Ef58E22f71E66c0E6bA2B2'), full: recipientAddrOk(wallet.aptos.address) }; });
+R.ok('10. a 40-digit EVM address is refused as an Aptos recipient', evmLike.rec === false && evmLike.full === true, JSON.stringify(evmLike));
+const evmLink = await page.evaluate(u => payLinkFromUrl(u), 'https://wallet.tavarov.com/pay#p=' + Buffer.from(JSON.stringify({ m: '0x98AB7AC1e7002288a4Ef58E22f71E66c0E6bA2B2', a: '1', c: 'USDT', h: INV, net: 'aptos' })).toString('base64url'));
+R.ok('10. a payment-page link with an EVM merchant on Aptos is refused', evmLink === null, String(evmLink));
+
+// ---------- 11. the till on Aptos: the merchant is the Aptos address ----------
+await page.evaluate(() => { setRole && setRole('seller'); }).catch(() => {});
+await page.evaluate(() => { tab = 'pay'; setPayMode('receive'); renderWalletState(); });
+await page.waitForTimeout(400);
+await page.evaluate(() => { document.getElementById('kassaAmount').value = '0.1'; document.getElementById('kassaItem').value = 'steam key'; document.getElementById('kassaCurrency').value = 'USDT'; });
+await page.evaluate(() => createTicket()).catch(e => {});
+await page.waitForTimeout(1500);
+const till = await page.evaluate(() => ({ link: (document.getElementById('ticketPayLink') || {}).textContent || '', web: (document.getElementById('ticketWebLink') || {}).textContent || '', fee: ticketInfo && ticketInfo.feeBps }));
+const tp = (till.link.match(/[?#]p=([A-Za-z0-9_-]+)/) || [])[1];
+const tj = tp ? JSON.parse(Buffer.from(tp, 'base64url').toString()) : {};
+R.ok('11. till QR: the payment page, merchant = this wallet\'s Aptos address, net aptos', tj.m === ME && tj.net === 'aptos' && tj.a === '0.1' && tj.c === 'USDT', till.link.slice(0, 120) + ' ' + JSON.stringify(tj).slice(0, 120));
+R.ok('11. till waits for 99% (fee 1%)', till.fee === 100, String(till.fee));
+
 await browser.close();
 const pass = R.done(errors.filter(x => !/requestfailed|ERR_|Failed to load resource|net::/.test(x)));
 process.exit(pass ? 0 : 1);
