@@ -1,0 +1,21 @@
+/* /api/status?net=aptos (17 Dec 2026): real localnet payment, fake node. */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ST = await import(ROOT+'/functions/api/status.js');
+const tx1 = JSON.parse(fs.readFileSync(ROOT+'/aptos/fixtures/localnet-pay-tx.json','utf8'));
+const MOD = tx1.payload.function.split('::')[0];
+const A = await import(ROOT+'/functions/api/_apt.js');
+A.APTNETS.aptos.tokens.USDT.meta = '0xa'; A.APTNETS.aptos.tokens.USDT.d = 8;
+globalThis.fetch = async (u) => { u=String(u); if (u.includes('by_hash/'+tx1.hash)) return {ok:true,status:200,json:async()=>tx1};
+  if (u.endsWith('/graphql')) return {ok:true,status:200,json:async()=>({data:{fungible_asset_activities:[]}})}; return {ok:false,status:404,json:async()=>({})}; };
+const env = { TAVAROV_APT_MODULE: MOD };
+const q = (extra) => ST.onRequestGet({ request: new Request('https://x/api/status?net=aptos&h=0x'+'ab'.repeat(32)+'&m='+tx1.payload.arguments[1]+extra), env });
+let bad=0; const ok=(n,c,d)=>{ if(!c) bad++; console.log((c?'OK   ':'FAIL ')+n+(d?'  ['+d+']':'')); };
+let r = await q('&a=0.1&c=USDT&tx='+tx1.hash); let j=await r.json(); ok('with tx hash: paid', r.status===200 && j.paid===true && j.tx===tx1.hash);
+r = await q('&a=0.1&c=USDT'); j=await r.json(); ok('no hash, no deposits: not paid', j.paid===false);
+r = await q('&a=0.2&c=USDT&tx='+tx1.hash); j=await r.json(); ok('billed more: underpaid', j.underpaid===true);
+r = await ST.onRequestGet({ request: new Request('https://x/api/status?net=aptos&h=0x'+'ab'.repeat(32)+'&m=0x1&a=1&c=USDT'), env }); ok('bad merchant: 400', r.status===400);
+r = await ST.onRequestGet({ request: new Request('https://x/api/status?net=aptos&h=0x'+'ab'.repeat(32)+'&m='+tx1.payload.arguments[1]+'&a=1&c=USDT'), env:{} }); j=await r.json(); ok('module not published: off', r.status===400 && j.unknown===true);
+process.exit(bad?1:0);
