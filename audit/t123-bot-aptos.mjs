@@ -59,7 +59,7 @@ await msg(env, '25 кофе');
 const m = last().body;
 ok('invoice is on Aptos', /Aptos/.test(m.text), m.text);
 const bs = buttons(m);
-ok('Petra and OKX buttons under the invoice', bs.some(b => /Petra/.test(b.text) && /petra\.app\/explore\?link=/.test(b.url)) && bs.some(b => /okx\.com/.test(b.url || '')), JSON.stringify(bs.map(b => b.text)));
+ok('Petra and OKX buttons under the invoice', bs.some(b => /Petra/.test(b.text) && /wallet\.tavarov\.com\/pay\?p=/.test(b.url)) && bs.some(b => /okx\.com/.test(b.url || '')), JSON.stringify(bs.map(b => b.text)));
 const recKey = [...map.keys()].find(k => /^v1:inv:/.test(k) && JSON.parse(map.get(k)).net === 'aptos');
 const rec = recKey && JSON.parse(map.get(recKey));
 ok('invoice record: Aptos merchant address, 25 USDT', rec && rec.am === AW && rec.a === '25' && rec.c === 'USDT', JSON.stringify(rec).slice(0, 160));

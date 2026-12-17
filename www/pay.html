@@ -329,6 +329,7 @@ label, .lbl, .sec, .sum-row .k{ text-transform:none !important; letter-spacing:-
       <div id="aptHere"></div>
       <div id="aptApps">
         <a class="btn btn-main" id="aptPetra" href="#" rel="noopener">Petra</a>
+        <a class="btn btn-ghost hidden" id="aptPetraOpen" href="#" rel="noopener">Petra</a>
         <a class="btn btn-ghost" id="aptOkx" href="#" rel="noopener">OKX Wallet</a>
         <a class="btn btn-ghost" id="aptBitget" href="#" rel="noopener">Bitget Wallet</a>
       </div>
@@ -456,6 +457,15 @@ const APTOS_MODULE = '0xd8e35e17bd362e6fd140a86fc26f4565119c42af6d66bea026141e63
 const APTOS_TOKENS = { USDT: '0x357b0b74bc833e95a115ad22604854d6b0fca151cecd94111770e5d6ffc9dc2b',
                        USDC: '0xbae207659db88bea0cbead6da0ed00aac12edcdda169e591cd41c94180b46f3b' };
 const KNOWN_NETS = ['bnb', 'bnbTestnet', 'eth', 'base', 'solana'].concat(XLAYER_PAY ? ['xlayer'] : []).concat(APTOS_MODULE ? ['aptos'] : []);
+/* Ответ приложения Petra (её ссылки petra://api/v1/…): Petra возвращает
+   покупателя на эту страницу с ?petra=…&response=…&data=…. Читаем сразу,
+   до того как страница перепишет свой адрес (payloadOf). */
+/* Petra дописывает свои поля к нашему адресу — через & или через второй ?:
+   берём их регуляркой из всего адреса, так годится любой вариант. */
+const PETRA_RET = (function(){ try{ const u = location.href;
+  const g = k => { const m = u.match(new RegExp('[?&]' + k + '=([^&#?]*)')); return m ? decodeURIComponent(m[1]) : ''; };
+  const step = g('petra');
+  return step ? { step, response: g('response'), data: g('data') } : null; } catch(e){ return null; } })();
 /* Сети, которых не знают приложения NoN Wallet в магазинах: Android и iPhone
    носят в себе копию кошелька от своей сборки и узнают X Layer только после
    пересборки. Код tavarov:pay из такой сети старое приложение не отвергло бы,
@@ -521,6 +531,9 @@ const RU = {
   solPayHere:'Оплатить этим кошельком',
   solPhantom:'Оплатить в Phantom',
   aptPetra:'Оплатить в Petra',
+  aptPetraGo:'Подтвердить оплату в Petra',
+  aptPetraOpen:'Открыть эту страницу в Petra',
+  aptPetraNo:'Petra не подтвердила. Попробуйте ещё раз.',
   solSolflare:'Оплатить в Solflare',
   solTrust:'Оплатить в Trust Wallet',
   solPayBusy:'Подтвердите оплату в кошельке…',
@@ -575,6 +588,9 @@ const T = {
     solPayHere:'Pay with this wallet',
     solPhantom:'Pay in Phantom',
     aptPetra:'Pay in Petra',
+    aptPetraGo:'Confirm the payment in Petra',
+    aptPetraOpen:'Open this page in Petra',
+    aptPetraNo:'Petra did not confirm. Please try again.',
     solSolflare:'Pay in Solflare',
     solTrust:'Pay in Trust Wallet',
     solPayBusy:'Confirm the payment in your wallet…',
@@ -627,6 +643,9 @@ const T = {
     solPayHere:'Pagar con esta billetera',
     solPhantom:'Pagar en Phantom',
     aptPetra:'Pagar en Petra',
+    aptPetraGo:'Confirmar el pago en Petra',
+    aptPetraOpen:'Abrir esta página en Petra',
+    aptPetraNo:'Petra no lo confirmó. Inténtelo de nuevo.',
     solSolflare:'Pagar en Solflare',
     solTrust:'Pagar en Trust Wallet',
     solPayBusy:'Confirme el pago en su billetera…',
@@ -679,6 +698,9 @@ const T = {
     solPayHere:'Bu cüzdanla öde',
     solPhantom:'Phantom’da öde',
     aptPetra:'Petra’da öde',
+    aptPetraGo:'Ödemeyi Petra’da onaylayın',
+    aptPetraOpen:'Bu sayfayı Petra’da açın',
+    aptPetraNo:'Petra onaylamadı. Tekrar deneyin.',
     solSolflare:'Solflare’de öde',
     solTrust:'Trust Wallet’de öde',
     solPayBusy:'Ödemeyi cüzdanınızda onaylayın…',
@@ -731,6 +753,9 @@ const T = {
     solPayHere:'Pagar com esta carteira',
     solPhantom:'Pagar no Phantom',
     aptPetra:'Pagar no Petra',
+    aptPetraGo:'Confirmar o pagamento no Petra',
+    aptPetraOpen:'Abrir esta página no Petra',
+    aptPetraNo:'O Petra não confirmou. Tente novamente.',
     solSolflare:'Pagar no Solflare',
     solTrust:'Pagar no Trust Wallet',
     solPayBusy:'Confirme o pagamento na sua carteira…',
@@ -783,6 +808,9 @@ const T = {
     solPayHere:'Bayar dengan dompet ini',
     solPhantom:'Bayar di Phantom',
     aptPetra:'Bayar di Petra',
+    aptPetraGo:'Konfirmasi pembayaran di Petra',
+    aptPetraOpen:'Buka halaman ini di Petra',
+    aptPetraNo:'Petra tidak mengonfirmasi. Coba lagi.',
     solSolflare:'Bayar di Solflare',
     solTrust:'Bayar di Trust Wallet',
     solPayBusy:'Konfirmasi pembayaran di dompet Anda…',
@@ -1949,11 +1977,101 @@ function renderAptWallets(){
   const say = n => t('aptPetra').replace('Petra', n);
   $('aptPetra').href = 'https://petra.app/explore?link=' + encodeURIComponent(url);
   $('aptPetra').textContent = say('Petra');
+  $('aptPetra').onclick = null;
+  $('aptPetraOpen').classList.add('hidden');
+  if (!here.length && isPhone()){
+    loadNacl().then(() => { petraReturn(); renderPetraPhone(); try{ renderAptSent(); } catch(_){} }).catch(() => {});
+  }
   $('aptOkx').href = 'https://web3.okx.com/download?deeplink=' + encodeURIComponent('okx://wallet/dapp/url?dappUrl=' + encodeURIComponent(url));
   $('aptOkx').textContent = say('OKX Wallet');
   $('aptBitget').href = 'https://bkcode.vip?action=dapp&url=' + encodeURIComponent(url);
   $('aptBitget').textContent = say('Bitget Wallet');
   $('aptApps').classList.toggle('hidden', here.length > 0);
+}
+/* ---------- Petra на телефоне: оплата прямо из обычного браузера ----------
+   17.12.2026: открывать нашу страницу внутри Petra долго и неудобно
+   (вставлять ссылку руками). У Petra есть свои ссылки petra://api/v1/…:
+   1) connect — Petra спрашивает «подключить сайт?» и возвращает сюда свой
+      ключ шифрования (x25519) и адрес;
+   2) signAndSubmit — операцию (наш вызов pay::pay) шифруем общим ключем
+      (nacl.box) и отдаём Petra; та показывает её, человек жмёт Approve,
+      Petra отправляет и возвращает сюда хэш.
+   Ответам Petra не верим на слово (она их не подписывает): «оплачено»
+   решает сеть — /api/status ищет событие Paid нашего модуля. Секретный ключ
+   связи живёт в этом браузере 30 минут и только для этого счёта. */
+const PETRA_KEY = 'tavarov.petra.v1';
+const isPhone = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform || ''));
+const hexOf = u => Array.from(u, b => b.toString(16).padStart(2, '0')).join('');
+const bytesOfHex = h => { h = String(h || '').replace(/^0x/, ''); const o = new Uint8Array(h.length / 2); for (let i = 0; i < o.length; i++) o[i] = parseInt(h.substr(2 * i, 2), 16); return o; };
+const b64json = o => btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+const jsonb64 = s => JSON.parse(decodeURIComponent(escape(atob(String(s).replace(/-/g, '+').replace(/_/g, '/')))));
+let naclReady = null;
+function loadNacl(){
+  if (window.nacl) return Promise.resolve(window.nacl);
+  if (!naclReady) naclReady = new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = '/lib/nacl-fast.min.js';
+    sc.onload = () => window.nacl ? ok(window.nacl) : no(new Error('nacl')); sc.onerror = () => no(new Error('nacl')); document.head.appendChild(sc); });
+  return naclReady;
+}
+function petraState(){ try{ const st = JSON.parse(localStorage.getItem(PETRA_KEY) || 'null');
+  return st && st.h === inv.h && Date.now() - st.ts < 30 * 60 * 1000 ? st : null; } catch(e){ return null; } }
+function petraSave(st){ try{ localStorage.setItem(PETRA_KEY, JSON.stringify(Object.assign({ h: inv.h, ts: Date.now() }, st))); } catch(e){} }
+function petraBack(step){ return solWalletPageUrl() + '&petra=' + step; }
+const petraApp = () => ({ domain: location.origin, name: 'Tavarov Pay' });
+function petraConnectLink(){
+  const nacl = window.nacl; if (!nacl) return null;
+  const kp = nacl.box.keyPair();
+  petraSave({ sk: hexOf(kp.secretKey), pk: hexOf(kp.publicKey) });
+  return 'petra://api/v1/connect?data=' + encodeURIComponent(b64json({ appInfo: petraApp(), redirectLink: petraBack('connect'), dappEncryptionPublicKey: hexOf(kp.publicKey) }));
+}
+function petraSignLink(){
+  const nacl = window.nacl, st = petraState(); if (!nacl || !st || !st.shared) return null;
+  const p = aptPayload();
+  const plain = new TextEncoder().encode(btoa(JSON.stringify({ type: 'entry_function_payload', function: p.function, type_arguments: [], arguments: p.functionArguments })));
+  const nonce = nacl.randomBytes(24);
+  const box = nacl.box.after(plain, nonce, bytesOfHex(st.shared));
+  return 'petra://api/v1/signAndSubmit?data=' + encodeURIComponent(b64json({ appInfo: petraApp(), payload: hexOf(box), redirectLink: petraBack('tx'),
+    dappEncryptionPublicKey: st.pk, nonce: hexOf(nonce) }));
+}
+let petraDone = false;
+function petraReturn(){
+  if (petraDone || !PETRA_RET) return; petraDone = true;
+  const err = $('aptPayErr');
+  if (PETRA_RET.response !== 'approved'){ err.textContent = t('aptPetraNo'); err.classList.remove('hidden'); return; }
+  const st = petraState();
+  try{
+    const d = jsonb64(PETRA_RET.data);
+    if (PETRA_RET.step === 'connect' && st && window.nacl && /^(0x)?[0-9a-fA-F]{64}$/.test(String(d.petraPublicEncryptedKey || ''))){
+      const shared = window.nacl.box.before(bytesOfHex(d.petraPublicEncryptedKey), bytesOfHex(st.sk));
+      petraSave({ sk: st.sk, pk: st.pk, shared: hexOf(shared), addr: aptAddr(d.address) || '' });
+    } else if (PETRA_RET.step === 'tx'){
+      if (st && st.addr) inv.payer = st.addr;
+      if (/^0x[0-9a-fA-F]{64}$/.test(String(d.hash || ''))) inv.aptTx = String(d.hash);
+      aptSent = true;
+      try{ localStorage.removeItem(PETRA_KEY); } catch(e){}
+    }
+  } catch(e){ err.textContent = t('aptPetraNo'); err.classList.remove('hidden'); }
+}
+function renderPetraPhone(){
+  /* Шаг 1 — подключить, шаг 2 — подтвердить оплату. Ссылки считаем по
+     нажатию: ключ связи — новый на каждую попытку. */
+  const a = $('aptPetra'), st = petraState();
+  if (aptSent){ a.classList.add('hidden'); $('aptPetraOpen').classList.add('hidden'); return; }
+  a.textContent = st && st.shared ? t('aptPetraGo') : t('aptPetra').replace('Petra', 'Petra');
+  a.href = '#';
+  a.onclick = e => {
+    const link = (petraState() || {}).shared ? petraSignLink() : petraConnectLink();
+    if (!link){ e.preventDefault(); return; }
+    a.href = link;            // переход по самой ссылке — так iPhone открывает приложение
+  };
+  const o = $('aptPetraOpen');
+  o.textContent = t('aptPetraOpen');
+  o.href = 'https://petra.app/explore?link=' + encodeURIComponent(solWalletPageUrl());
+  o.classList.remove('hidden');
+}
+
+function renderAptSent(){
+  if (!aptSent) return;
+  const err = $('aptPayErr'); err.textContent = t('solPaySent'); err.classList.remove('hidden');
 }
 async function aptPayInjected(w, btn){
   if (!w || aptBusy || aptSent || aptLocked || expiredNow()) return;
@@ -3063,7 +3181,7 @@ window.addEventListener('hashchange', () => location.reload());
 if (inv) {
   render();
   watch();
-  if (AUTO_PICK) setTimeout(openWalletSheet, 350);
+  if (AUTO_PICK && !isAptNet(inv.net)) setTimeout(openWalletSheet, 350);
 } else if (till) {
   startTill();
 } else {

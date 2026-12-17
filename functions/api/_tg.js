@@ -127,7 +127,9 @@ export function walletButtons(net, url){
   }
   if (net === 'aptos'){
     /* Кошельки Aptos: Petra (вкладка Explore), OKX Wallet, Bitget Wallet. */
-    return [{ text: '🟦 Petra', url: 'https://petra.app/explore?link=' + encodeURIComponent(page) },
+    /* Petra — сама страница оплаты: в обычном браузере она открывает
+       приложение Petra своей ссылкой petra://… с готовой оплатой (17.12.2026). */
+    return [{ text: '🟦 Petra', url: page },
             { text: '⚫ OKX Wallet', url: 'https://web3.okx.com/download?deeplink=' + encodeURIComponent('okx://wallet/dapp/url?dappUrl=' + encodeURIComponent(page)) }];
   }
   const coin = { eth: 60, base: 8453 }[net] || 20000714;
