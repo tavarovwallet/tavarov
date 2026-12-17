@@ -1915,9 +1915,15 @@ function aptWalletsHere(){
   return std.length ? std : aptLegacy();
 }
 function aptUnits(a){ const [i, f = ''] = String(a).split('.'); return BigInt(i + f.padEnd(6, '0')).toString(); }
+/* Номер счёта (vector<u8>) — массивом из 32 чисел, а не строкой «0x…»:
+   Petra (17.12.2026) читала такую строку как текст — 66 байт, и модуль
+   отказывал «invoice id must be exactly 32 bytes». Массив чисел все кошельки
+   понимают одинаково. Старым провайдерам (формат REST) — строкой hex. */
+function aptInvoiceBytes(){ const h = String(inv.h).toLowerCase().slice(2); const out = [];
+  for (let i = 0; i < 64; i += 2) out.push(parseInt(h.slice(i, i + 2), 16)); return out; }
 function aptPayload(){
   return { function: APTOS_MODULE + '::pay::pay', typeArguments: [],
-           functionArguments: [APTOS_TOKENS[inv.c || 'USDT'], aptAddr(inv.m), aptUnits(inv.a), '0x0', String(inv.h).toLowerCase()] };
+           functionArguments: [APTOS_TOKENS[inv.c || 'USDT'], aptAddr(inv.m), aptUnits(inv.a), '0x0', aptInvoiceBytes()] };
 }
 function renderAptWallets(){
   const box = $('aptWallets');
@@ -1969,7 +1975,7 @@ async function aptPayInjected(w, btn){
       const c = await w.legacy.connect();
       addr = String((c && c.address) || '');
       const r = await w.legacy.signAndSubmitTransaction({ type: 'entry_function_payload', function: payload.function,
-        type_arguments: [], arguments: payload.functionArguments });
+        type_arguments: [], arguments: payload.functionArguments.slice(0, 4).concat([String(inv.h).toLowerCase()]) });
       hash = String((r && r.hash) || '');
     }
     if (aptAddr(addr)) inv.payer = aptAddr(addr);

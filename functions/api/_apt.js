@@ -209,7 +209,10 @@ function aptPayPayload(net, o, env){
   return {
     function: mod + '::pay::pay',
     typeArguments: [],
-    functionArguments: [tk.meta, normAddr(o.merchant), units.toString(), o.partner ? normAddr(o.partner) : '0x0', String(o.h).toLowerCase()]
+    /* vector<u8> as 32 numbers: a "0x…" string is read as text by wallets
+       (the TS SDK encodes it as 66 bytes of UTF-8), and the module refuses. */
+    functionArguments: [tk.meta, normAddr(o.merchant), units.toString(), o.partner ? normAddr(o.partner) : '0x0',
+                        Array.from({ length: 32 }, (_, i) => parseInt(String(o.h).slice(2 + 2 * i, 4 + 2 * i), 16))]
   };
 }
 

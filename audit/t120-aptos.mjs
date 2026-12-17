@@ -57,7 +57,8 @@ const pl = A.aptPayPayload('aptos_testnet', { h: INV1, merchant: paid1.merchant,
 ok('payload: our function, coin, merchant, units, no partner, invoice',
    pl && pl.function === A.normAddr(MOD) + '::pay::pay' && pl.functionArguments[0] === META
    && pl.functionArguments[1] === MERCHANT && pl.functionArguments[2] === '10000000'
-   && pl.functionArguments[3] === '0x0' && pl.functionArguments[4] === INV1, JSON.stringify(pl));
+   && pl.functionArguments[3] === '0x0' && Array.isArray(pl.functionArguments[4]) && pl.functionArguments[4].length === 32
+   && pl.functionArguments[4].every(b => b === 0xab), JSON.stringify(pl));
 ok('payload: refuses a bad amount', A.aptPayPayload('aptos_testnet', { h: INV1, merchant: MERCHANT, amount: '0.123456789', cur: 'APT' }, {}) === null);
 ok('Aptos mainnet: the published module', A.APTNETS.aptos.module === '0xd8e35e17bd362e6fd140a86fc26f4565119c42af6d66bea026141e632e5f7647');
 const keepMod = A.APTNETS.aptos.module; A.APTNETS.aptos.module = null;
