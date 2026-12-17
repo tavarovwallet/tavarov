@@ -2060,6 +2060,7 @@ let petraDone = false;
 function petraReturn(){
   if (petraDone || !PETRA_RET) return; petraDone = true;
   const err = $('aptPayErr');
+  if (PETRA_RET.step === 'disconnect'){ petraReset(); return; }
   if (PETRA_RET.response !== 'approved'){ err.textContent = t('aptPetraNo'); err.classList.remove('hidden'); return; }
   const st = petraLoad();
   try{
@@ -2087,8 +2088,15 @@ function renderPetraPhone(){
   };
   const r = $('aptPetraReset');
   r.textContent = t('aptPetraReset');
-  r.href = 'petra://api/v1/disconnect';
-  r.onclick = () => { petraReset(); setTimeout(() => { try{ renderPetraPhone(); } catch(_){} }, 300); };
+  /* Petra принимает «отключить» только с данными (сайт, ключ, адрес возврата),
+     голая ссылка ничего не делает. */
+  r.href = '#';
+  r.onclick = e => {
+    const cur = petraLoad();
+    r.href = window.nacl && cur ? 'petra://api/v1/disconnect?data=' + encodeURIComponent(b64json({ appInfo: petraApp(),
+      redirectLink: petraBack('disconnect'), dappEncryptionPublicKey: cur.pk })) : 'petra://api/v1/disconnect';
+    petraReset(); setTimeout(() => { try{ renderPetraPhone(); } catch(_){} }, 300);
+  };
   /* Видна всегда: Petra могла запомнить ключ из прошлого подключения (в том
      числе с другого телефона или до 17.12.2026) — тогда только так. */
   r.classList.remove('hidden');

@@ -1,7 +1,7 @@
 import { chromium, devices } from 'playwright';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
 import nacl from '/home/claude/aptsdk/node_modules/tweetnacl/nacl-fast.js';
-const ROOT='/tmp/aptpage';
+const ROOT=new URL('../www', import.meta.url).pathname;
 const srv = http.createServer((q,s)=>{ let p=decodeURIComponent(new URL(q.url,'http://x').pathname); if(p==='/pay') p='/pay.html';
   const f=path.join(ROOT,p); if(fs.existsSync(f)&&fs.statSync(f).isFile()){ s.writeHead(200,{'content-type': f.endsWith('.html')?'text/html':'text/javascript'}); fs.createReadStream(f).pipe(s);} else {s.writeHead(404);s.end();}}).listen(8766);
 const M='0xd8e35e17bd362e6fd140a86fc26f4565119c42af6d66bea026141e632e5f7647';
@@ -59,8 +59,12 @@ const sh3 = nacl.box.before(Buffer.from(d3.dappEncryptionPublicKey,'hex'), petra
 const pl3 = nacl.box.open.after(Buffer.from(d3.payload,'hex'), Buffer.from(d3.nonce,'hex'), sh3);
 out.inv2decrypts = !!pl3 && JSON.parse(Buffer.from(Buffer.from(pl3).toString(),'base64').toString()).arguments[4][0] === 0xee;
 // reconnect link clears the key; next tap = connect again
+await page.evaluate(()=>{ const r=document.getElementById('aptPetraReset'); const f=r.onclick; r.onclick=e=>{ f(e); window.__dis=r.href; e.preventDefault(); }; });
 await page.click('#aptPetraReset').catch(()=>{});
 await page.waitForTimeout(600);
+const hd = await page.evaluate(()=>window.__dis||'');
+const dd = hd.includes('data=') ? JSON.parse(Buffer.from(decodeURIComponent(hd.split('data=')[1]),'base64').toString()) : {};
+out.disconnectHasData = hd.startsWith('petra://api/v1/disconnect?data=') && dd.dappEncryptionPublicKey === d1.dappEncryptionPublicKey && /petra=disconnect/.test(dd.redirectLink||'') && !!(dd.appInfo||{}).domain;
 out.afterReset = await page.evaluate(()=>localStorage.getItem('tavarov.petra.v2'));
 console.log(JSON.stringify(out,null,1));
 await browser.close(); srv.close();
