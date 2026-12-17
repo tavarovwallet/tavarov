@@ -2079,10 +2079,15 @@ function renderPetraPhone(){
   const a = $('aptPetra'), st = petraLoad();
   if (aptSent){ a.classList.add('hidden'); $('aptPetraOpen').classList.add('hidden'); $('aptPetraReset').classList.add('hidden'); return; }
   /* Уже подключены — сразу оплата (одно нажатие); нет — сначала подключение. */
-  a.textContent = st && st.shared ? (PETRA_RET && PETRA_RET.step === 'connect' ? t('aptPetraGo') : t('aptPetra')) : t('aptPetra');
+  /* Оплату шлём только сразу после подключения на этой же странице: что Petra
+     помнит о сайте, нам не видно (её подключение могли удалить или сменить,
+     тогда она пишет «Encryption key does not match» или «Cannot read property
+     'dappEncryptionPublicKey'»). Подключение тем же ключом — всегда первым. */
+  const fresh = !!(st && st.shared && PETRA_RET && PETRA_RET.step === 'connect' && PETRA_RET.response === 'approved');
+  a.textContent = fresh ? t('aptPetraGo') : t('aptPetra');
   a.href = '#';
   a.onclick = e => {
-    const link = (petraLoad() || {}).shared ? petraSignLink() : petraConnectLink();
+    const link = fresh && (petraLoad() || {}).shared ? petraSignLink() : petraConnectLink();
     if (!link){ e.preventDefault(); return; }
     a.href = link;            // переход по самой ссылке — так iPhone открывает приложение
   };

@@ -54,9 +54,16 @@ await page.evaluate(()=>{ document.getElementById('aptPetra').addEventListener('
 await page.click('#aptPetra');
 const h3 = await page.evaluate(()=>window.__href);
 const d3 = JSON.parse(Buffer.from(decodeURIComponent(h3.split('data=')[1]),'base64').toString());
-out.inv2oneTap = h3.startsWith('petra://api/v1/signAndSubmit') && d3.dappEncryptionPublicKey === d1.dappEncryptionPublicKey;
-const sh3 = nacl.box.before(Buffer.from(d3.dappEncryptionPublicKey,'hex'), petra.secretKey);
-const pl3 = nacl.box.open.after(Buffer.from(d3.payload,'hex'), Buffer.from(d3.nonce,'hex'), sh3);
+// a second invoice: connect again first (same key), then pay
+out.inv2connectSameKey = h3.startsWith('petra://api/v1/connect') && d3.dappEncryptionPublicKey === d1.dappEncryptionPublicKey;
+await page.goto(d3.redirectLink + '&response=approved&data=' + encodeURIComponent(Buffer.from(JSON.stringify({ address: buyer, publicKey:'0x00', petraPublicEncryptedKey: Buffer.from(petra.publicKey).toString('hex') })).toString('base64')));
+await page.waitForTimeout(1500);
+await page.evaluate(()=>{ document.getElementById('aptPetra').addEventListener('click', e=>{ window.__href = e.currentTarget.href; e.preventDefault(); }); });
+await page.click('#aptPetra');
+const h4 = await page.evaluate(()=>window.__href);
+const d4 = JSON.parse(Buffer.from(decodeURIComponent(h4.split('data=')[1]),'base64').toString());
+const sh3 = nacl.box.before(Buffer.from(d4.dappEncryptionPublicKey,'hex'), petra.secretKey);
+const pl3 = h4.startsWith('petra://api/v1/signAndSubmit') ? nacl.box.open.after(Buffer.from(d4.payload,'hex'), Buffer.from(d4.nonce,'hex'), sh3) : null;
 out.inv2decrypts = !!pl3 && JSON.parse(Buffer.from(Buffer.from(pl3).toString(),'base64').toString()).arguments[4][0] === 0xee;
 // reconnect link clears the key; next tap = connect again
 await page.evaluate(()=>{ const r=document.getElementById('aptPetraReset'); const f=r.onclick; r.onclick=e=>{ f(e); window.__dis=r.href; e.preventDefault(); }; });
