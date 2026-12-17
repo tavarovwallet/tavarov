@@ -99,5 +99,24 @@ ob_start(); $g->admin_options(); $h = ob_get_clean();
 check( 'в настройках — предупреждение «нет адреса Solana»', false !== strpos( $h, 'Solana address is not set' ) );
 check( 'проверка адреса Solana', Tavarov_Pay_Gateway::solana_address_looks_valid( $SOL ) && ! Tavarov_Pay_Gateway::solana_address_looks_valid( '0x' . str_repeat( '1', 40 ) ) && ! Tavarov_Pay_Gateway::solana_address_looks_valid( 'O0Il' . str_repeat( 'a', 30 ) ) );
 
+/* Aptos (17.12.2026). */
+$APT = '0x' . str_repeat( '5d', 32 );
+$g = gw( array( 'enabled' => 'yes', 'api_key' => $LIVE, 'network' => 'aptos', 'aptos_address' => $APT, 'currency' => 'USDC' ) );
+check( 'Aptos: сеть aptos, валюта как выбрана', call( $g, 'payment_route' ) === array( 'aptos', 'USDC' ) );
+$b = call( $g, 'invoice_request', $o, '19.99', 'USDC', 0, 'aptos' );
+check( 'Aptos: в запросе network=aptos и aptos_address', 'aptos' === ( $b['network'] ?? '' ) && $APT === ( $b['aptos_address'] ?? '' ) && ! isset( $b['solana_address'] ) );
+$g = gw( array( 'enabled' => 'yes', 'api_key' => $TEST, 'network' => 'aptos', 'aptos_address' => $APT ) );
+check( 'Aptos с тестовым ключом — тестовый BNB', call( $g, 'payment_route' ) === array( 'bnb', 'USDT' ) );
+$g = gw( array( 'enabled' => 'yes', 'api_key' => $LIVE, 'network' => 'aptos', 'aptos_address' => '', 'debug' => 'yes' ) );
+$GLOBALS['__log'] = array();
+$r = $g->process_payment( 7 );
+check( 'Aptos без адреса — оплата не начинается', 'failure' === $r['result'] && false !== strpos( implode( ' ', $GLOBALS['__log'] ?? array() ), 'no Aptos address' ) );
+ob_start(); $g->admin_options(); $h = ob_get_clean();
+check( 'в настройках — предупреждение «нет адреса Aptos»', false !== strpos( $h, 'Aptos address is not set' ) );
+check( 'проверка адреса Aptos: 64 знака да, адрес EVM и Solana — нет', Tavarov_Pay_Gateway::aptos_address_looks_valid( $APT ) && ! Tavarov_Pay_Gateway::aptos_address_looks_valid( '0x' . str_repeat( '1', 40 ) ) && ! Tavarov_Pay_Gateway::aptos_address_looks_valid( $SOL ) );
+check( 'ссылка на обозреватель Aptos', Tavarov_Pay_Gateway::explorer_link( 'aptos', '0x' . str_repeat( 'AB', 32 ), false ) === 'https://explorer.aptoslabs.com/txn/0x' . str_repeat( 'ab', 32 ) . '?network=mainnet' );
+$ff = ( new Tavarov_Pay_Gateway() )->form_fields;
+check( 'в настройках сеть Aptos и поле адреса', isset( $ff['network']['options']['aptos'] ) && isset( $ff['aptos_address'] ) );
+
 echo "\n--- $ok of " . ( $ok + $bad ) . " ---\n";
 }

@@ -38,6 +38,7 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 		'base'     => 'base',
 		'xlayer'   => 'xlayer',
 		'solana'   => 'solana',
+		'aptos'    => 'aptos',
 	);
 
 	/** Re-checks after the invoice is created, in seconds. */
@@ -121,13 +122,14 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 			'network'        => array(
 				'title'       => __( 'Network', 'tavarov-pay' ),
 				'type'        => 'select',
-				'description' => __( 'Where the customer pays. BNB Chain, Base, X Layer and Solana cost a fraction of a cent per payment; Ethereum network fees are noticeably higher. Base has USDC only. On X Layer USDT is USDT0 and the customer pays gas in OKB from MetaMask, OKX Wallet or another EVM wallet. Test keys (tp_test_) always use the BNB test network.', 'tavarov-pay' ),
+				'description' => __( 'Where the customer pays. BNB Chain, Base, X Layer, Solana and Aptos cost a fraction of a cent per payment; Ethereum network fees are noticeably higher. Base has USDC only. On X Layer USDT is USDT0 and the customer pays gas in OKB from MetaMask, OKX Wallet or another EVM wallet. On Aptos the customer pays from Petra, OKX Wallet, Bitget Wallet or another Aptos wallet and needs a little APT for gas. Test keys (tp_test_) always use the BNB test network.', 'tavarov-pay' ),
 				'options'     => array(
 					'bnb'      => 'BNB Chain',
 					'ethereum' => 'Ethereum',
 					'base'     => 'Base',
 					'xlayer'   => 'X Layer',
 					'solana'   => 'Solana',
+					'aptos'    => 'Aptos',
 				),
 				'default'     => 'bnb',
 			),
@@ -135,6 +137,12 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 				'title'       => __( 'Your Solana address', 'tavarov-pay' ),
 				'type'        => 'text',
 				'description' => __( 'Only for the Solana network: the wallet address (base58) that receives the money. Your API key is tied to your EVM wallet, so the Solana address is set here.', 'tavarov-pay' ),
+				'default'     => '',
+			),
+			'aptos_address'  => array(
+				'title'       => __( 'Your Aptos address', 'tavarov-pay' ),
+				'type'        => 'text',
+				'description' => __( 'Only for the Aptos network: the wallet address (0x and 64 characters, from Petra, OKX Wallet or Bitget Wallet) that receives the money.', 'tavarov-pay' ),
 				'default'     => '',
 			),
 			'currency'       => array(
@@ -220,6 +228,33 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 	}
 
 	/**
+	 * Validate the Aptos address on save.
+	 *
+	 * @param string $key   Field key.
+	 * @param string $value Posted value.
+	 * @return string
+	 */
+	public function validate_aptos_address_field( $key, $value ) {
+		$value = strtolower( trim( (string) $value ) );
+		if ( '' !== $value && ! self::aptos_address_looks_valid( $value ) ) {
+			WC_Admin_Settings::add_error( __( 'This does not look like an Aptos address (0x and 64 characters).', 'tavarov-pay' ) );
+			return (string) $this->get_option( 'aptos_address' );
+		}
+		return $value;
+	}
+
+	/**
+	 * Shape check only: 0x and up to 64 hex characters (explorers sometimes drop
+	 * leading zeros), longer than an EVM address so the two are not mixed up.
+	 *
+	 * @param string $v Address.
+	 * @return bool
+	 */
+	public static function aptos_address_looks_valid( $v ) {
+		return (bool) preg_match( '/^0x[0-9a-fA-F]{50,64}$/', trim( (string) $v ) );
+	}
+
+	/**
 	 * Network and currency actually used for a new invoice.
 	 *
 	 * @return array [ network key, currency ]
@@ -263,6 +298,9 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 		}
 		if ( 'solana' === $this->get_option( 'network' ) && ! self::solana_address_looks_valid( (string) $this->get_option( 'solana_address' ) ) ) {
 			echo '<div class="notice notice-error inline"><p>' . esc_html__( 'Network is Solana, but your Solana address is not set. Checkout will not work until you add it.', 'tavarov-pay' ) . '</p></div>';
+		}
+		if ( 'aptos' === $this->get_option( 'network' ) && ! self::aptos_address_looks_valid( (string) $this->get_option( 'aptos_address' ) ) ) {
+			echo '<div class="notice notice-error inline"><p>' . esc_html__( 'Network is Aptos, but your Aptos address is not set. Checkout will not work until you add it.', 'tavarov-pay' ) . '</p></div>';
 		}
 		$key = (string) $this->get_option( 'api_key' );
 		if ( 0 === strpos( $key, 'tp_test_' ) ) {
@@ -330,6 +368,11 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 		list( $network, $currency ) = $this->payment_route();
 		if ( 'solana' === $network && ! self::solana_address_looks_valid( (string) $this->get_option( 'solana_address' ) ) ) {
 			$this->log( 'Order ' . $order->get_id() . ': network is Solana but no Solana address is set.' );
+			wc_add_notice( __( 'Could not start the crypto payment right now. Please try again in a minute or choose another payment method.', 'tavarov-pay' ), 'error' );
+			return array( 'result' => 'failure' );
+		}
+		if ( 'aptos' === $network && ! self::aptos_address_looks_valid( (string) $this->get_option( 'aptos_address' ) ) ) {
+			$this->log( 'Order ' . $order->get_id() . ': network is Aptos but no Aptos address is set.' );
 			wc_add_notice( __( 'Could not start the crypto payment right now. Please try again in a minute or choose another payment method.', 'tavarov-pay' ), 'error' );
 			return array( 'result' => 'failure' );
 		}
@@ -440,6 +483,9 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 			$body['network'] = $network;
 			if ( 'solana' === $network ) {
 				$body['solana_address'] = trim( (string) $this->get_option( 'solana_address' ) );
+			}
+			if ( 'aptos' === $network ) {
+				$body['aptos_address'] = strtolower( trim( (string) $this->get_option( 'aptos_address' ) ) );
 			}
 		}
 		return $body;
@@ -799,7 +845,7 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 	 * Explorer link for a payment transaction, by the order's network.
 	 * Returns an empty string when the id does not look like a transaction of that network.
 	 *
-	 * @param string $network Network key saved on the order (bnb, ethereum, base, xlayer, solana).
+	 * @param string $network Network key saved on the order (bnb, ethereum, base, xlayer, solana, aptos).
 	 * @param string $tx      Transaction id from the API.
 	 * @param bool   $test    Test mode (BNB test network).
 	 * @return string
@@ -812,6 +858,9 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 			return '';
 		}
 		$tx = strtolower( $tx );
+		if ( 'aptos' === $network ) {
+			return 'https://explorer.aptoslabs.com/txn/' . $tx . '?network=mainnet';
+		}
 		if ( $test ) {
 			return 'https://testnet.bscscan.com/tx/' . $tx;
 		}
