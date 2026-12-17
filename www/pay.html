@@ -322,11 +322,16 @@ label, .lbl, .sec, .sum-row .k{ text-transform:none !important; letter-spacing:-
       <a class="btn btn-ghost hidden" id="solTrust" href="#" rel="noopener" data-t="solTrust">Оплатить в Trust Wallet</a>
       <div class="note hidden" id="solPayErr"></div>
     </div>
-    <!-- Aptos: Petra (или другой кошелёк Aptos) в этом браузере — платим
-         сразу; нет кошелька — кнопка открывает эту же оплату в браузере Petra. -->
+    <!-- Aptos: кошельки Aptos, что есть в этом браузере (Petra, OKX, Bitget,
+         Nightly, OneKey…), — по кнопке на каждый, платим сразу. Нет ни одного —
+         ссылки открывают эту же оплату в браузере приложения кошелька. -->
     <div id="aptWallets" class="hidden">
-      <button class="btn btn-main hidden" id="aptPayHere" type="button" data-t="solPayHere">Оплатить этим кошельком</button>
-      <a class="btn btn-main hidden" id="aptPetra" href="#" rel="noopener" data-t="aptPetra">Оплатить в Petra</a>
+      <div id="aptHere"></div>
+      <div id="aptApps">
+        <a class="btn btn-main" id="aptPetra" href="#" rel="noopener">Petra</a>
+        <a class="btn btn-ghost" id="aptOkx" href="#" rel="noopener">OKX Wallet</a>
+        <a class="btn btn-ghost" id="aptBitget" href="#" rel="noopener">Bitget Wallet</a>
+      </div>
       <div class="note hidden" id="aptPayErr"></div>
     </div>
     <button class="btn btn-ghost" id="copyLink" data-t="copy">Скопировать ссылку</button>
@@ -1890,11 +1895,25 @@ $('solPayHere').onclick = () => solPayInjected();
    номером счёта. Собираем её прямо здесь — это не байты, а имя функции и
    пять значений, кошелёк сам их покажет человеку. Ключа мы не видим. */
 let aptLocked = false, aptSent = false, aptBusy = false;
-function aptStdWallet(){
-  return solStd.find(w => w && w.features && w.features['aptos:signAndSubmitTransaction'] && w.features['aptos:connect']
-    && (!Array.isArray(w.chains) || !w.chains.length || w.chains.includes('aptos:mainnet'))) || null;
+/* Кошельки по Wallet Standard (AIP-62): Petra, OKX, Bitget, Nightly, OneKey
+   и другие — все, кто умеет подключаться и подписывать в Aptos. */
+function aptStdWallets(){
+  return solStd.filter(w => w && w.features && w.features['aptos:signAndSubmitTransaction'] && w.features['aptos:connect']
+    && (!Array.isArray(w.chains) || !w.chains.length || w.chains.includes('aptos:mainnet')));
 }
-function aptLegacy(){ const p = window.petra || window.aptos; return p && typeof p.signAndSubmitTransaction === 'function' ? p : null; }
+/* Старые встроенные провайдеры — только если стандарта нет совсем. */
+function aptLegacy(){
+  const w = window;
+  const c = [['Petra', w.petra], ['OKX Wallet', w.okxwallet && w.okxwallet.aptos], ['Bitget Wallet', w.bitkeep && w.bitkeep.aptos],
+             ['OneKey', w.$onekey && w.$onekey.aptos], ['Aptos', w.aptos]];
+  const out = [], seen = [];
+  for (const [name, p] of c) if (p && typeof p.signAndSubmitTransaction === 'function' && !seen.includes(p)){ seen.push(p); out.push({ name, legacy: p }); }
+  return out;
+}
+function aptWalletsHere(){
+  const std = aptStdWallets().map(w => ({ name: String(w.name || 'Aptos').slice(0, 24), icon: w.icon, std: w }));
+  return std.length ? std : aptLegacy();
+}
 function aptUnits(a){ const [i, f = ''] = String(a).split('.'); return BigInt(i + f.padEnd(6, '0')).toString(); }
 function aptPayload(){
   return { function: APTOS_MODULE + '::pay::pay', typeArguments: [],
@@ -1905,36 +1924,52 @@ function renderAptWallets(){
   const on = !!(inv && isAptNet(inv.net)) && !!APTOS_MODULE && !expiredNow() && !aptLocked;
   box.classList.toggle('hidden', !on);
   if (!on) return;
-  const std = aptStdWallet(), leg = std ? null : aptLegacy();
-  $('aptPayHere').classList.toggle('hidden', !(std || leg));
-  const nm = std && std.name ? String(std.name).slice(0, 24) : (leg ? 'Petra' : '');
-  if (!aptSent) $('aptPayHere').textContent = t('solPayHere') + (nm ? ' · ' + nm : '');
-  /* Нет кошелька в этом браузере — открываем эту же оплату во вкладке
-     «Explore» приложения Petra: там кошелёк встроен, и кнопка выше появится. */
-  $('aptPetra').href = 'https://petra.app/explore?link=' + encodeURIComponent(solWalletPageUrl());
-  $('aptPetra').classList.toggle('hidden', !!(std || leg));
+  const here = aptWalletsHere();
+  const list = $('aptHere');
+  if (!aptSent && !aptBusy){
+    list.innerHTML = '';
+    here.forEach((w, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn ' + (i ? 'btn-ghost' : 'btn-main');
+      b.textContent = t('solPayHere') + ' · ' + w.name;
+      b.onclick = () => aptPayInjected(w, b);
+      list.appendChild(b);
+    });
+  }
+  /* Ни одного кошелька в этом браузере — открываем эту же оплату в браузере
+     приложения кошелька: там он встроен, и появится кнопка выше. Форматы
+     ссылок — из документации Petra, OKX и Bitget. */
+  const url = solWalletPageUrl();
+  const say = n => t('aptPetra').replace('Petra', n);
+  $('aptPetra').href = 'https://petra.app/explore?link=' + encodeURIComponent(url);
+  $('aptPetra').textContent = say('Petra');
+  $('aptOkx').href = 'https://web3.okx.com/download?deeplink=' + encodeURIComponent('okx://wallet/dapp/url?dappUrl=' + encodeURIComponent(url));
+  $('aptOkx').textContent = say('OKX Wallet');
+  $('aptBitget').href = 'https://bkcode.vip?action=dapp&url=' + encodeURIComponent(url);
+  $('aptBitget').textContent = say('Bitget Wallet');
+  $('aptApps').classList.toggle('hidden', here.length > 0);
 }
-async function aptPayInjected(){
-  const std = aptStdWallet(), leg = std ? null : aptLegacy();
-  if ((!std && !leg) || aptBusy || aptSent || aptLocked || expiredNow()) return;
+async function aptPayInjected(w, btn){
+  if (!w || aptBusy || aptSent || aptLocked || expiredNow()) return;
   aptBusy = true;
   const err = $('aptPayErr'); err.classList.add('hidden');
-  const btn = $('aptPayHere'); const old = btn.textContent; btn.disabled = true; btn.textContent = t('solPayBusy');
+  const all = [...$('aptHere').querySelectorAll('button')];
+  const old = btn.textContent; all.forEach(b => b.disabled = true); btn.textContent = t('solPayBusy');
   try{
     const payload = aptPayload();
     let addr = '', hash = '';
-    if (std){
-      const c = await std.features['aptos:connect'].connect();
+    if (w.std){
+      const c = await w.std.features['aptos:connect'].connect();
       if (c && c.status && c.status !== 'Approved') throw new Error('rejected');
       addr = String((c && c.args && c.args.address) || (c && c.address) || '');
-      const r = await std.features['aptos:signAndSubmitTransaction'].signAndSubmitTransaction({ payload });
+      const r = await w.std.features['aptos:signAndSubmitTransaction'].signAndSubmitTransaction({ payload });
       if (r && r.status && r.status !== 'Approved') throw new Error('rejected');
       hash = String((r && r.args && r.args.hash) || (r && r.hash) || '');
     } else {
-      const c = await leg.connect();
+      const c = await w.legacy.connect();
       addr = String((c && c.address) || '');
-      const r = await leg.signAndSubmitTransaction({ payload: { type: 'entry_function_payload', function: payload.function,
-        type_arguments: [], arguments: payload.functionArguments } });
+      const r = await w.legacy.signAndSubmitTransaction({ type: 'entry_function_payload', function: payload.function,
+        type_arguments: [], arguments: payload.functionArguments });
       hash = String((r && r.hash) || '');
     }
     if (aptAddr(addr)) inv.payer = aptAddr(addr);
@@ -1946,11 +1981,10 @@ async function aptPayInjected(){
     err.classList.remove('hidden');
   } finally {
     aptBusy = false;
-    if (aptSent){ btn.disabled = true; btn.textContent = t('solPaySent'); }
-    else { btn.disabled = false; btn.textContent = old; }
+    if (aptSent){ btn.textContent = t('solPaySent'); }
+    else { all.forEach(b => b.disabled = false); btn.textContent = old; }
   }
 }
-$('aptPayHere').onclick = () => aptPayInjected();
 
 function render(){
   renderText();
