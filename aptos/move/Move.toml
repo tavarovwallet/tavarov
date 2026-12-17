@@ -1,0 +1,18 @@
+[package]
+name = "TavarovPay"
+version = "1.0.0"
+# Testnet: "compatible" so a mistake can be fixed.
+# Mainnet: publish with upgrade_policy = "immutable" (see aptos/README.md):
+# nobody, not even us, can change the code that payers sign for.
+upgrade_policy = "compatible"
+
+[addresses]
+tavarov = "_"
+
+[dev-addresses]
+tavarov = "0x7a7a"
+
+[dependencies.AptosFramework]
+git = "https://github.com/aptos-labs/aptos-framework.git"
+rev = "mainnet"
+subdir = "aptos-framework"
