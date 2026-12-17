@@ -134,7 +134,7 @@ const seen = (page, sel) => page.evaluate(s => { const el = document.querySelect
 let { ctx, page } = await fresh();
 await page.goto(OFF); await page.waitForTimeout(400);
 R.ok('off: X Layer invoice is refused like an unknown network', !(await seen(page, '#main')) && await seen(page, '#err'));
-R.ok('off: XLAYER_PAY null, X Layer not in KNOWN_NETS', await page.evaluate(() => XLAYER_PAY === null && !KNOWN_NETS.includes('xlayer') && KNOWN_NETS.join() === 'bnb,bnbTestnet,eth,base,solana'));
+R.ok('off: XLAYER_PAY null, X Layer not in KNOWN_NETS', await page.evaluate(() => XLAYER_PAY === null && !KNOWN_NETS.includes('xlayer') && KNOWN_NETS.join() === 'bnb,bnbTestnet,eth,base,solana,aptos'));
 await ctx.close();
 
 // ===== 2. on =====

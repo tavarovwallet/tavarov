@@ -50,7 +50,8 @@ ok('MetaMask — та же страница без https://', mm && mm.url.start
 
 await msg('/network');
 m = last().body;
-ok('/network — четыре сети, отмечена BNB', JSON.stringify(m.reply_markup.inline_keyboard.flat().map(b => b.text)) === '["✓ BNB Chain","Ethereum","Base","Solana"]' && /В какой сети/.test(m.text));
+/* 17.12.2026: и Aptos — модуль опубликован. */
+ok('/network — пять сетей, отмечена BNB', JSON.stringify(m.reply_markup.inline_keyboard.flat().map(b => b.text)) === '["✓ BNB Chain","Ethereum","Base","Solana","Aptos"]' && /В какой сети/.test(m.text));
 await cb('n:base');
 ok('выбрал Base — сохранено и сказано про USDC', user().net === 'base' && /Base<\/b>/.test(last().body.text) && /только USDC/.test(last().body.text), last().body.text);
 await msg('25');
