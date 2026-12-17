@@ -24,7 +24,7 @@ out.connectLink = h1.slice(0, 30); out.connectData = { appInfo: d1.appInfo, redi
 // Petra answers
 const petra = nacl.box.keyPair();
 const buyer = '0x'+'b'.repeat(64);
-const back1 = d1.redirectLink + '?response=approved&data=' + encodeURIComponent(Buffer.from(JSON.stringify({ address: buyer, publicKey:'0x00', petraPublicEncryptedKey: Buffer.from(petra.publicKey).toString('hex') })).toString('base64'));
+const back1 = d1.redirectLink + '&response=approved&data=' + encodeURIComponent(Buffer.from(JSON.stringify({ address: buyer, publicKey:'0x00', petraPublicEncryptedKey: Buffer.from(petra.publicKey).toString('hex') })).toString('base64'));
 await page.goto(back1); await page.waitForTimeout(1500);
 out.step2 = await page.textContent('#aptPetra');
 await page.evaluate(()=>{ document.getElementById('aptPetra').addEventListener('click', e=>{ window.__href = e.currentTarget.href; e.preventDefault(); }); });
@@ -45,5 +45,22 @@ out.statusHadTx = statusQ.some(u=>u.includes('tx=0x'+'7'.repeat(64)));
 // declined
 await page.goto(d1.redirectLink + '&response=rejected'); await page.waitForTimeout(1500);
 out.declined = await page.textContent('#aptPayErr');
+paid = false; // a second invoice in the same browser: one tap, same key, straight to signAndSubmit
+const inv2 = Object.assign({}, inv, { h: '0x' + 'ee'.repeat(32) });
+const b642 = Buffer.from(JSON.stringify(inv2)).toString('base64').replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+await page.goto('http://127.0.0.1:8766/pay?p='+b642+'&lang=ru'); await page.waitForTimeout(1500);
+out.inv2btn = await page.textContent('#aptPetra'); out.inv2reset = await page.isVisible('#aptPetraReset');
+await page.evaluate(()=>{ document.getElementById('aptPetra').addEventListener('click', e=>{ window.__href = e.currentTarget.href; e.preventDefault(); }); });
+await page.click('#aptPetra');
+const h3 = await page.evaluate(()=>window.__href);
+const d3 = JSON.parse(Buffer.from(decodeURIComponent(h3.split('data=')[1]),'base64').toString());
+out.inv2oneTap = h3.startsWith('petra://api/v1/signAndSubmit') && d3.dappEncryptionPublicKey === d1.dappEncryptionPublicKey;
+const sh3 = nacl.box.before(Buffer.from(d3.dappEncryptionPublicKey,'hex'), petra.secretKey);
+const pl3 = nacl.box.open.after(Buffer.from(d3.payload,'hex'), Buffer.from(d3.nonce,'hex'), sh3);
+out.inv2decrypts = !!pl3 && JSON.parse(Buffer.from(Buffer.from(pl3).toString(),'base64').toString()).arguments[4][0] === 0xee;
+// reconnect link clears the key; next tap = connect again
+await page.click('#aptPetraReset').catch(()=>{});
+await page.waitForTimeout(600);
+out.afterReset = await page.evaluate(()=>localStorage.getItem('tavarov.petra.v2'));
 console.log(JSON.stringify(out,null,1));
 await browser.close(); srv.close();
