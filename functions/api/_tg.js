@@ -105,12 +105,13 @@ export function money(a, lang){
 /* ---------- тексты ---------- */
 
 /* Сети счетов бота (с 1 октября 2026): у каждой своё имя и обозреватель. */
-export const TG_NET_NAMES = { bnb: 'BNB Chain', eth: 'Ethereum', base: 'Base', solana: 'Solana' };
+export const TG_NET_NAMES = { bnb: 'BNB Chain', eth: 'Ethereum', base: 'Base', solana: 'Solana', aptos: 'Aptos' };
 export const netName = n => TG_NET_NAMES[n] || 'BNB Chain';
 export function txUrl(net, tx){
   const t = encodeURIComponent(String(tx));
   return net === 'eth' ? 'https://etherscan.io/tx/' + t : net === 'base' ? 'https://basescan.org/tx/' + t
-       : net === 'solana' ? 'https://solscan.io/tx/' + t : 'https://bscscan.com/tx/' + t;
+       : net === 'solana' ? 'https://solscan.io/tx/' + t
+       : net === 'aptos' ? 'https://explorer.aptoslabs.com/txn/' + t + '?network=mainnet' : 'https://bscscan.com/tx/' + t;
 }
 /* Кнопки «Оплатить в …»: открывают страницу оплаты прямо в браузере
    кошелька. На iPhone это самый короткий путь: нажал — и ты в кошельке,
@@ -123,6 +124,11 @@ export function walletButtons(net, url){
     const ref = encodeURIComponent('https://wallet.tavarov.com');
     return [{ text: '👻 Phantom', url: 'https://phantom.app/ul/browse/' + encodeURIComponent(page) + '?ref=' + ref },
             { text: '☀️ Solflare', url: 'https://solflare.com/ul/v1/browse/' + encodeURIComponent(page) + '?ref=' + ref }];
+  }
+  if (net === 'aptos'){
+    /* Кошельки Aptos: Petra (вкладка Explore), OKX Wallet, Bitget Wallet. */
+    return [{ text: '🟦 Petra', url: 'https://petra.app/explore?link=' + encodeURIComponent(page) },
+            { text: '⚫ OKX Wallet', url: 'https://web3.okx.com/download?deeplink=' + encodeURIComponent('okx://wallet/dapp/url?dappUrl=' + encodeURIComponent(page)) }];
   }
   const coin = { eth: 60, base: 8453 }[net] || 20000714;
   return [{ text: '🛡 Trust Wallet', url: 'https://link.trustwallet.com/open_url?coin_id=' + coin + '&url=' + encodeURIComponent(withPick) },
@@ -152,6 +158,10 @@ export const T = {
     solAsk: '🟣 Пришлите <b>ваш адрес в Solana</b> — на него будут приходить USDC и USDT. Это не адрес <code>0x</code>: в Phantom, Solflare, Trust Wallet или NoN Wallet он из 32–44 букв и цифр.',
     solSaved: (a, on) => '✅ Адрес в Solana сохранён:\n<code>' + esc(a) + '</code>' + (on ? '\n\nСчета теперь в сети <b>Solana</b>.' : '\n\nВыбрать Solana для счетов: /network'),
     solBad: 'Это не адрес кошелька Solana. Пришлите адрес из Phantom, Solflare, Trust Wallet или NoN Wallet (32–44 буквы и цифры, без 0x).',
+    aptAsk: '🔷 Пришлите <b>ваш адрес в Aptos</b> — на него будут приходить USDT и USDC. Он начинается с <code>0x</code> и длиннее адреса BNB Chain: 64 знака. Взять его можно в Petra, OKX Wallet или Bitget Wallet.',
+    aptSaved: (a, on) => '✅ Адрес в Aptos сохранён:\n<code>' + esc(a) + '</code>' + (on ? '\n\nСчета теперь в сети <b>Aptos</b>. Покупателю нужен кошелёк Aptos (Petra, OKX, Bitget) и немного APT на комиссию сети — меньше цента.' : '\n\nВыбрать Aptos для счетов: /network'),
+    aptBad: 'Это не адрес кошелька Aptos. Пришлите адрес из Petra, OKX Wallet или Bitget Wallet: <code>0x</code> и 64 знака.',
+    aptOff: 'Aptos скоро заработает — пока выберите другую сеть.',
     payWith: 'Покупатель с телефона может открыть счёт сразу в своём кошельке:',
     walletNow: (w) => 'Деньги приходят на:\n<code>' + esc(w) + '</code>\n\nЧтобы сменить — просто пришлите новый адрес.',
     amountBad: 'Не понял сумму. Напишите число, например <b>25</b>, <b>12.5</b> или <b>12,5 USDC кофе</b>.',
@@ -247,6 +257,10 @@ export const T = {
     solAsk: '🟣 Send <b>your Solana address</b> — USDC and USDT will arrive there. It is not a <code>0x</code> address: in Phantom, Solflare, Trust Wallet or NoN Wallet it is 32–44 letters and digits.',
     solSaved: (a, on) => '✅ Solana address saved:\n<code>' + esc(a) + '</code>' + (on ? '\n\nInvoices are now on <b>Solana</b>.' : '\n\nTo use Solana for invoices: /network'),
     solBad: 'That is not a Solana wallet address. Send the address from Phantom, Solflare, Trust Wallet or NoN Wallet (32–44 letters and digits, no 0x).',
+    aptAsk: '🔷 Send <b>your Aptos address</b> — USDT and USDC will arrive there. It starts with <code>0x</code> and is longer than a BNB Chain address: 64 characters. You find it in Petra, OKX Wallet or Bitget Wallet.',
+    aptSaved: (a, on) => '✅ Aptos address saved:\n<code>' + esc(a) + '</code>' + (on ? '\n\nInvoices are now on <b>Aptos</b>. Your customer needs an Aptos wallet (Petra, OKX, Bitget) and a little APT for the network fee — under a cent.' : '\n\nTo use Aptos for invoices: /network'),
+    aptBad: 'That is not an Aptos wallet address. Send the address from Petra, OKX Wallet or Bitget Wallet: <code>0x</code> and 64 characters.',
+    aptOff: 'Aptos is coming soon — please pick another network for now.',
     payWith: 'A customer on a phone can open the invoice right in their wallet:',
     walletNow: (w) => 'Payments go to:\n<code>' + esc(w) + '</code>\n\nTo change it, just send a new address.',
     amountBad: 'I didn\'t get the amount. Send a number like <b>25</b>, <b>12.5</b> or <b>12.5 USDC coffee</b>.',
