@@ -175,7 +175,7 @@ manifest = {
     'name': 'NoN Wallet — USDT & USDC',
     'short_name': 'NoN Wallet',
     'version': VERSION,
-    'description': 'Non-custodial USDT & USDC wallet on BNB Chain, Ethereum, Base, X Layer, Solana and Aptos. Swap, get paid by QR. Keys stay yours.',  # не длиннее 132 знаков — иначе Chrome Web Store не примет архив
+    'description': 'Self-custody wallet for USDT and USDC stablecoins. Send, swap and get paid by QR code. Your keys never leave your device.',  # не длиннее 132 знаков — иначе Chrome Web Store не примет архив
     'action': {'default_popup': 'popup.html', 'default_title': 'NoN Wallet',
                'default_icon': {str(n): 'icons/icon-%d.png' % n for n in (16, 32, 48)}},
     'icons': {str(n): 'icons/icon-%d.png' % n for n in (16, 32, 48, 128)},
