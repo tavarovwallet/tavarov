@@ -69,3 +69,4 @@
 }
 
 .donate-intro{padding-top:75px;padding-bottom:75px;display:flex;align-items:center;justify-content:space-between;gap:30px}.donate-intro h2{font-size:42px}.donate-intro p:not(.eyebrow){color:var(--muted);font-size:16px;margin-top:18px}.donate-intro .button{flex-shrink:0}@media(max-width:760px){.donate-intro{padding-top:55px;padding-bottom:55px;flex-direction:column;text-align:center}.donate-intro h2{font-size:35px}}
+.legal-id{display:block;margin-top:4px;font-size:.92em;opacity:.75}
