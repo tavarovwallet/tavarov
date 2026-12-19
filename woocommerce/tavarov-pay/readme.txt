@@ -4,17 +4,17 @@ Tags: crypto payments, usdt, usdc, stablecoin, payment gateway
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.2.1
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Non-custodial USDT and USDC payments on BNB Chain, Ethereum, Base, X Layer and Solana. Money goes straight to your wallet. 1% fee.
+Non-custodial USDT and USDC payments on BNB Chain, Ethereum, Base, X Layer, Solana and Aptos. Money goes straight to your wallet. 1% fee.
 
 == Description ==
 
 Tavarov Pay adds a "USDT or USDC" payment method to WooCommerce checkout.
 
-At checkout the customer is sent to a Tavarov Pay payment page with a QR code and "pay with wallet" buttons. They pay from any wallet — MetaMask, Trust Wallet, OKX, Phantom, NoN Wallet and others. You choose the network in the settings: BNB Chain, Ethereum, Base, X Layer or Solana. On BNB Chain, Ethereum, Base and X Layer the payment goes through a small public contract; on Solana it is one transaction the customer signs. Either way **99% lands in your wallet in the same transaction, 1% is the Tavarov Pay fee.** Nobody holds your money, there are no payouts to wait for and no chargebacks.
+At checkout the customer is sent to a Tavarov Pay payment page with a QR code and "pay with wallet" buttons. They pay from any wallet — MetaMask, Trust Wallet, OKX, Phantom, Petra, NoN Wallet and others. You choose the network in the settings: BNB Chain, Ethereum, Base, X Layer, Solana or Aptos. On BNB Chain, Ethereum, Base and X Layer the payment goes through a small public contract, on Aptos through a public Move module; on Solana it is one transaction the customer signs. Either way **99% lands in your wallet in the same transaction, 1% is the Tavarov Pay fee.** Nobody holds your money, there are no payouts to wait for and no chargebacks.
 
 Your order is marked paid automatically:
 
@@ -26,8 +26,9 @@ In every case the plugin asks the Tavarov Pay API itself before marking an order
 
 **Features**
 
-* USDT or USDC on BNB Chain, Ethereum, X Layer or Solana; USDC on Base. Network fees are a fraction of a cent on BNB Chain, Base, X Layer and Solana and noticeably higher on Ethereum.
+* USDT or USDC on BNB Chain, Ethereum, X Layer, Solana or Aptos; USDC on Base. Network fees are a fraction of a cent on BNB Chain, Base, X Layer, Solana and Aptos and noticeably higher on Ethereum.
 * X Layer (OKX's network): USDT is USDT0, USDC is Circle's; the customer pays gas in OKB from MetaMask, OKX Wallet or another EVM wallet.
+* Aptos: native USDT (Tether) and USDC (Circle); the customer pays gas in APT from Petra, OKX Wallet or Bitget Wallet, on a computer or a phone.
 * Classic checkout and the Checkout block.
 * High-Performance Order Storage (HPOS) compatible.
 * Underpaid or wrong-currency payments put the order on hold with a note instead of completing it.
@@ -37,10 +38,11 @@ In every case the plugin asks the Tavarov Pay API itself before marking an order
 **Requirements**
 
 * Store currency: US dollar (USD). Prices are charged 1:1 in USD stablecoins.
-* A wallet that will receive the money: any EVM wallet for BNB Chain, Ethereum, Base and X Layer; for Solana, also a Solana wallet address (set in the plugin settings).
+* A wallet that will receive the money: any EVM wallet for BNB Chain, Ethereum, Base and X Layer; for Solana or Aptos, also a Solana or Aptos wallet address (set in the plugin settings). Test keys work on the BNB test network only, so try Aptos with a live key and a small amount.
 * A free API key from the developer cabinet: https://wallet.tavarov.com/dev
 
 The payment contracts are open source and verified on BscScan: https://bscscan.com/address/0x1Fc681FA250A17e66B57B7150F2EeD4e71D1Ca35#code
+The Aptos module is public on the Aptos Explorer: https://explorer.aptoslabs.com/account/0xd8e35e17bd362e6fd140a86fc26f4565119c42af6d66bea026141e632e5f7647/modules/code/pay?network=mainnet
 
 == External services ==
 
@@ -48,7 +50,7 @@ This plugin relies on the **Tavarov Pay API** (https://wallet.tavarov.com/api/v1
 
 What is sent, and when:
 
-* **When a customer places an order with this method:** order amount, currency (USDT/USDC), the network and, for Solana, your Solana address, an order reference (order ID plus a short hash of your site address), the text "Order #N", your site title, the invoice lifetime, the language WordPress uses on the checkout page (two letters, e.g. "en"), the "order received" page address, the WooCommerce order ID and your site's host name. Your API key is sent in the Authorization header. **No customer name, email, address or phone number is sent.**
+* **When a customer places an order with this method:** order amount, currency (USDT/USDC), the network and, for Solana or Aptos, your Solana or Aptos address, an order reference (order ID plus a short hash of your site address), the text "Order #N", your site title, the invoice lifetime, the language WordPress uses on the checkout page (two letters, e.g. "en"), the "order received" page address, the WooCommerce order ID and your site's host name. Your API key is sent in the Authorization header. **No customer name, email, address or phone number is sent.**
 * **When checking a payment** (webhook, return page, background check, or the "Check payment" order action): the invoice ID and your API key.
 * **With every request:** a User-Agent header with the plugin version and your site address, so a failing shop can be identified in the API logs.
 * The customer's browser opens the payment page at https://wallet.tavarov.com/pay, which reads the chosen network through public RPC nodes to show the payment status.
@@ -56,7 +58,7 @@ What is sent, and when:
 Tavarov Pay terms of use: https://tavarov.com/terms.html
 Tavarov Pay privacy policy: https://tavarov.com/privacy.html
 
-Payments themselves happen on the chosen network between the customer's wallet and your wallet (through the Tavarov Pay contract on BNB Chain, Ethereum, Base and X Layer); they are public, like every blockchain transaction.
+Payments themselves happen on the chosen network between the customer's wallet and your wallet (through the Tavarov Pay contract on BNB Chain, Ethereum, Base and X Layer, and the Tavarov Pay module on Aptos); they are public, like every blockchain transaction.
 
 == Installation ==
 
@@ -94,6 +96,10 @@ No. Payments are in USDT and USDC only.
 2. On Solana the customer scans a Solana Pay code or pays in Phantom or Solflare.
 
 == Changelog ==
+
+= 1.3.0 =
+* New network: Aptos. USDT or USDC go to your Aptos address through the public Tavarov Pay Move module: 99% to you, 1% fee, in the same transaction. Customers pay with Petra, OKX Wallet or Bitget Wallet. Set your Aptos address in the settings.
+* The order note links Aptos payments to the Aptos Explorer.
 
 = 1.2.1 =
 * At checkout, redirect to the order confirmation when the invoice is already paid. If the previous payment status cannot be checked, ask the customer to wait before trying again.
