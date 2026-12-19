@@ -57,11 +57,14 @@ jobs:
           echo "$CH" | grep -qE '^(www/|functions/)' && echo "wallet=1" >> "$GITHUB_OUTPUT" || true
           echo "$CH" | grep -q '^creator/' && echo "creator=1" >> "$GITHUB_OUTPUT" || true
           echo "$CH" | grep -q '^site/' && echo "site=1" >> "$GITHUB_OUTPUT" || true
+      - name: Verify download labels and packaged plugin
+        if: steps.c.outputs.site
+        run: python3 scripts/releases.py
       - name: Tests
         if: steps.c.outputs.wallet || steps.c.outputs.creator
         shell: bash
         run: |
-          for test in tests/*.mjs; do node --experimental-vm-modules "$test"; done
+          for test in tests/*.mjs audit/t{88,111,112,119,122}-*.mjs; do node --experimental-vm-modules "$test"; done
       - name: Check owner dashboard in wallet build
         if: steps.c.outputs.wallet
         shell: bash
@@ -148,6 +151,9 @@ jobs:
           have=$(sha256sum /tmp/live.apk | cut -d' ' -f1)
           echo "tavarov.apk: $type, $(stat -c %s /tmp/live.apk) bytes, $have"
           [ "$have" = "$want" ] || { echo "::error::tavarov.com/tavarov.apk is not the APK from site/apk.json"; fail=1; }
+          if [ "${{ steps.c.outputs.site }}" = 1 ]; then
+            python3 scripts/releases.py --live
+          fi
           exit $fail
 
   android-release:

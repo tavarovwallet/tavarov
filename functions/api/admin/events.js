@@ -5,7 +5,10 @@ const kinds = new Set(['wallet_created', 'transfer_submitted', 'transfer_test_su
 
 export async function onRequestPost({ request, env }) {
   const origin = 'https://wallet.tavarov.com';
-  if (new URL(request.url).origin !== origin || request.headers.get('Origin') !== origin) {
+  const from = request.headers.get('Origin');
+  const app = from === 'https://localhost' || from === 'capacitor://localhost' ||
+    (!!env.WALLET_EXTENSION_ORIGIN && from === env.WALLET_EXTENSION_ORIGIN);
+  if (new URL(request.url).origin !== origin || (!app && from !== origin)) {
     return new Response(null, { status: 403 });
   }
   if (!env.ADMIN_STATS || statsStart(env) === null) return new Response(null, { status: 204 });
@@ -30,6 +33,6 @@ export async function onRequestPost({ request, env }) {
   try { event = JSON.parse(new TextDecoder().decode(buffer.subarray(0, size))); } catch { return new Response(null, { status: 400 }); }
   if (!kinds.has(event?.kind) || typeof event.id !== 'string' ||
       !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(event.id)) return new Response(null, { status: 400 });
-  await writeStat(env, event.kind, event.kind + ':' + event.id);
-  return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
+  await writeStat(env, event.kind, (app ? 'app:' : '') + event.kind + ':' + event.id);
+  return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin':from, 'Vary':'Origin' } });
 }

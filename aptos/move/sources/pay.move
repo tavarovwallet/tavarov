@@ -20,6 +20,7 @@ module tavarov::pay {
     use std::error;
     use std::signer;
     use std::vector;
+    use aptos_std::table::{Self, Table};
     use aptos_framework::event;
     use aptos_framework::object::{Self, Object};
     use aptos_framework::fungible_asset::Metadata;
@@ -41,6 +42,17 @@ module tavarov::pay {
     const E_ZERO_ADDRESS: u64 = 7;
     /// There is no pending admin, or the caller is not it.
     const E_NOT_PENDING_ADMIN: u64 = 8;
+
+    const E_ALREADY_PAID: u64 = 9;
+
+    struct ReceiptKey has copy, drop, store {
+        merchant: address,
+        invoice: vector<u8>,
+    }
+
+    struct Receipts has key {
+        paid: Table<ReceiptKey, bool>,
+    }
 
     const BPS: u64 = 10000;
     const MAX_FEE_BPS: u64 = 200;
@@ -80,6 +92,7 @@ module tavarov::pay {
 
     fun init_module(publisher: &signer) {
         let a = signer::address_of(publisher);
+        move_to(publisher, Receipts { paid: table::new() });
         move_to(publisher, Config { admin: a, pending_admin: @0x0, treasury: a, fee_bps: START_FEE_BPS });
     }
 
@@ -92,7 +105,7 @@ module tavarov::pay {
         amount: u64,
         partner: address,
         invoice: vector<u8>,
-    ) acquires Config {
+    ) acquires Config, Receipts {
         let payer_addr = signer::address_of(payer);
         assert!(amount > 0, error::invalid_argument(E_ZERO_AMOUNT));
         assert!(vector::length(&invoice) == INVOICE_LEN, error::invalid_argument(E_BAD_INVOICE));
@@ -100,6 +113,11 @@ module tavarov::pay {
         assert!(partner != merchant && partner != payer_addr, error::invalid_argument(E_BAD_PARTNER));
 
         let c = borrow_global<Config>(@tavarov);
+        let key = ReceiptKey { merchant, invoice: copy invoice };
+        let receipts = borrow_global_mut<Receipts>(@tavarov);
+        assert!(!table::contains(&receipts.paid, key), error::invalid_argument(E_ALREADY_PAID));
+        // The marker rolls back together with any failed transfer.
+        table::add(&mut receipts.paid, key, true);
         let (to_merchant, fee, to_partner, to_treasury) = split(amount, c.fee_bps, partner != @0x0);
 
         primary_fungible_store::transfer(payer, asset, merchant, to_merchant);

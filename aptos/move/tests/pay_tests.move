@@ -141,4 +141,18 @@ module tavarov::pay_tests {
         setup(tav, issuer, payer);
         pay::accept_admin(payer);
     }
+    #[test(tav = @tavarov, issuer = @0x1550, payer = @0xb0b)]
+    #[expected_failure(abort_code = 0x10009, location = tavarov::pay)]
+    fun duplicate_receipt(tav: &signer, issuer: &signer, payer: &signer) {
+        let (m, _mint) = setup(tav, issuer, payer);
+        pay::pay(payer, m, @0xa11ce, UNIT, @0x0, inv());
+        pay::pay(payer, m, @0xa11ce, UNIT, @0x0, inv());
+    }
+
+    #[test(tav = @tavarov, issuer = @0x1550, payer = @0xb0b)]
+    fun different_merchants(tav: &signer, issuer: &signer, payer: &signer) {
+        let (m, _mint) = setup(tav, issuer, payer);
+        pay::pay(payer, m, @0xa11ce, UNIT, @0x0, inv());
+        pay::pay(payer, m, @0xbee, UNIT, @0x0, inv());
+    }
 }

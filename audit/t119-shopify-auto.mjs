@@ -1,3 +1,4 @@
+import { newDB } from './payment-db.mjs';
 /* Shopify: заказ отмечается оплаченным сам (16 декабря 2026).
 
    Проверяется: /shopify_auto даёт подписанную ссылку на страницу
@@ -7,7 +8,7 @@
    сумма берётся из заказа, а не из ссылки; после оплаты заказ отмечается
    оплаченным, а при несовпадении суммы — нет, и продавец предупреждён;
    /shopify_off отключает; /shopify_new сохраняет подключение. */
-const R = '/home/claude/wallet-wt/functions/api/';
+const R = new URL('../functions/api/',import.meta.url).href;
 const BOT = await import(R + 'tg/[[path]].js');
 const TG = await import(R + '_tg.js');
 const V1 = await import(R + 'v1/[[path]].js');
@@ -17,7 +18,7 @@ const ok = (n, c, d) => { if (c) okN++; else badN++; console.log((c ? 'OK   ' : 
 
 const map = new Map();
 const KV = { async get(k){ const v = map.get(k); return v === undefined ? null : v; }, async put(k, v){ map.set(k, v); }, async delete(k){ map.delete(k); } };
-const env = { TILL: KV, V1_NO_THROTTLE: 1, TG_BOT_TOKEN: '8123456789:AAH_test_token_not_real_000000000000' };
+const env = { PAYMENTS_DB: newDB(), TILL: KV, V1_NO_THROTTLE: 1, TG_BOT_TOKEN: '8123456789:AAH_test_token_not_real_000000000000' };
 const sent = [];
 /* Магазин Shopify — подделка: ключи, права, заказы. */
 const SHOP = { domain: 'teststore.myshopify.com', cid: 'a1b2c3d4e5f6a7b8c9d0a1b2c3d4e5f6', secret: 'test_secret_not_real_0123456789abcd',
@@ -192,6 +193,23 @@ globalThis.fetch = async (url, init) => {
 const nm = await SHP.shopName(env, api);
 ok('ключ отозван (401) — новый ключ и повтор', nm.ok && nm.name === 'Test Store' && SHOP.tokens === before + 2 && !once);
 globalThis.fetch = realFetch;
+
+// Transient shop failure must retry even after Telegram acknowledged delivery.
+const retryRec={...rec,h:'0x'+'5e'.repeat(32),md:{...rec.md,sh:user().sh},sp:null,wh:null};
+env.CRON_SECRET='cron-test-only';
+globalThis.fetch=async (url,init)=>/graphql\.json$/.test(String(url))
+  ? {status:503,ok:false,json:async()=>({})} : realFetch(url,init);
+await V1.deliverPaidForTest(env,retryRec);
+await KV.put('v1:inv:'+retryRec.h,JSON.stringify(retryRec));
+ok('сбой Shopify поставлен на повтор, Telegram доставлен',retryRec.sp.why==='http_503' && retryRec.wh.ok);
+const notices=sent.length, marked=SHOP.marks;
+globalThis.fetch=realFetch;
+env.PAYMENTS_DB.sql.exec("UPDATE pay_jobs SET due=0 WHERE kind='shopify'");
+const retryRun=await V1.handle(new Request('https://wallet.tavarov.com/api/v1/cron?phase=retry',
+  {headers:{authorization:'Bearer '+env.CRON_SECRET}}),env,()=>{});
+const recovered=JSON.parse(await KV.get('v1:inv:'+retryRec.h));
+ok('повтор проверил уже оплаченный заказ без дубля выдачи и сообщения',
+  retryRun.ok && recovered.sp?.ok && recovered.sp.why==='already' && SHOP.marks===marked && sent.length===notices);
 
 console.log('\n' + okN + ' ok, ' + badN + ' провалов');
 process.exit(badN ? 1 : 0);

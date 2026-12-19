@@ -4,7 +4,7 @@ Tags: crypto payments, usdt, usdc, stablecoin, payment gateway
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -32,7 +32,7 @@ In every case the plugin asks the Tavarov Pay API itself before marking an order
 * Classic checkout and the Checkout block.
 * High-Performance Order Storage (HPOS) compatible.
 * Underpaid or wrong-currency payments put the order on hold with a note instead of completing it.
-* Test mode: a `tp_test_` key uses test dollars on the BNB test network.
+* Test mode: a `tp_test_` key uses test dollars on the BNB test network. Only store managers can use test checkout. Test payments never complete an order.
 * "Check Tavarov Pay payment" action on the order screen.
 
 **Requirements**
@@ -96,6 +96,10 @@ No. Payments are in USDT and USDC only.
 2. On Solana the customer scans a Solana Pay code or pays in Phantom or Solflare.
 
 == Changelog ==
+
+= 1.3.1 =
+* Restrict test checkout to store managers and require a confirmed live invoice for fulfillment.
+* Flag payments on previous checkout links for manual review.
 
 = 1.3.0 =
 * New network: Aptos. USDT or USDC go to your Aptos address through the public Tavarov Pay Move module: 99% to you, 1% fee, in the same transaction. Customers pay with Petra, OKX Wallet or Bitget Wallet. Set your Aptos address in the settings.

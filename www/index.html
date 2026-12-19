@@ -2039,6 +2039,10 @@ html.android .push-in, html.android .pop-in{ animation-duration:.2s; }
       <div class="segmented seg-grid3" id="langPicker" style="margin-bottom:8px;"></div>
       <div class="group-note" style="margin:0 0 8px 4px;" data-i18n="k20775db9">При первом запуске выбирается язык телефона.</div>
 
+      <label id="appMetrics" class="group-note hidden">
+        <input type="checkbox" id="appMetricsToggle">
+        <span id="appMetricsLabel"></span>
+      </label>
       <!-- Выбор сети переехал на главный экран, наверх (1 октября 2026):
            туда смотрят каждый раз, а в настройки — редко. -->
 
@@ -2768,6 +2772,7 @@ function applyI18n(root){
 }
 
 function setLang(code){
+  queueMicrotask(appMetricsSettings);
   if (!LANGS[code]) return;
   lang = code;
   try{ localStorage.setItem(LANG_KEY, code); } catch(e){}
@@ -3940,11 +3945,24 @@ async function quickCreate(){
     idle: 'kf3c6144a', passEl: document.getElementById('qcPass'), pass2El: document.getElementById('qcPass2'),
     nameEl: document.getElementById('qcName'), needName: !testnetOn(), quick: true });
 }
+function appMetricsSettings(){
+  if (!window.Capacitor?.isNativePlatform?.() && !window.IS_EXT) return;
+  const checkbox = document.getElementById('appMetricsToggle');
+  if (!checkbox) return;
+  document.getElementById('appMetricsLabel').textContent = lang === 'ru'
+    ? 'Делиться статистикой создания кошельков и отправки переводов без адресов и сумм'
+    : 'Share wallet creation and transfer counts without addresses or amounts';
+  document.getElementById('appMetrics').classList.remove('hidden');
+  checkbox.checked = localStorage.getItem('appMetricsConsent') === 'yes';
+  checkbox.onchange = () => localStorage.setItem('appMetricsConsent',checkbox.checked ? 'yes' : 'no');
+}
+window.addEventListener('load',appMetricsSettings);
 function reportWebWalletEvent(kind){
-  if (location.origin !== 'https://wallet.tavarov.com' || window.Capacitor?.isNativePlatform?.()) return;
   try{
-    fetch('/api/admin/events', { method: 'POST', credentials: 'omit', keepalive: true,
-      referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'application/json' },
+    const app = window.Capacitor?.isNativePlatform?.() || window.IS_EXT;
+    if (app ? localStorage.getItem('appMetricsConsent') !== 'yes' : location.origin !== 'https://wallet.tavarov.com') return;
+    fetch('https://wallet.tavarov.com/api/admin/events', { method: 'POST', credentials: 'omit', keepalive: true,
+      referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({ kind, id: crypto.randomUUID() })
     }).catch(()=>{});
   } catch {}
@@ -10924,12 +10942,13 @@ function rcOpen(id){
 function histNote(rec){
   try{
     const w = wallet; if (!w) return;
-    const own = (addressFor(network, w) || '').toLowerCase();
+    const net = rec.net || network;
+    const own = (addressFor(net, w) || '').toLowerCase();
     if (!own) return;
     const hash = rec.hash || ('local:' + Date.now());
     const list = histAll();
-    if (list.some(x => x.net === network && x.own === own && x.hash === hash)) return;
-    list.push({ net: network, own: own, hash: hash, ts: Date.now(),
+    if (list.some(x => x.net === net && x.own === own && x.hash === hash)) return;
+    list.push({ net, own: own, hash: hash, ts: Date.now(),
                 isIn: !!rec.isIn, amt: String(rec.amt || ''), sym: rec.sym || '',
                 addr: rec.addr || '', kind: rec.kind || '', wait: rec.wait === true,
                 rc: /^0x[0-9a-f]{64}$/.test(String(rec.rc || '')) ? rec.rc : undefined,
@@ -10959,7 +10978,7 @@ function ticketNet(amountStr, feeBps){
   const fr = (s.split('.')[1] || '');
   const dec = Math.max(6, fr.length);
   const units = BigInt(s.split('.')[0] + fr.padEnd(dec, '0'));
-  const fee = units * BigInt(feeBps || 100) / 10000n;
+  const fee = units * BigInt(feeBps ?? 100) / 10000n;
   const str = u => { const v = u.toString().padStart(dec + 1, '0');
     const r = (v.slice(0, -dec) + '.' + v.slice(-dec)).replace(/\.?0+$/, ''); return r || '0'; };
   return { amt: str(units - fee), fee: fee > 0n ? str(fee) : '' };
@@ -12956,20 +12975,8 @@ async function createTicket(opts){
       getBalances(network, address),
       (address.toLowerCase() === own.toLowerCase()) ? null : getBalances(network, own)
     ]), 25000, t('kf49d2d90'));
-    /* Через контракт продавцу приходит сумма за вычетом комиссии — ждать
-       полную значит не дождаться никогда. Ставку спрашиваем у контракта. */
-    let feeBps = (solPayHere() && currency !== 'native') ? SOLPAY.feeBps : 0;
-    /* Aptos: модуль берёт 1% (aptos/move, потолок 2%). */
-    if (aptPayHere() && currency !== 'native') feeBps = 100;
-    const c = contractsFor();
-    if (c && currency !== 'native'){
-      try{
-        const payRead = new ethers.Contract(c.pay, PAY_ABI, getEvmProvider(network));
-        feeBps = Number(await withTimeout(payRead.feeBps(), 8000, t('ke158cf55')));
-      } catch(e){ feeBps = 200; }          // не ответил — берём предел из контракта
-    }
     ticketInfo = { network, currency, amount, baseline: val(baseline), address, vault: dest.vault,
-                   own, ownBaseline: ownBaseline ? val(ownBaseline) : null, feeBps,
+                   own, ownBaseline: ownBaseline ? val(ownBaseline) : null, code: netCode(),
                    amountStr: String(document.getElementById('kassaAmount').value).trim().replace(',', '.'), multi: false, tick: 0 };
 
     document.getElementById('ticketAmount').textContent = amount;
@@ -12989,7 +12996,9 @@ async function createTicket(opts){
     /* m — адрес кассы. Без него покупатель из нашего приложения заплатит
        обычным переводом на приёмник: деньги дойдут, но ни ему кешбэка, ни
        продавцу мгновенного зачисления не будет. */
-    ticketInvoice = newInvoiceId();
+    const currentTicket = ticketInfo;
+    ticketInvoice = currentTicket.invoice = newInvoiceId();
+    currentTicket.merchants = { evm: w.evm?.address, solana: w.solana?.address, aptos: w.aptos?.address };
     /* 17.12.2026: в Aptos продавец — его адрес Aptos, а не адрес EVM (касса
        подставляла EVM, и кошелёк счёл бы его коротким адресом Aptos). */
     const payLink = buildQrPayload({ to: dest.payTo, m: (network === 'solana' ? (w.solana ? w.solana.address : '') : network === 'aptos' ? (w.aptos ? w.aptos.address : '') : (w.evm ? w.evm.address : '')),
@@ -13072,7 +13081,7 @@ async function createTicket(opts){
         tillOk.textContent = t(sent === 'multi' ? 'kc680b174' : 'k171dc81a');
         tillOk.classList.remove('hidden');
       }
-      if (sent === 'multi' && ticketInfo) ticketInfo.multi = true;
+      if (sent === 'multi' && ticketInfo === currentTicket) currentTicket.multi = true;
     } catch(e){
       if (tillBad) tillBad.classList.remove('hidden');
       logError('наклейка: ' + shortErr(e));
@@ -13083,56 +13092,44 @@ async function createTicket(opts){
     logError(t('kb037c6d9') + shortErr(e));
   }
 }
-async function pollForPayment(){
-  const _t = ticketInfo;
-  if (!_t) return;
-  const val = (b) => _t.currency === 'native' ? b.native : b[_t.currency];
-  const eps = 0.000001;
-  try{
-    const jobs = [getBalances(_t.network, _t.address)];
-    if (_t.ownBaseline !== null) jobs.push(getBalances(_t.network, _t.own));
-    const [balHere, balOwn] = await Promise.all(jobs);
-    if (ticketInfo !== _t) return;                       // счёт уже сняли
-
-    /* На приёмник приходит вся сумма — комиссию из него вынимает разделение.
-       Продавцу напрямую через контракт приходит сумма уже без комиссии.
-
-       Когда приёмника нет, оба адреса — это один и тот же кошелёк, и там
-       тоже может прийти сумма без комиссии: покупатель из нашего приложения
-       платит через контракт в любом случае. Поэтому меньшую границу
-       проверяем всегда, иначе касса так и будет ждать уже полученные деньги. */
-    const deltaHere = val(balHere) - _t.baseline;
-    const deltaOwn  = (_t.ownBaseline !== null) ? (val(balOwn) - _t.ownBaseline) : deltaHere;
-    const netAmount = _t.amount * (1 - (_t.feeBps || 0) / 10000);
-
-    if (deltaHere >= _t.amount - eps || deltaOwn >= netAmount - eps){
-      ticketPaid(_t, null);
-      return;
-    }
-    /* Наклейка с выбором сети: покупатель мог заплатить в любой из них —
-       спрашиваем сервер по номеру счёта (раз в две проверки). */
-    if (_t.multi && (_t.tick++ % 2 === 0)){
-      const n = await ticketPaidElsewhere(_t);
-      if (n && ticketInfo === _t) ticketPaid(_t, n);
-    }
-  } catch(e){ showGlobalError(t('kdd56a86d') + e.message); }
-}
 function statusApi(){ return IS_NATIVE ? 'https://wallet.tavarov.com/api/status' : '/api/status'; }
-async function ticketPaidElsewhere(_t){
-  const nets = ['bnb', 'eth', 'base'].concat(wallet && wallet.solana ? ['solana'] : []);
-  const inv = ticketInvoice;
-  if (!inv || !/^\d{1,12}(\.\d{1,18})?$/.test(_t.amountStr || '')) return null;
-  const answers = await Promise.all(nets.map(async n => {
-    const m = n === 'solana' ? wallet.solana.address : wallet.evm.address;
-    try{
-      const r = await withTimeout(fetch(statusApi() + '?h=' + inv + '&m=' + encodeURIComponent(m) + '&a=' + encodeURIComponent(_t.amountStr) + '&c=USD&net=' + n, { cache: 'no-store' }), 15000, 'timeout');
-      const d = await r.json();
-      return (d && d.paid && !d.uncertain && !d.direct) ? n : null;
-    } catch(e){ return null; }
-  }));
-  return answers.find(Boolean) || null;
+async function ticketMatch(ticket, net){
+  const merchant = ticket.merchants[net] || ticket.merchants.evm;
+  if (!merchant || ticket.currency === 'native') return null;
+  const q = new URLSearchParams({ h: ticket.invoice, m: merchant, a: ticket.amountStr,
+    c: ticket.multi ? 'USD' : ticket.currency, net });
+  try{
+    const res = await withTimeout(fetch(statusApi() + '?' + q, {cache:'no-store'}), 15000, 'timeout');
+    if (!res.ok) return null;
+    const d = await res.json();
+    if (d.paid !== true || d.direct || d.uncertain || !['sale','logs','solana','aptos'].includes(d.source)) return null;
+    return { ...d, net };
+  }catch { return null; }
 }
-function ticketPaid(_t, netPaid){
+async function pollForPayment(){
+  const ticket = ticketInfo;
+  if (!ticket || ticket.busy || ticket.settled) return;
+  ticket.busy = true;
+  try {
+    const nets = ticket.multi ? ['bnb','eth','base','xlayer',...['solana','aptos'].filter(n => ticket.merchants[n])] : [ticket.code];
+    const match = (await Promise.all(nets.map(n => ticketMatch(ticket, n)))).find(Boolean);
+    if (ticketInfo !== ticket || ticket.invoice !== ticketInvoice) return;
+    if (match) return ticketPaid(ticket, match);
+    // A balance change is a prompt to reconcile, never a receipt.
+    const val = b => ticket.currency === 'native' ? b.native : b[ticket.currency];
+    const [here, own] = await Promise.all([getBalances(ticket.network, ticket.address),
+      ticket.ownBaseline === null ? null : getBalances(ticket.network, ticket.own)]);
+    if (ticketInfo === ticket && (val(here) > ticket.baseline || (own && val(own) > ticket.ownBaseline))){
+      document.getElementById('kassaStatusPill').textContent = lang === 'ru'
+        ? 'Есть поступление. Сверьте перевод вручную' : 'Funds received. Verify the transfer manually';
+    }
+  }catch(e){ if (ticketInfo === ticket) showGlobalError(t('kdd56a86d') + e.message); }
+  finally { ticket.busy = false; }
+}
+function ticketPaid(_t, payment){
+  if (_t !== ticketInfo || _t.settled || _t.invoice !== ticketInvoice) return;
+  _t.settled = true;
+  const netPaid = payment.net === _t.code ? null : payment.net;
   {
       document.getElementById('kassaStatusPill').className = 'status-pill status-paid';
       document.getElementById('kassaStatusPill').textContent = netPaid ? (t('kee7cb5a6') + MAINNET[netPaid].name) : t('k34b77f22');
@@ -13144,10 +13141,13 @@ function ticketPaid(_t, netPaid){
       clearTillAmount();
       /* Поступление по счёту тоже кладём в журнал: продавцу нужна выручка за
          день, а не за последние полчаса, что помнит узел сети. */
-      /* Записываем то, что пришло продавцу: сумма счёта минус 1% комиссии. */
-      const _n = ticketNet(_t.amountStr || _t.amount, (_t.network === 'solana' || netPaid === 'solana') ? SOLPAY.feeBps : 100);
-      histNote({ isIn: true, amt: _n.amt, fee: _n.fee, kind: 'ticket',
-                 sym: _t.currency === 'native' ? NETWORKS[_t.network].nativeSym : _t.currency });
+      // No invented fee when the node has storage but not the event.
+      if (/^\d+$/.test(payment.toMerchant) && /^\d+$/.test(payment.fee)
+          && Number.isInteger(payment.decimals) && payment.decimals >= 0 && payment.decimals <= 36){
+        const fmt = n => ethers.utils.formatUnits(n, payment.decimals);
+        histNote({ isIn: true, amt: fmt(payment.toMerchant), fee: fmt(payment.fee), kind: 'ticket',
+          hash: payment.tx || _t.invoice, net: netPaid || _t.network, sym: payment.currency || _t.currency });
+      }
       refreshBalances(); loadHistory();
       if (_t.vault) refreshVault(true);
   }

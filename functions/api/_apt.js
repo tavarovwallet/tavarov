@@ -110,7 +110,7 @@ function checkAptTx(tx, o){
     catch(e){ continue; }
     if (amount < o.units){ under = { amount }; continue; }
     return { ok: true, payer: normAddr(d.payer), amount: amount.toString(), toMerchant: toMerchant.toString(),
-             fee: fee.toString(), toPartner: String(d.to_partner || '0'), version: String(tx.version), hash: tx.hash };
+             fee: fee.toString(), toPartner: String(d.to_partner || '0'), paidAt: Math.floor(Number(tx.timestamp) / 1e6) || null, version: String(tx.version), hash: tx.hash };
   }
   if (under) return { ok: false, why: 'underpaid' };
   if (wrongPartner) return { ok: false, why: 'partner' };
@@ -181,7 +181,7 @@ async function aptCheckInvoice(net, o, env){
   if (units === null || units <= 0n) return { error: 'bad invoice amount', bad: true };
   const want = { module: mod, invoice: o.h, merchant: o.merchant, meta: tk.meta, units, partner: o.partner || null };
 
-  const ok = r => ({ paid: true, tx: r.hash, version: r.version, payer: r.payer, token: tk.meta, amount: r.amount,
+  const ok = r => ({ paid: true, currency: o.cur, decimals: tk.d, paidAt: r.paidAt, tx: r.hash, version: r.version, payer: r.payer, token: tk.meta, amount: r.amount,
                      toMerchant: r.toMerchant, fee: r.fee, source: 'aptos' });
   let last = null;
   if (o.tx && /^0x[0-9a-fA-F]{64}$/.test(o.tx)){

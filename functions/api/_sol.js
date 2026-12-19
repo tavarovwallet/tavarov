@@ -383,8 +383,10 @@ async function solCheckInvoice(net, o, env){
   for await (const [s, tx] of solTxBatches(net, sigs, env)){
     if (!tx) continue;
     const r = SOL.checkPayment(tx, { reference, mint: tk.mint, merchantAta, treasuryAta, partnerAta, units, feeBps: cfg.feeBps });
-    if (r.ok) return { paid: true, tx: s.signature, payer: r.payer, token: tk.mint, amount: units.toString(),
-                       toMerchant: r.toMerchant, fee: r.fee, source: 'solana' };
+    if (r.ok) return { paid: true, tx: s.signature, payer: r.payer, token: tk.mint, currency: o.cur, decimals: tk.d,
+                       paidAt: tx.blockTime || s.blockTime || null,
+                       amount: (BigInt(r.toMerchant) + BigInt(r.fee)).toString(),
+                       toMerchant: r.toMerchant, fee: (BigInt(r.fee)).toString(), source: 'solana' };
     last = r;
   }
   if (last && last.why === 'underpaid') return { paid: false, underpaid: true, error: 'paid less than billed' };

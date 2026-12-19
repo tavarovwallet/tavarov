@@ -163,7 +163,7 @@ footer{text-align:center; color:var(--label-3); font-size:13.5px; margin-top:26p
   <div class="facts">
     <div class="fact"><b>1%</b><span class="ru">текущая комиссия сервиса, платит продавец. Комиссия блокчейна оплачивается отдельно.</span><span class="en">current service fee, paid by the seller. Blockchain network fees are separate.</span></div>
     <div class="fact"><b><span class="ru">Сразу</span><span class="en">Wallet to wallet</span></b><span class="ru">99% приходят на ваш кошелёк в той же операции. Мы деньги не держим ни секунды.</span><span class="en">The payment and service fee are split in one transaction. Confirmation times depend on the network.</span></div>
-    <div class="fact"><b><span class="ru">5 сетей</span><span class="en">5 networks</span></b><span class="ru">BNB Chain, Ethereum, Base, X Layer и Solana; USDT и USDC (в Base — USDC). Платить можно MetaMask, Trust Wallet, OKX Wallet, Phantom, NoN Wallet и другими.</span><span class="en">BNB Chain, Ethereum, Base, X Layer and Solana; USDT and USDC (USDC on Base). Buyers can pay with MetaMask, Trust Wallet, OKX Wallet, Phantom, NoN Wallet and more.</span></div>
+    <div class="fact"><b><span class="ru">6 сетей</span><span class="en">6 networks</span></b><span class="ru">BNB Chain, Ethereum, Base, X Layer, Solana и Aptos; USDT и USDC (в Base — USDC). Платить можно MetaMask, Trust Wallet, OKX Wallet, Phantom, NoN Wallet и другими.</span><span class="en">BNB Chain, Ethereum, Base, X Layer, Solana and Aptos; USDT and USDC (USDC on Base). Buyers can pay with MetaMask, Trust Wallet, OKX Wallet, Phantom, NoN Wallet and more.</span></div>
   </div>
 </div>
 
@@ -380,7 +380,7 @@ return redirect(invoice['payment_url'])</pre>
     <tr><td><span class="pill bad">underpaid</span></td><td><span class="ru">Заплатили меньше. Товар не отдавайте; деньги можно вернуть из NoN Wallet.</span><span class="en">Paid less than billed. Do not fulfil; you can refund from NoN Wallet.</span></td></tr>
     <tr><td><span class="pill bad">wrong_currency</span></td><td><span class="ru">Заплатили другой валютой.</span><span class="en">Paid in a different currency.</span></td></tr>
     <tr><td><span class="pill bad">refunded</span></td><td><span class="ru">Вы вернули деньги покупателю.</span><span class="en">You refunded the customer.</span></td></tr>
-    <tr><td><span class="pill">expired</span></td><td><span class="ru">Срок вышел, оплаты не было. Если оплата всё же придёт позже, статус станет <code>paid</code> с пометкой <code>paid_after_expiry</code>.</span><span class="en">Expired without payment. If a payment still arrives later, the status becomes <code>paid</code> with <code>paid_after_expiry</code>.</span></td></tr>
+    <tr><td><span class="pill">expired</span></td><td><span class="ru">Срок счёта истёк. После подтверждения статус изменится на <code>paid</code>. Поле <code>paid_after_expiry</code> сравнивает время блока со сроком счёта и равно <code>null</code>, если время неизвестно.</span><span class="en">The invoice expired. A confirmed payment changes the status to <code>paid</code>. The <code>paid_after_expiry</code> field compares the block time to the expiry time and is <code>null</code> if the block time is unknown.</span></td></tr>
   </table></div>
 </div>
 

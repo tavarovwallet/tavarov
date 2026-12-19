@@ -54,3 +54,13 @@ export async function recordChainPaid(env, net, log) {
     console.error('Admin chain payment counter write failed');
   }
 }
+
+// Only verified payments. Never count polling or a client-side "submitted"
+// event as a settlement. Use the same key for checkout and background scans.
+export async function recordVerified(env,net,h,payment){
+  if (!env.ADMIN_STATS || !['aptos','solana'].includes(net) || !payment?.paid || !payment.tx) return;
+  try {
+    const id = 'paid_chain:' + net + ':' + payment.tx + ':' + h.toLowerCase();
+    await writeStat(env,'paid_chain',id,null,payment.paidAt || undefined);
+  } catch { console.error('Verified payment counter write failed'); }
+}

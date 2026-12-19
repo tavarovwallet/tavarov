@@ -328,7 +328,15 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 	 * @return bool
 	 */
 	public function is_available() {
-		return parent::is_available()
+		list( $network ) = $this->payment_route();
+		if ( 'solana' === $network && ! self::solana_address_looks_valid( (string) $this->get_option( 'solana_address' ) ) ) {
+			return false;
+		}
+		if ( 'aptos' === $network && ! self::aptos_address_looks_valid( (string) $this->get_option( 'aptos_address' ) ) ) {
+			return false;
+		}
+		return ( ! $this->api()->is_test() || current_user_can( 'manage_woocommerce' ) )
+			&& parent::is_available()
 			&& Tavarov_Pay_API::key_looks_valid( $this->get_option( 'api_key' ) )
 			&& self::store_currency_supported();
 	}
@@ -357,13 +365,17 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 	 */
 	public function process_payment( $order_id ) {
 		$order = wc_get_order( $order_id );
-		if ( ! $order ) {
+		if ( ! $order || ( $this->api()->is_test() && ! current_user_can( 'manage_woocommerce' ) ) ) {
 			return array( 'result' => 'failure' );
 		}
 		if ( $order->is_paid() ) {
 			return array( 'result' => 'success', 'redirect' => $this->get_return_url( $order ) );
 		}
 
+		if ( 'yes' === $order->get_meta( '_tavarov_payment_review' ) ) {
+			wc_add_notice( __( 'A previous payment is under review. Please contact the store before paying again.', 'tavarov-pay' ), 'error' );
+			return array( 'result' => 'failure' );
+		}
 		$api                   = $this->api();
 		list( $network, $currency ) = $this->payment_route();
 		if ( 'solana' === $network && ! self::solana_address_looks_valid( (string) $this->get_option( 'solana_address' ) ) ) {
@@ -413,6 +425,10 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 			return array( 'result' => 'failure' );
 		}
 
+		$previous = (string) $order->get_meta( self::META_INVOICE );
+		if ( $previous !== $invoice['id'] && Tavarov_Pay_API::id_looks_valid( $previous ) ) {
+			$order->add_meta_data( '_tavarov_previous_invoice', $previous, false );
+		}
 		$order->update_meta_data( self::META_INVOICE, $invoice['id'] );
 		$order->update_meta_data( self::META_URL, $invoice['payment_url'] );
 		$order->update_meta_data( self::META_AMOUNT, $amount );
@@ -545,6 +561,13 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 			return new WP_Error( 'tavarov_pay_unverified_invoice', __( 'The payment network did not confirm the current invoice status.', 'tavarov-pay' ) );
 		}
 		$this->apply_invoice( $order, $inv );
+		if ( 'paid' === ( $inv['status'] ?? '' ) && ! $order->is_paid() ) {
+			return new WP_Error( 'tavarov_pay_review', __( 'Payment needs manual review.', 'tavarov-pay' ) );
+		}
+		if ( in_array( $network, array( 'solana', 'aptos' ), true )
+			&& ( $inv[ $network . '_address' ] ?? '' ) !== trim( (string) $this->get_option( $network . '_address' ) ) ) {
+			return null;
+		}
 		if ( isset( $inv['status'] ) && 'pending' === $inv['status'] && isset( $inv['expires_at'] ) && (int) $inv['expires_at'] > time() + 120 ) {
 			return (string) $order->get_meta( self::META_URL );
 		}
@@ -575,15 +598,22 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 			if ( $paid ) {
 				return true;
 			}
+			if ( 'yes' === $order->get_meta( '_tavarov_payment_review' ) ) {
+				return false;
+			}
 			if ( ! self::same_amount( $inv['amount'] ?? null, $order->get_meta( self::META_AMOUNT ) )
 				|| ! self::same_amount( $inv['amount'] ?? null, self::format_amount( $order->get_total() ) )
 				|| ( $inv['currency'] ?? null ) !== $order->get_meta( self::META_CURRENCY ) ) {
 				$this->note_once( $order, 'mismatch', __( 'Tavarov Pay reports the invoice as paid, but its amount or currency does not match this order. The order was NOT marked paid — please check it manually.', 'tavarov-pay' ) );
 				return false;
 			}
-			$test = 'yes' === $order->get_meta( self::META_TEST );
+			if ( 'yes' === $order->get_meta( self::META_TEST ) || $this->api()->is_test()
+				|| true !== ( $inv['livemode'] ?? null ) ) {
+				$this->note_once( $order, 'non_live', __( 'Live payment not confirmed. Test payments cannot trigger fulfillment.', 'tavarov-pay' ) );
+				return false;
+			}
 			$tx   = isset( $inv['payment']['tx'] ) && is_string( $inv['payment']['tx'] ) ? $inv['payment']['tx'] : '';
-			$link = self::explorer_link( (string) $order->get_meta( self::META_NETWORK ), $tx, $test );
+			$link = self::explorer_link( (string) $order->get_meta( self::META_NETWORK ), $tx, false );
 			if ( '' === $link ) {
 				$tx = '';
 			}
@@ -591,13 +621,12 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 			$order->payment_complete( $tx );
 			$order->add_order_note(
 				sprintf(
-					/* translators: 1: amount, 2: currency, 3: payer address, 4: link or dash, 5: "(test)" or empty */
-					__( 'Paid with Tavarov Pay: %1$s %2$s from %3$s. Transaction: %4$s %5$s', 'tavarov-pay' ),
+					/* translators: 1: amount, 2: currency, 3: payer address, 4: link or dash */
+					__( 'Paid with Tavarov Pay: %1$s %2$s from %3$s. Transaction: %4$s', 'tavarov-pay' ),
 					$inv['payment']['amount'] ?? $inv['amount'],
 					$inv['currency'],
 					isset( $inv['payment']['payer'] ) ? $inv['payment']['payer'] : '—',
-					$link ? $link : '—',
-					$test ? __( '(TEST network — no real money)', 'tavarov-pay' ) : ''
+					$link ? $link : '—'
 				)
 			);
 			$order->save();
@@ -697,6 +726,22 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 			// Not ours (another shop on the same key) — acknowledge, nothing to do.
 			wp_send_json( array( 'ok' => true, 'ignored' => true ), 200 );
 		}
+		if ( $order->get_meta( self::META_INVOICE ) !== $id ) {
+			$old = $gw->api()->get_invoice( $id );
+			if ( is_wp_error( $old ) || ! empty( $old['stale'] ) || ( $old['id'] ?? '' ) !== $id ) {
+				wp_send_json( array( 'error' => 'recheck later' ), 503 );
+			}
+			$key = '_tavarov_review_' . $id;
+			if ( 'paid' === ( $old['status'] ?? '' ) && true === ( $old['livemode'] ?? null ) && ! $order->get_meta( $key ) ) {
+				$order->update_meta_data( $key, 'yes' );
+				if ( ! $order->is_paid() ) {
+					$order->update_meta_data( '_tavarov_payment_review', 'yes' );
+				}
+				$order->add_order_note( sprintf( __( 'Payment on a previous Tavarov Pay link (%s). Reconcile manually before fulfillment.', 'tavarov-pay' ), $id ) );
+				$order->save();
+			}
+			wp_send_json( array( 'ok' => true, 'review' => true ), 200 );
+		}
 		$res = $gw->check_order( $order );
 		if ( is_wp_error( $res ) ) {
 			wp_send_json( array( 'error' => 'api unavailable, retry later' ), 503 ); // Tavarov Pay will retry.
@@ -725,6 +770,13 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 				'meta_value' => $invoice_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
 			)
 		);
+		if ( ! $found ) {
+			$found = wc_get_orders( array(
+				'limit' => 1,
+				'meta_key' => '_tavarov_previous_invoice',
+				'meta_value' => $invoice_id,
+			) );
+		}
 		return $found ? $found[0] : null;
 	}
 
@@ -743,6 +795,14 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 		}
 		if ( $order->is_paid() ) {
 			echo '<p class="tavarov-pay-status">' . esc_html__( 'Payment received. Thank you!', 'tavarov-pay' ) . '</p>';
+			return;
+		}
+		if ( 'yes' === $order->get_meta( '_tavarov_payment_review' ) ) {
+			echo '<p class="tavarov-pay-status">' . esc_html__( 'The store is reviewing a previous payment. Please do not pay again.', 'tavarov-pay' ) . '</p>';
+			return;
+		}
+		if ( 'non_live' === $order->get_meta( self::META_STATUS ) ) {
+			echo '<p class="tavarov-pay-status">' . esc_html__( 'Live payment not confirmed. This order will not be fulfilled automatically. Do not pay again until the store checks it.', 'tavarov-pay' ) . '</p>';
 			return;
 		}
 		if ( $order->has_status( 'on-hold' ) ) {

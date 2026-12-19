@@ -74,7 +74,7 @@ $ox = new WC_Order( 8, '19.99' );
 $ox->update_meta_data( '_tavarov_pay_invoice', $IDX ); $ox->update_meta_data( '_tavarov_pay_amount', '19.99' );
 $ox->update_meta_data( '_tavarov_pay_currency', 'USDT' ); $ox->update_meta_data( '_tavarov_pay_network', 'xlayer' ); $ox->update_meta_data( '_tavarov_pay_test', 'no' );
 $g = gw( array( 'enabled' => 'yes', 'api_key' => $LIVE, 'network' => 'xlayer' ) );
-$paid = array( 'id' => $IDX, 'status' => 'paid', 'amount' => '19.99', 'currency' => 'USDC', 'network' => 'xlayer', 'payment' => array( 'amount' => '19.99', 'payer' => '0x' . str_repeat( '11', 20 ), 'tx' => $TX ) );
+$paid = array( 'livemode' => true, 'id' => $IDX, 'status' => 'paid', 'amount' => '19.99', 'currency' => 'USDC', 'network' => 'xlayer', 'payment' => array( 'amount' => '19.99', 'payer' => '0x' . str_repeat( '11', 20 ), 'tx' => $TX ) );
 check( 'X Layer: «оплачено» в другой валюте — заказ НЕ оплачен', false === $g->apply_invoice( $ox, $paid ) && ! $ox->is_paid() );
 $paid['currency'] = 'USDT'; $paid['amount'] = '19.98';
 check( 'X Layer: «оплачено» на другую сумму — заказ НЕ оплачен', false === $g->apply_invoice( $ox, $paid ) && ! $ox->is_paid() );
@@ -118,5 +118,24 @@ check( 'ссылка на обозреватель Aptos', Tavarov_Pay_Gateway::
 $ff = ( new Tavarov_Pay_Gateway() )->form_fields;
 check( 'в настройках сеть Aptos и поле адреса', isset( $ff['network']['options']['aptos'] ) && isset( $ff['aptos_address'] ) );
 
+foreach ( array( array( $TEST, 'yes', false, false ), array( $LIVE, 'yes', true, false ), array( $LIVE, 'no', false, false ), array( $LIVE, 'no', true, true ) ) as $case ) {
+	list( $key, $test, $live, $expected ) = $case;
+	$g = gw( array( 'enabled' => 'yes', 'api_key' => $key ) );
+	$order = new WC_Order( 9, '19.99' );
+	$order->update_meta_data( $g::META_INVOICE, $inv['id'] );
+	$order->update_meta_data( $g::META_AMOUNT, '19.99' );
+	$order->update_meta_data( $g::META_CURRENCY, 'USDT' );
+	$order->update_meta_data( $g::META_TEST, $test );
+	$g->apply_invoice( $order, array( 'id' => $inv['id'], 'amount' => '19.99', 'currency' => 'USDT', 'status' => 'paid', 'livemode' => $live ) );
+	check( 'Fulfillment requires live key, live order and confirmed live payment', $order->is_paid() === $expected );
+}
+$review = new WC_Order( 10, '19.99' );
+$review->update_meta_data( $g::META_INVOICE, $inv['id'] );
+$review->update_meta_data( $g::META_AMOUNT, '19.99' );
+$review->update_meta_data( $g::META_CURRENCY, 'USDT' );
+$review->update_meta_data( '_tavarov_payment_review', 'yes' );
+$g->apply_invoice( $review, array( 'id' => $inv['id'], 'amount' => '19.99', 'currency' => 'USDT', 'status' => 'paid', 'livemode' => true ) );
+check( 'Previous link under review prevents automated fulfillment', ! $review->is_paid() );
 echo "\n--- $ok of " . ( $ok + $bad ) . " ---\n";
+if ( $bad ) { exit( 1 ); }
 }

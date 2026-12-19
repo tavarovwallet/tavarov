@@ -2378,7 +2378,7 @@ async function watch(){
         paidNow();
         /* Счёт выставлен через API — просим сервер сразу сообщить магазину,
            не дожидаясь таймера. Решает всё равно сеть, а не эта просьба. */
-        if (inv.api) fetch('/api/v1/invoices/' + encodeURIComponent(inv.h) + '/check', { method: 'POST' }).catch(() => {});
+        if (inv.api) fetch('/api/v1/invoices/' + encodeURIComponent(inv.h) + '/check' + (inv.aptTx ? '?tx=' + encodeURIComponent(inv.aptTx) : ''), { method: 'POST' }).catch(() => {});
         /* Донат — подтверждаем сразу, чтобы сообщение зрителя не ждало, пока
            автор откроет приложение. */
         if (inv.o === 'donate') fetch('/api/donate?net=' + encodeURIComponent(inv.net || 'bnb') + '&to=' + encodeURIComponent(inv.m) +

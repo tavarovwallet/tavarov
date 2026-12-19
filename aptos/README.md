@@ -27,7 +27,7 @@ publisher key on your Mac; it only needs about 0.1 APT (publishing cost
 ```bash
 brew install aptos                       # Aptos CLI
 git clone -b aptos https://github.com/tavarovwallet/tavarov && cd tavarov/aptos/move
-aptos move test --dev                    # 12 tests must pass
+aptos move test --dev                    # 14 tests must pass
 
 aptos init --network mainnet --profile tavarov
 #   prints the publisher address: send ~0.1 APT to it from Petra or an exchange
@@ -54,3 +54,14 @@ fee up to 2% and the treasury — never the merchants' money).
    `aptos move publish --profile tavarov --named-addresses tavarov=tavarov` again.
 5. Bot: add `/aptos` to the command menu (`/api/tg/setup`); WooCommerce
    plugin: release the next version to WordPress.org; site texts: mention Aptos.
+
+## Receipt registry rollout
+
+The receipt registry is initialized on first publication only. Do not upgrade
+a deployed package in place with this version. An existing deployment has no
+registry, and an immutable package cannot be upgraded. Verify the published
+module and its policy first. Use a fresh deployment with a separate address,
+test it before switching new invoices, and keep resolving outstanding invoices
+against their original module until reconciled. The registry covers only
+transactions on its own deployment. A partial payment consumes the invoice.
+After reconciling the amount, use a new invoice for any remaining balance.

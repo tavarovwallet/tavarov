@@ -77,8 +77,8 @@ tr:last-child td{border-bottom:0}th{color:var(--label);font-weight:720}td{color:
 
 <h1>Accept USDT and USDC in WooCommerce</h1>
 <p class="lead">The Tavarov Pay plugin adds a "USDT or USDC" payment method to your WordPress store. Customers pay from a compatible wallet and the money lands in yours in the same transaction — no middleman, no payouts, network-confirmed settlement.</p>
-<div class="cta"><a class="btn btn-main" href="https://wordpress.org/plugins/tavarov-pay/" target="_blank" rel="noopener noreferrer">Get it on WordPress.org</a><a class="btn btn-ghost" href="/downloads/tavarov-pay.zip">Download 1.2.1 (.zip)</a><a class="btn btn-ghost" href="https://wallet.tavarov.com/dev">Get an API key</a><a class="btn btn-ghost" href="https://playground.wordpress.net/?blueprint-url=https://tavarov.com/downloads/playground.json" target="_blank" rel="noopener noreferrer">Try it in your browser</a></div>
-<p class="note">The browser demo uses the WordPress.org release. For X Layer, download the ZIP above and upload it in WordPress.</p>
+<div class="cta"><a class="btn btn-main" href="https://wordpress.org/plugins/tavarov-pay/" target="_blank" rel="noopener noreferrer">Get it on WordPress.org</a><a class="btn btn-ghost" href="/downloads/tavarov-pay.zip">Download 1.3.1 (.zip)</a><a class="btn btn-ghost" href="https://wallet.tavarov.com/dev">Get an API key</a><a class="btn btn-ghost" href="https://playground.wordpress.net/?blueprint-url=https://tavarov.com/downloads/playground.json" target="_blank" rel="noopener noreferrer">Try it in your browser</a></div>
+<p class="note">The browser demo uses the WordPress.org release. Check the installed version before testing.</p>
 
 <h2>How it works</h2>
 <ol>
@@ -98,7 +98,7 @@ tr:last-child td{border-bottom:0}th{color:var(--label);font-weight:720}td{color:
 <ol>
 <li>In WordPress, open <b>Plugins → Add New</b>. Search for <b>Tavarov Pay</b> to install the directory release, or use <b>Upload Plugin</b> to install the ZIP from this page. Activate the plugin. WooCommerce must already be active.</li>
 <li>Open the <a href="https://wallet.tavarov.com/dev">developer cabinet</a> and sign in with the wallet that should receive the money. Signing in is a free message signature; it does not move funds.</li>
-<li>Create a live API key starting with <code>tp_live_</code> for real payments. An optional <code>tp_test_</code> key uses the BNB test network to check the setup without real funds.</li>
+<li>Create a live API key starting with <code>tp_live_</code> for real payments. In 1.3.1, only store managers can check out with a <code>tp_test_</code> key. Test payments never fulfill orders.</li>
 <li>Paste the key into <b>WooCommerce → Settings → Payments → Tavarov Pay</b> and choose the network: BNB Chain, Ethereum, Base, Solana, X Layer or Aptos (version 1.3 or later). For Solana or Aptos, also enter your Solana or Aptos address. The same screen shows your webhook URL: set it in the cabinet and paste the <code>whsec_…</code> secret into the plugin.</li>
 <li>Place a small order and verify the invoice status, order update and webhook delivery before opening the payment method to customers. If you used a test key, switch to a live key for real payments.</li>
 </ol>

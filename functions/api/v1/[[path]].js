@@ -28,11 +28,12 @@
    счетов. Запись в хранилище — только когда что-то на самом деле
    изменилось. */
 
+import * as store from '../_payment-store.js';
 import { messageHash, recoverAddress, keccak256 } from '../_crypto.js';
 import { promoteByHash, migrateDonIndex, promoteSolDonations } from '../donate.js';
 import { overLimit } from '../_limit.js';
 import { readBoundedBody } from '../_bounded-body.js';
-import { recordInvoiceStat, recordChainPaid } from '../_admin-events.js';
+import { recordInvoiceStat, recordChainPaid, recordVerified } from '../_admin-events.js';
 import { syncAdminInvoice } from '../_admin-history.js';
 import { notifyPaid, notifyProblem } from '../_tg.js';
 import { markOrderPaid } from '../_shopify.js';
@@ -413,7 +414,8 @@ function publicInvoice(rec, origin){
     payment: rec.pay ? {
       payer: rec.pay.payer, amount: rec.pay.amount, currency: rec.pay.cur || rec.c,
       refunded: rec.pay.refunded || '0', tx: rec.pay.tx || null, block: rec.pay.block || null,
-      paid_after_expiry: !!rec.pay.late
+      received: rec.pay.got ?? null, confirmed_at: rec.pay.paidAt ?? null,
+      paid_after_expiry: rec.pay.late ?? null
     } : null,
     webhook: { delivered: !!(rec.wh && rec.wh.ok), attempts: (rec.wh && rec.wh.n) || 0 }
   };
@@ -450,7 +452,8 @@ function receiptView(rec){
     network: rec.net, shop_name: rec.n || null, description: rec.i || null,
     amount: rec.a, currency: rec.c, items: receiptItems(rec), created_at: rec.ct,
     payment: rec.pay ? { payer: rec.pay.payer, amount: rec.pay.amount, currency: rec.pay.cur || rec.c,
-                         tx: rec.pay.tx || null, paid_after_expiry: !!rec.pay.late } : null
+                         tx: rec.pay.tx || null, received: rec.pay.got ?? null, confirmed_at: rec.pay.paidAt ?? null,
+      paid_after_expiry: rec.pay.late ?? null } : null
   };
 }
 
@@ -501,14 +504,15 @@ function okMetadata(v){
 /* Смотрим контракт на глубине 12 блоков и решаем, что со счётом. Правило то
    же, что у /api/status: «оплачено» только если совпало всё — этот счёт,
    этот продавец, эта валюта и сумма не меньше выставленной. */
-async function readChain(env, rec, knownLog){
+async function readChain(env, rec, knownLog, tx){
   if (isAptNet(rec.net)){
-    const r = await aptCheckInvoice('aptos', { h: rec.h, merchant: rec.am, amount: rec.a, cur: rec.c }, env);
+    const r = await aptCheckInvoice('aptos', { h: rec.h, merchant: rec.am, amount: rec.a, cur: rec.c, tx: rec.pay?.tx || tx }, env);
     if (r.paid){
-      const same = !!(rec.pay && rec.pay.tx === r.tx);
-      const pay = { payer: r.payer, amount: rec.a, cur: rec.c, refunded: '0', tx: r.tx, block: null,
-                    got: fmtUnits(BigInt(r.toMerchant), APTNETS.aptos.tokens[rec.c].d),
-                    late: (same && rec.pay.late) || (!same && sec() > rec.t) };
+      const decimals = APTNETS.aptos.tokens[rec.c].d;
+      const paidAt = r.paidAt || (rec.pay?.tx === r.tx && rec.pay.paidAt) || null;
+      const pay = { payer: r.payer, amount: fmtUnits(BigInt(r.amount), decimals), cur: rec.c, refunded: '0', tx: r.tx,
+                    block: null, got: fmtUnits(BigInt(r.toMerchant), decimals), paidAt,
+                    late: paidAt ? paidAt > rec.t : null };
       return { st: 'paid', pay };
     }
     if (r.underpaid) return { st: 'underpaid', pay: rec.pay || null };
@@ -517,10 +521,11 @@ async function readChain(env, rec, knownLog){
   if (isSolNet(rec.net)){
     const r = await solCheckInvoice(rec.net, { h: rec.h, merchant: rec.sm, amount: rec.a, cur: rec.c }, env);
     if (r.paid){
-      const same = !!(rec.pay && rec.pay.tx === r.tx);
-      const pay = { payer: r.payer, amount: rec.a, cur: rec.c, refunded: '0', tx: r.tx, block: null,
-                    got: fmtUnits(BigInt(r.toMerchant), SOLNETS[rec.net].tokens[rec.c].d),
-                    late: (same && rec.pay.late) || (!same && sec() > rec.t) };
+      const decimals = SOLNETS[rec.net].tokens[rec.c].d;
+      const paidAt = r.paidAt || (rec.pay?.tx === r.tx && rec.pay.paidAt) || null;
+      const pay = { payer: r.payer, amount: fmtUnits(BigInt(r.amount), decimals), cur: rec.c, refunded: '0', tx: r.tx,
+                    block: null, got: fmtUnits(BigInt(r.toMerchant), decimals), paidAt,
+                    late: paidAt ? paidAt > rec.t : null };
       return { st: 'paid', pay };
     }
     if (r.underpaid) return { st: 'underpaid', pay: rec.pay || null };
@@ -595,7 +600,12 @@ async function readChain(env, rec, knownLog){
       }
     } catch(e){ /* номер транзакции — для удобства; на «оплачено» не влияет */ }
   }
-  if (!same && sec() > rec.t) pay.late = true;
+  pay.paidAt = (same && rec.pay.paidAt) || null;
+  if (pay.block && !pay.paidAt) try{
+    const block = await rpc(cfg.rpcs, 'eth_getBlockByNumber', [hex(pay.block), false]);
+    pay.paidAt = parseInt(block.timestamp, 16) || null;
+  } catch { /* An unavailable timestamp is not evidence of late payment. */ }
+  pay.late = pay.paidAt ? pay.paidAt > rec.t : null;
   return { st, pay };
 }
 
@@ -645,22 +655,27 @@ async function sendWebhook(acct, event){
 
 /* Счёт оплачен — сообщаем магазину. Возвращает, когда пробовать снова (или
    ничего). Сам очередь не пишет: этим занимается тот, кто позвал. */
+async function syncShop(env,rec){
+  let sp;
+  try{
+    const m = await kvGet(env,'tg:shop:' + rec.md.sh);
+    sp = m?.api ? await markOrderPaid(env,m.api,rec.md) : { ok:false, why:'manual' };
+  } catch { sp = { ok:false, why:'error' }; }
+  const n = (rec.sp?.n || 0)+1;
+  rec.sp = { ok:!!sp.ok, why:sp.why || '', at:sec(), n };
+  if (!sp.ok && /^(error|network|http_429|http_5\d\d)$/.test(sp.why) && n < BACKOFF.length)
+    return sec()+BACKOFF[n-1];
+  return null;
+}
+
 async function deliver(env, rec, origin){
   /* Счёт из Telegram-бота: вместо вебхука магазину — сообщение в чат
      продавца. Вебхук кабинета для таких счетов не шлём: у магазина с
      сайтом нет такого заказа, и «оплачено» по нему его бы только сбило. */
   let res;
-  /* Заказ Shopify: если продавец подключил магазин (/shopify auto) —
-     отметить заказ оплаченным до сообщения, чтобы в «Оплачено» сразу
-     сказать, получилось ли. Пробуем один раз: повтор сообщения после
-     сбоя Telegram второй раз заказ не трогает. */
-  if (rec.tg && rec.md && rec.md.source === 'shopify' && rec.md.sh && !rec.sp){
-    let sp;
-    try{
-      const m = await kvGet(env, 'tg:shop:' + rec.md.sh);
-      sp = m && m.api ? await markOrderPaid(env, m.api, rec.md) : { ok: false, why: 'manual' };
-    } catch(e){ sp = { ok: false, why: 'error' }; }
-    rec.sp = { ok: !!sp.ok, why: sp.why || '', at: sec() };
+  if (rec.tg && rec.md?.source === 'shopify' && rec.md.sh && !rec.sp){
+    const retry = await syncShop(env,rec);
+    if (retry) await store.schedule(env,'shopify',rec.h,retry);
   }
   if (rec.tg) res = await notifyPaid(env, rec);
   else res = await sendWebhook(await kvGet(env, kAcct(rec.w)), paidEvent(rec, origin));
@@ -683,7 +698,7 @@ const webhookDone = rec => !!(rec.wh && (rec.wh.ok || rec.wh.none || rec.wh.dead
 async function refresh(env, rec, origin, opts){
   const o = opts || {};
   const before = JSON.stringify([rec.st || 'pending', rec.pay || null, rec.wh || null, rec.tgw || 0, rec.sp || null]);
-  const chain = await readChain(env, rec, o.log);
+  const chain = await readChain(env, rec, o.log, o.tx);
   if (chain.st){ rec.st = chain.st; rec.pay = chain.pay; }
   if (rec.tg && (rec.st === 'underpaid' || rec.st === 'wrong_currency') && !rec.tgw){
     try{ if (await notifyProblem(env, rec)) rec.tgw = 1; } catch(e){ /* повторим при следующей проверке */ }
@@ -704,16 +719,27 @@ async function refresh(env, rec, origin, opts){
     await kvPut(env, kInv(rec.h), rec, INV_TTL);
     if (chain.st) await syncAdminInvoice(env, rec);
   }
-  if (chain.st === 'paid') await recordInvoiceStat(env, rec, 'paid');
+  if (chain.st === 'paid'){
+    if (rec.o) await store.markPaid(env,kOrder(rec.w,rec.mode,await sha256hex(rec.o)),rec.h);
+    if (rec.mode === 'live') await recordVerified(env,rec.net,rec.h,{...rec.pay,paid:true});
+    await recordInvoiceStat(env, rec, 'paid');
+  }
   return { retryAt };
 }
 
 async function enqueue(env, h, at){
-  const q = (await kvGet(env, K_QUEUE)) || [];
-  if (q.some(e => e.h === h && e.n <= at)) return;       // уже ждёт — лишняя запись ни к чему
-  const rest = q.filter(e => e.h !== h);
-  rest.push({ h, n: at });
-  await kvPut(env, K_QUEUE, rest.slice(-500));
+  await store.schedule(env,'retry',h,at);
+}
+
+// Drain pre-upgrade queues once. Duplicate imports are harmless.
+async function importQueue(env,key,kind){
+  const old = await kvGet(env,key);
+  if (!Array.isArray(old) || !old.length) return;
+  const db = await store.database(env);
+  const batch = old.slice(0,25);
+  await db.batch(batch.map(e=>db.prepare('INSERT OR IGNORE INTO pay_jobs(kind,id,due,payload) VALUES(?,?,?,?)')
+    .bind(kind,e.h,e.n || sec(),JSON.stringify({expires:e.t}))));
+  await kvPut(env,key,old.slice(batch.length));
 }
 
 /* ===================== обработчики ===================== */
@@ -810,18 +836,22 @@ async function createInvoice(request, env, who, origin){
 
   /* Повтор того же заказа (магазин не дождался ответа и спросил ещё раз) —
      отдаём тот же счёт, а не второй. */
-  let orderKey = null;
+  let orderKey = null, reservation = null;
   if (o){
     orderKey = kOrder(who.w, who.mode, await sha256hex(o));
-    const prevH = await env.TILL.get(orderKey);
+    reservation = await store.orderRecord(env,orderKey);
+    const prevH = reservation?.h || await env.TILL.get(orderKey);
+    if (reservation?.paid) return fail(409,'order_paid','This order_id is already paid.',{ invoice:prevH });
     if (prevH && okHash(prevH)){
       const prev = await kvGet(env, kInv(prevH));
+      if (!prev) return fail(503,'order_pending','The previous invoice is unavailable. Retry the same order_id.');
       if (prev){
         const st = statusOf(prev);
         if (st === 'paid') return fail(409, 'order_paid', 'This order_id is already paid.', { invoice: prev.h });
         if (st === 'pending'){
-          if (prev.a !== a || prev.c !== c || (prev.net || who.net) !== net)
-            return fail(409, 'order_exists', 'A pending invoice with this order_id exists with a different amount, currency or network.', { invoice: prev.h });
+          if (prev.a !== a || prev.c !== c || (prev.net || who.net) !== net || (prev.sm || null) !== sm || (prev.am || null) !== am)
+            return fail(409, 'order_exists', 'A pending invoice with this order_id exists with a different amount, currency, network or recipient.', { invoice: prev.h });
+          if (isQueueNet(prev.net)) await store.schedule(env,'scan',prev.h,sec(),{expires:prev.t});
           return json(publicInvoice(prev, origin), 200, { 'tavarov-idempotent-replay': 'true' });
         }
       }
@@ -834,19 +864,21 @@ async function createInvoice(request, env, who, origin){
   if (sm) rec.sm = sm;
   if (am) rec.am = am;
   await kvPut(env, kInv(rec.h), rec, INV_TTL);
-  if (sm || am){
-    try{
-      const q = ((await kvGet(env, K_SOLQ)) || []).filter(e => e.t > now - 86400);
-      q.push({ h: rec.h, t: rec.t });
-      await kvPut(env, K_SOLQ, q.slice(-300));
-    } catch(e){ /* таймер не увидит — увидит проверка страницей или GET */ }
+  // Write the candidate before the atomic claim. Never expose a losing URL.
+  if (orderKey && !await store.claimOrder(env,orderKey,reservation?.h,rec.h,now+INV_TTL)){
+    const winner = await store.orderRecord(env,orderKey);
+    const existing = winner && await kvGet(env,kInv(winner.h));
+    if (winner?.paid || existing?.st === 'paid') return fail(409,'order_paid','Order already paid.');
+    if (!existing) return fail(503,'order_pending','Retry the same order_id.');
+    if (existing.a !== a || existing.c !== c || existing.net !== net ||
+        (existing.sm || null) !== sm || (existing.am || null) !== am)
+      return fail(409,'order_exists','The payment details differ.',{invoice:winner.h});
+    if (isQueueNet(existing.net)) await store.schedule(env,'scan',existing.h,now,{expires:existing.t});
+    return json(publicInvoice(existing,origin),200,{'tavarov-idempotent-replay':'true'});
   }
-  if (orderKey) await env.TILL.put(orderKey, rec.h, { expirationTtl: ttl + 86400 });
-  try{
-    const list = (await kvGet(env, kRecent(who.w, who.mode))) || [];
-    list.unshift(rec.h);
-    await kvPut(env, kRecent(who.w, who.mode), list.slice(0, 50), INV_TTL);
-  } catch(e){ /* список в кабинете — для удобства */ }
+  if (sm || am) await store.schedule(env,'scan',rec.h,now,{expires:rec.t});
+  try{ await store.remember(env,await sha256hex(kRecent(who.w,who.mode)),rec.h,rec.ct); }
+  catch{ console.error('Invoice history update failed'); }
   await syncAdminInvoice(env, rec);
   await recordInvoiceStat(env, rec, 'invoice');
   return json(publicInvoice(rec, origin), 201);
@@ -868,12 +900,12 @@ async function getInvoice(env, who, id, origin, waitUntil){
 /* Страница оплаты зовёт это сразу после «Оплачено» — чтобы магазин узнал
    через секунды, а не через минуту. Без ключа: ответ — только статус, а
    решает всё равно сеть. */
-async function checkInvoice(env, id, origin, waitUntil){
+async function checkInvoice(env, id, origin, waitUntil, tx){
   if (!okHash(id)) return fail(404, 'not_found', 'No such invoice.');
   const rec = await kvGet(env, kInv(id));
   if (!rec) return fail(404, 'not_found', 'No such invoice.');
   try{
-    const { retryAt } = await refresh(env, rec, origin);
+    const { retryAt } = await refresh(env, rec, origin, { tx });
     if (retryAt) waitUntil(enqueue(env, rec.h, retryAt));
   } catch(e){ return fail(503, 'network', 'The network is not answering, try again.'); }
   return json({ id: rec.h, status: statusOf(rec) });
@@ -908,10 +940,6 @@ async function runCron(env, origin, phase){
   }
   const out = { phase: phase || 'all', scanned: {}, delivered: 0, retried: 0 };
   const now = sec();
-  let q = (await kvGet(env, K_QUEUE)) || [];
-  const qBefore = JSON.stringify(q);
-  const push = (h, at) => { q = q.filter(e => e.h !== h); if (at) q.push({ h, n: at }); };
-
   for (const net of Object.keys(NETS)){
     if (!want(net)) continue;
     if (!NETS[net].pay && !env.TAVAROV_PAY) continue;     // контракт в сети ещё не выпущен
@@ -919,7 +947,10 @@ async function runCron(env, origin, phase){
       const cfg = netConfig(net, env);
       const latest = parseInt(await rpc(cfg.rpcs, 'eth_blockNumber', []), 16);
       const safe = Math.max(0, latest - cfg.conf);
-      const logs = await getLogsRange(cfg, { address: cfg.pay, topics: [PAID_TOPIC] }, safe - SCAN_BLOCKS, safe);
+      const cursorKey = net + ':' + cfg.pay;
+      const range = await store.scanWindow(env,cursorKey,safe,SCAN_BLOCKS);
+      const logs = await getLogsRange(cfg, { address: cfg.pay, topics: [PAID_TOPIC] }, range.from, range.to);
+      let complete = true;
       out.scanned[net] = (logs || []).length;
       const seen = new Set();
       for (const l of (logs || [])){
@@ -934,60 +965,59 @@ async function runCron(env, origin, phase){
           if ((await env.TILL.get('donh:' + h)) === '1'){
             if (await promoteByHash(env, net, '0x' + String(l.topics[1]).slice(-40), h)) out.donations = (out.donations || 0) + 1;
           }
-        } catch(e){}
+        } catch(e){ complete = false; }
         const rec = await kvGet(env, kInv(h));
         if (!rec || rec.net !== net) continue;
         if (rec.st === 'paid' && webhookDone(rec)) continue;
-        if (rec.wh && rec.wh.next > now) continue;
+        if (rec.wh && rec.wh.next > now){ await enqueue(env,h,rec.wh.next); continue; }
         const had = !!(rec.wh && rec.wh.ok);
-        const { retryAt } = await refresh(env, rec, origin, { log: l });
-        if (!had && rec.wh && rec.wh.ok) out.delivered++;
-        push(h, retryAt);
+        try{
+          const { retryAt } = await refresh(env, rec, origin, { log:l });
+          if (!had && rec.wh && rec.wh.ok) out.delivered++;
+          if (retryAt) await enqueue(env,h,retryAt);
+        } catch { await enqueue(env,h,now+60); }
       }
+      if (complete) await store.advance(env,cursorKey,range.to);
     } catch(e){ out.scanned[net] = 'error'; console.log('cron ' + net + ':', String(e && e.message || e).slice(0, 300)); }
   }
 
-  /* Solana: обходим неоплаченные счета по их меткам. Просроченные больше
-     суток назад выбрасываем — платить по ним уже некому. */
-  if (want('sol')) try{
-    let sq = (await kvGet(env, K_SOLQ)) || [];
-    const sqBefore = JSON.stringify(sq);
-    let checked = 0;
-    /* По двадцать за проход, окно сдвигается каждую минуту — без записи в
-       хранилище (бесплатных записей в сутки всего тысяча). */
-    /* По частям — по десять: у каждого запроса таймера свои 10 мс. */
-    const SOL_BATCH = phase ? 10 : 20;
-    const start = sq.length > SOL_BATCH ? (Math.floor(now / 60) * SOL_BATCH) % sq.length : 0;
-    const batch = sq.length > SOL_BATCH ? sq.slice(start).concat(sq.slice(0, start)).slice(0, SOL_BATCH) : sq.slice();
-    for (const e of batch){
-      const rec = await kvGet(env, kInv(e.h));
-      if (!rec || !isQueueNet(rec.net)){ sq = sq.filter(x => x.h !== e.h); continue; }
-      if (rec.st === 'paid' && webhookDone(rec)){ sq = sq.filter(x => x.h !== e.h); continue; }
-      if (e.t < now - 86400){ sq = sq.filter(x => x.h !== e.h); continue; }
-      checked++;
-      const { retryAt } = await refresh(env, rec, origin, {});
-      if (retryAt) push(e.h, retryAt);
-      if (rec.st === 'paid' && webhookDone(rec)) sq = sq.filter(x => x.h !== e.h);
-    }
-    if (JSON.stringify(sq) !== sqBefore) await kvPut(env, K_SOLQ, sq);
-    out.scanned.solana = checked;
-  } catch(e){ out.scanned.solana = 'error'; }
-
-  const due = want('retry') ? q.filter(e => e.n <= now).slice(0, phase ? 5 : 10) : [];
-  for (const e of due){
-    try{
-      const rec = await kvGet(env, kInv(e.h));
-      if (!rec || webhookDone(rec)){ push(e.h, null); continue; }
-      const { retryAt } = await refresh(env, rec, origin, { force: true });
-      out.retried++;
-      push(e.h, retryAt);
-    } catch(err){ /* сеть молчит — попробуем в следующую минуту */ }
+  if (want('sol')){
+    await importQueue(env,K_SOLQ,'scan');
+    out.scanned.queue = await store.runJobs(env,'scan',now,phase ? 10 : 20,async job=>{
+      if (job.payload.expires < now-86400) return null;
+      const rec = await kvGet(env,kInv(job.id));
+      if (!rec) return now+60;
+      if (!isQueueNet(rec.net) || (rec.st === 'paid' && webhookDone(rec))) return null;
+      const { retryAt } = await refresh(env,rec,origin);
+      if (retryAt) await enqueue(env,rec.h,retryAt);
+      return rec.st === 'paid' ? null : now+60;
+    });
   }
-  if (JSON.stringify(q) !== qBefore) await kvPut(env, K_QUEUE, q.slice(-500));
+  if (want('retry')){
+    await importQueue(env,K_QUEUE,'retry');
+    const attempts = await store.runJobs(env,'retry',now,phase ? 5 : 10,async job=>{
+      const rec = await kvGet(env,kInv(job.id));
+      if (!rec) return job.tries < 8 ? now+60 : null;
+      if (webhookDone(rec)) return null;
+      if (rec.wh?.next > now) return rec.wh.next;
+      const result = await refresh(env,rec,origin,{force:true});
+      return result.retryAt || (rec.st !== 'paid' && now < rec.t+86400 ? now+60 : null);
+    });
+    out.retried = attempts.checked;
+    out.failed = attempts.failed;
+    out.shopify = await store.runJobs(env,'shopify',now,3,async job=>{
+      const rec = await kvGet(env,kInv(job.id));
+      if (!rec) return job.tries < 8 ? now+60 : null;
+      if (rec.st !== 'paid' || rec.sp?.ok) return null;
+      const retry = await syncShop(env,rec);
+      await kvPut(env,kInv(rec.h),rec,INV_TTL);
+      return retry;
+    });
+  }
   if (want('don')){
     try{ const mig = await migrateDonIndex(env); if (mig) out.migrated = mig; } catch(e){ /* в следующую минуту */ }
     /* Донаты в Solana: журнала контракта нет, ждущие лежат в своей очереди. */
-    try{ const sd = await promoteSolDonations(env); if (sd && (sd.promoted || sd.waiting)) out.solDonations = sd; } catch(e){ /* в следующую минуту */ }
+    try{ const sd = await promoteSolDonations(env); if (sd) out.solDonations = sd; } catch(e){ /* в следующую минуту */ }
   }
   /* Партнёрская программа: дочитываем журнал контракта оплаты. BNB Chain —
      каждую минуту; Ethereum и Base — по очереди, через минуту (8.10.2026):
@@ -1076,12 +1106,7 @@ export async function createTgInvoice(env, o){
   if (apt) rec.am = aptNorm(o.am);
   await kvPut(env, kInv(rec.h), rec, INV_TTL);
   /* В Solana и Aptos нет журнала контракта — таймер находит оплату по очереди. */
-  if (sol || apt){
-    try{
-      const q = ((await kvGet(env, K_SOLQ)) || []).filter(e => e.t > now - 86400);
-      if (!q.some(e => e.h === rec.h)){ q.push({ h: rec.h, t: rec.t }); await kvPut(env, K_SOLQ, q.slice(-300)); }
-    } catch(e){ /* увидит кнопка «Проверить оплату» */ }
-  }
+  if (sol || apt) await store.schedule(env,'scan',rec.h,now,{expires:rec.t});
   await syncAdminInvoice(env, rec);
   await recordInvoiceStat(env, rec, 'invoice');
   return { rec, url: payUrl(rec, 'https://wallet.tavarov.com') };
@@ -1227,11 +1252,13 @@ async function devRoute(parts, request, env, origin, waitUntil){
 
   if (parts[0] === 'invoices' && !parts[1] && method === 'GET'){
     const mode = new URL(request.url).searchParams.get('mode') === 'test' ? 'test' : 'live';
-    const list = (await kvGet(env, kRecent(who.w, mode))) || [];
+    const key = kRecent(who.w,mode);
+    const recent = await store.recent(env,await sha256hex(key));
+    const list = [...new Set([...recent,...(await kvGet(env,key) || [])])];
     const items = [];
     for (const h of list.slice(0, 30)){
       const rec = await kvGet(env, kInv(h));
-      if (rec && rec.w === who.w) items.push(publicInvoice(rec, origin));
+      if (rec && rec.w === who.w && rec.mode === mode) items.push(publicInvoice(rec, origin));
     }
     return json({ items });
   }
@@ -1287,7 +1314,7 @@ export async function handle(request, env, waitUntil){
     }
     if (parts[0] === 'invoices' && okHash(parts[1]) && parts[2] === 'check' && method === 'POST'){
       if (await overLimit(request, env, 'v1check', 30, 60)) return fail(429, 'rate_limited', 'Too many checks. Try again in a minute.');
-      return await checkInvoice(env, parts[1], origin, wait);
+      return await checkInvoice(env, parts[1], origin, wait, url.searchParams.get('tx'));
     }
 
     /* Чек покупателя (RECEIPTS-V1): без ключа, только чтение. Кошелёк

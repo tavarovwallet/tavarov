@@ -114,6 +114,8 @@ async function rpc(urls, method, params){
   throw new Error(last || 'no node answered');
 }
 
+import { recordVerified } from './_admin-events.js';
+import * as store from './_payment-store.js';
 import { solBinding, partnerAtaFor } from './_solref.js';
 import { messageHash, recoverAddress } from './_crypto.js';
 import { overLimit, tooMany } from './_limit.js';
@@ -183,6 +185,7 @@ async function solPaid(cfg, h, to){
       if (SOL.split(total, cfg.feeBps).fee > toT) continue;
       const all = BigInt(probe.toAll || probe.toMerchant);
       if (toT * (10000n - bps) + BigInt(probe.transfersAll || 1) * 10000n < all * bps) continue;
+      await recordVerified(cfg.env,cfg.net,h,{paid:true,tx:s.signature,paidAt:tx.blockTime || s.blockTime});
       return { amount: total, buyer: probe.payer || '', refunded: 0n, token: mint };
     }
   }
@@ -243,18 +246,43 @@ const hKey = h => 'donh:' + h.toLowerCase();
 const iKey = (net, to) => 'donidx:' + net + ':' + ak(net, to);
 const INDEX_MAX = 500;
 async function readIndex(env, net, to){
-  const v = await env.TILL.get(iKey(net, to));
-  if (!v) return [];
-  try{ const a = JSON.parse(v); return Array.isArray(a) ? a : []; } catch(e){ return []; }
+  const key = iKey(net,to);
+  const db = await store.database(env);
+  const recent = await db.prepare('SELECT meta FROM pay_donations WHERE recipient=? AND stamp>=? ORDER BY stamp DESC LIMIT ?')
+    .bind(key,Date.now()-DONE_TTL*1000,INDEX_MAX).all();
+  const entries = recent.results.map(row=>JSON.parse(row.meta));
+  const raw = await env.TILL.get(key);
+  const seen = new Set(entries.map(e=>e.h.toLowerCase()));
+  if (raw) try{
+    for (const m of JSON.parse(raw)){
+      if (!seen.has(m.h.toLowerCase()) && m.ts >= Date.now()-DONE_TTL*1000) entries.push(m);
+    }
+  }catch { /* corrupt legacy index must not hide new donations */ }
+  return entries.sort((a,b)=>b.ts-a.ts).slice(0,INDEX_MAX);
 }
+// One durable feed row and one notification per confirmed donation.
+// No message text or recipient credentials are duplicated in the job.
 async function addToIndex(env, net, to, meta){
-  const list = await readIndex(env, net, to);
-  const h = String(meta.h).toLowerCase();
-  if (list.some(m => String(m.h).toLowerCase() === h)) return false;
-  list.unshift(meta);
-  const cut = Date.now() - DONE_TTL * 1000;
-  await env.TILL.put(iKey(net, to), JSON.stringify(list.filter(m => m.ts >= cut).slice(0, INDEX_MAX)), { expirationTtl: DONE_TTL });
-  return true;
+  const db = await store.database(env);
+  const key = iKey(net,to), h = meta.h.toLowerCase();
+  await db.batch([
+    db.prepare("INSERT OR IGNORE INTO pay_jobs(kind,id,due,payload) SELECT 'alert',?,?,? WHERE NOT EXISTS (SELECT 1 FROM pay_donations WHERE recipient=? AND h=?)")
+      .bind(h,Math.floor(Date.now()/1000),JSON.stringify({net,to}),key,h),
+    db.prepare('INSERT OR IGNORE INTO pay_donations(recipient,h,stamp,meta) VALUES(?,?,?,?)')
+      .bind(key,h,meta.ts,JSON.stringify(meta))
+  ]);
+}
+async function sendAlerts(env,now){
+  return store.runJobs(env,'alert',now,8,async job=>{
+    const {net,to} = job.payload;
+    const db = await store.database(env);
+    const row = await db.prepare('SELECT meta FROM pay_donations WHERE recipient=? AND h=?').bind(iKey(net,to),job.id).first();
+    if (!row) return null;
+    const result = await notifyDonation(env,net,to,JSON.parse(row.meta));
+    if (!result || result.ok || [400,403].includes(result.code)) return null;
+    if (job.tries >= 8){ console.error('Donation notification retries exhausted'); return null; }
+    return now+Math.min(3600,60*2**(job.tries-1));
+  });
 }
 /* Сообщение на экран стрима — только за настоящие деньги: USDT или USDC и
    не меньше 10 центов. Иначе любой выпустит свою пустую монету, «заплатит»
@@ -265,7 +293,7 @@ const MIN_CENTS = 10;
 
 async function promote(env, cfg, net, to, entry){
   const sale = await paidSale(cfg, entry.h, to, entry.ts || Math.floor(Date.now() / 1000) - PENDING_TTL);
-  if (!sale) return null;
+  if (!sale || sale.refunded > 0n) return null;
   const tk = tokenOf(cfg, sale.token);
   if (!tk || !DONATE_TOKENS.includes(tk.sym)) return null;
   if (sale.amount / (10n ** BigInt(Math.max(0, tk.d - 2))) < BigInt(MIN_CENTS)) return null;
@@ -276,10 +304,10 @@ async function promote(env, cfg, net, to, entry){
   /* И под номером счёта — чтобы экран стрима находил донат одним чтением,
      без перебора списка (перебор на бесплатном тарифе — тысяча в сутки на
      всех, а экран спрашивает часто). */
+  await addToIndex(env, net, to, meta);
   await env.TILL.put(hKey(entry.h), JSON.stringify(Object.assign({ to: ak(net, to), net }, meta)), { expirationTtl: DONE_TTL });
-  const added = await addToIndex(env, net, to, meta);
   await env.TILL.delete(pKey(net, to, entry.h));
-  if (added) try{ await notifyDonation(env, net, to, meta); } catch(e){ /* Telegram молчит — донат всё равно засчитан */ }
+  try{ await sendAlerts(env,Math.floor(Date.now()/1000)); } catch{ /* retried by cron */ }
   return meta;
 }
 /* Подтвердить донат по номеру счёта, если он ещё ждёт. Зовут таймер API
@@ -315,45 +343,27 @@ async function edVerify(addr, sigB58, text){
   }
 }
 
-/* Ждущие донаты Solana — одним значением, не больше SOLQ_MAX. Пишем его,
-   только когда что-то поменялось: бесплатный KV — тысяча записей в сутки. */
-const K_SOLQ = 'donsolq';
-const SOLQ_MAX = 300;
-async function readSolQueue(env){
-  const v = await env.TILL.get(K_SOLQ);
-  if (!v) return [];
-  try{ const a = JSON.parse(v); return Array.isArray(a) ? a : []; } catch(e){ return []; }
-}
-/* Проверить до max ждущих (отбор — pick), подтвердить оплаченные, убрать
-   подтверждённые и просроченные. Таймер зовёт каждую минуту и смотрит
-   каждый раз следующее окно очереди, чтобы до каждого дошла очередь. */
-async function checkSolQueue(env, pick, max, rotate){
-  const all = await readSolQueue(env);
-  const now = Math.floor(Date.now() / 1000);
-  const live = all.filter(e => e && okHash(e.h) && isSol(e.net) && now - e.ts < PENDING_TTL);
-  let drop = new Set();
-  let cand = live.filter(pick || (() => true));
-  if (rotate && cand.length > max){
-    const start = (Math.floor(now / 60) * max) % cand.length;
-    cand = cand.slice(start).concat(cand.slice(0, start));
-  }
-  let promoted = 0, checked = 0;
-  for (const e of cand.slice(0, max)){
-    checked++;
-    try{
-      const flag = await env.TILL.get(hKey(e.h));
-      if (flag !== '1'){ drop.add(e.h); continue; }               // уже подтверждён другим путём
-      if (await promoteByHash(env, e.net, e.to, e.h)){ promoted++; drop.add(e.h); }
-    } catch(err){ /* узел молчит — в следующий раз */ }
-  }
-  const rest = live.filter(e => !drop.has(e.h));
-  if (rest.length !== all.length) await env.TILL.put(K_SOLQ, JSON.stringify(rest), { expirationTtl: PENDING_TTL + 600 });
-  return { checked, promoted, waiting: rest.length };
-}
-/* Для таймера API (functions/api/v1). */
+// Import the previous KV queue in bounded chunks, then retire it.
 export async function promoteSolDonations(env){
-  if (!env || !env.TILL) return null;
-  return checkSolQueue(env, null, 8, true);
+  if (!env?.TILL) return null;
+  const now = Math.floor(Date.now()/1000);
+  const old = JSON.parse(await env.TILL.get('donsolq') || '[]');
+  if (old.length){
+    for (const e of old.slice(0,8)) await store.schedule(env,'don',e.h,now,e);
+    await env.TILL.put('donsolq',JSON.stringify(old.slice(8)),{expirationTtl:PENDING_TTL+600});
+  }
+  const alerts = await sendAlerts(env,now);
+  if (Math.floor(now/60)%60 === 0) await store.cleanup(env,now,DONE_TTL);
+  let promoted = 0;
+  const result = await store.runJobs(env,'don',now,8,async ({payload:e})=>{
+    if (now-e.ts>=PENDING_TTL) return null;
+    const flag = await env.TILL.get(hKey(e.h));
+    if (!flag) return now+60;
+    if (flag !== '1') return null;
+    if (await promoteByHash(env,e.net,e.to,e.h)){ promoted++; return null; }
+    return now+60;
+  });
+  return { ...result, promoted, alerts };
 }
 
 /* ===================== страница автора =====================
@@ -382,7 +392,7 @@ export async function notifyDonation(env, net, to, meta){
   const lines = [(ru ? '💜 <b>Донат ' : '💜 <b>Donation ') + esc(amount) + ' ' + esc(meta.s) + '</b> · ' + (NET_TITLE[net] || net)];
   if (meta.n) lines.push((ru ? 'От: ' : 'From: ') + '<b>' + esc(meta.n) + '</b>');
   if (meta.m) lines.push('«' + esc(meta.m) + '»');
-  await tgCall(env, 'sendMessage', { chat_id: a.c, text: lines.join('\n'), parse_mode: 'HTML', disable_web_page_preview: true });
+  return tgCall(env, 'sendMessage', { chat_id: a.c, text: lines.join('\n'), parse_mode: 'HTML', disable_web_page_preview: true });
 }
 const MAX_GREETING = 200, MAX_GOAL_TITLE = 48;
 const CONFIRM_BLOCKS = 12;
@@ -595,11 +605,7 @@ async function onPost({ request, env }){
   /* В Solana нет журнала контракта, по которому таймер находит оплаты, —
      поэтому кладём счёт в короткую очередь, её таймер и проверяет. */
   if (isSol(net)){
-    try{
-      const q = await readSolQueue(env);
-      q.push({ net, to, h: h.toLowerCase(), ts: entry.ts });
-      await env.TILL.put(K_SOLQ, JSON.stringify(q.slice(-SOLQ_MAX)), { expirationTtl: PENDING_TTL + 600 });
-    } catch(e){ /* не беда: подтвердят страница оплаты и экран OBS */ }
+    await store.schedule(env,'don',h.toLowerCase(),entry.ts,{net,to,h:h.toLowerCase(),ts:entry.ts});
   }
   return json({ ok: true, h });
 }
@@ -630,7 +636,9 @@ async function onGet({ request, env }){
      автора и отдаём подтверждённые после since (мс). */
   if (cfg.sol && url.searchParams.get('recent') === '1'){
     if (await overLimit(request, env, 'donrecent', 40, 60)) return tooMany();
-    try{ await checkSolQueue(env, e => e.net === net && e.to === to, 5); } catch(e){}
+    const db = await store.database(env);
+    const waiting = await db.prepare("SELECT id FROM pay_jobs WHERE kind='don' AND json_extract(payload,'$.to')=? AND json_extract(payload,'$.net')=? ORDER BY due LIMIT 5").bind(to,net).all();
+    for (const e of waiting.results) try{ await promoteByHash(env,net,to,e.id); }catch{ /* cron retries */ }
     const since = Number(url.searchParams.get('since')) || (Date.now() - 600000);
     const items = [];
     for (const m of await readIndex(env, net, to)){

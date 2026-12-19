@@ -3,7 +3,7 @@
    ставится в перевод продавцу — первый перевод, как собирает наш сервер.
    opts.refIn = 'none' — метка есть в операции, но не в переводе (атака
    «одна операция — много счетов»). */
-const { SOL } = await import('/home/claude/apk/functions/api/_sol.js');
+const { SOL } = await import('../functions/api/_sol.js');
 const TOKEN = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
 const SRC = 'So11111111111111111111111111111111111111112';
 export function toRaw(tx, opts){

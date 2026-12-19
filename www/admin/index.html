@@ -31,9 +31,11 @@
     <div class="strip">
       <span>Реальных счетов <b id="invoice_live">—</b></span>
       <span>Подтверждённых оплат <b id="paid_live">—</b></span>
-      <span>Все оплаты через контракт <b id="paid_chain">—</b></span>
+      <span>Оплаты EVM <b id="paid_chain">—</b></span>
+      <span>Solana <b id="paid_solana">—</b></span>
+      <span>Aptos <b id="paid_aptos">—</b></span>
     </div>
-    <p class="note">«Все оплаты через контракт» — ссылки, касса, донаты и счета API в BNB Chain, Ethereum, Base и X Layer, считаются с 25.11.2026. Solana сюда не входит.</p>
+    <p class="note">«Оплаты EVM» — ссылки, касса, донаты и счета API в BNB Chain, Ethereum, Base и X Layer, считаются с 25.11.2026. Solana и Aptos показаны отдельно по подтверждённым проверкам. Счета API пересекаются с этими показателями.</p>
     <details>
       <summary>Продавцы с оплатой за период</summary>
       <ul id="merchants"></ul>
@@ -55,13 +57,20 @@
     <ul id="site-sources"></ul>
   </section>
   <section class="panel wallet" aria-labelledby="wallet-heading">
-    <h2 id="wallet-heading">NoN Wallet <span class="label">Веб-версия</span></h2>
+    <h2 id="wallet-heading">NoN Wallet</h2>
+    <h3>Веб-версия</h3>
     <div class="cards">
       <article><strong id="wallet_created">—</strong><span>Создано кошельков</span></article>
-      <article><strong id="transfer_submitted">—</strong><span>Переводы в основной сети</span></article>
+      <article><strong id="transfer_submitted">—</strong><span>Отправлено в основной сети</span></article>
       <article><strong id="transfer_test_submitted">—</strong><span>Переводы в тестовой сети</span></article>
     </div>
-    <p class="note">Примерные данные веб-версии. Импорт не учитывается. Переводы считаются при отправке, до подтверждения сетью.</p>
+    <p class="note">Импорт не учитывается. Переводы считаются при отправке, до подтверждения сетью.</p>
+    <h3>Приложения и расширение · с согласия пользователя</h3>
+    <div class="strip">
+      <span>Создано кошельков <b id="app_wallet_created">—</b></span>
+      <span>Отправлено в основной сети <b id="app_transfer_submitted">—</b></span>
+      <span>Отправлено в тестовой сети <b id="app_transfer_test_submitted">—</b></span>
+    </div>
   </section>
 
   <section class="panel history" aria-labelledby="history-heading">

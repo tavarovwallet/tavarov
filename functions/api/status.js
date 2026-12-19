@@ -1,3 +1,4 @@
+import { recordVerified } from './_admin-events.js';
 /* "Has this invoice been paid?" — served from the wallet site, not from a
    separate gateway.
 
@@ -248,7 +249,16 @@ function netConfig(net, env){
   };
 }
 
-export async function onRequestGet({ request, env }){
+export async function onRequestGet(ctx){
+  const res = await checkStatus(ctx);
+  const origin = ctx.request.headers.get('Origin');
+  if (['https://localhost','capacitor://localhost'].includes(origin)){
+    res.headers.set('access-control-allow-origin',origin);
+    res.headers.append('vary','Origin');
+  }
+  return res;
+}
+async function checkStatus({ request, env }){
   /* Аудит 2.10.2026: без предела один запрос в Solana — до двадцати
      обращений к узлу; щедро для касс и страниц оплаты. */
   if (await overLimit(request, env, 'status', 300, 60)) return tooMany();
@@ -286,6 +296,7 @@ export async function onRequestGet({ request, env }){
       let last = { paid: false };
       for (const cur of curs){
         const r = await aptCheckInvoice('aptos', { h, merchant: m, amount: wantAmount, cur, tx }, env);
+        if (r.paid) await recordVerified(env,'aptos',h,r);
         if (r.paid || r.bad) return json(r, r.bad ? 400 : 200);
         last = r;
       }
@@ -309,12 +320,14 @@ export async function onRequestGet({ request, env }){
         let last = { paid: false };
         for (const cur of ['USDC', 'USDT']){
           const r = await solCheckInvoice(solNet, { h, merchant: m, amount: wantAmount, cur }, env);
+          if (r.paid) await recordVerified(env,'solana',h,r);
           if (r.paid || r.bad) return json(r, r.bad ? 400 : 200);
           last = r;
         }
         return json(last);
       }
       const r = await solCheckInvoice(solNet, { h, merchant: m, amount: wantAmount, cur: wantCur }, env);
+      if (r.paid) await recordVerified(env,'solana',h,r);
       return json(r, r.bad ? 400 : 200);
     } catch(e){
       return json({ error: 'network did not answer: ' + String(e && e.message || e).slice(0, 120), paid: false }, 502);
@@ -434,18 +447,22 @@ export async function onRequestGet({ request, env }){
 
       /* The transaction hash, for the record: look for it in recent blocks. Not
          finding it is no tragedy — it does not affect the "paid" answer. */
-      let tx = null, block = null;
+      let tx = null, block = null, toMerchant, fee;
       try{
         const logs = await getLogs(cfg, { address: saleHub, topics: [PAID_TOPIC, pad(m)] },
           Math.max(0, safe - cfg.lookback), safe,
           got => got.some(l => word(l.data, 3).toLowerCase() === h));
         for (const l of (logs || [])){
           if (word(l.data, 3).toLowerCase() !== h) continue;
-          tx = l.transactionHash; block = parseInt(l.blockNumber, 16); break;
+          tx = l.transactionHash; block = parseInt(l.blockNumber, 16);
+          toMerchant = BigInt(word(l.data, 0)).toString();
+          fee = BigInt(word(l.data, 1)).toString();
+          break;
         }
       } catch(e){ /* logs are optional */ }
 
-      return json({ paid: true, tx, block, payer: sale.buyer, token: sale.token,
+      return json({ paid: true, tx, block, toMerchant, fee,
+        ...tokenInfo(cfg, sale.token), payer: sale.buyer, token: sale.token,
         amount: sale.amount.toString(), refunded: sale.refunded.toString(), source: 'sale' });
     }
 
@@ -480,7 +497,7 @@ export async function onRequestGet({ request, env }){
         tx: l.transactionHash,
         block: parseInt(l.blockNumber, 16),
         payer: '0x' + l.topics[2].slice(-40),
-        token,
+        token, ...tokenInfo(cfg, token), toMerchant: toMerchant.toString(),
         amount: (toMerchant + fee).toString(),
         fee: fee.toString(),
         source: 'logs'
@@ -493,4 +510,11 @@ export async function onRequestGet({ request, env }){
        means sending them to pay a second time. */
     return json({ error: String(e && e.message || e), paid: false, unknown: true }, 502);
   }
+}
+
+function tokenInfo(cfg, token){
+  for (const [currency, t] of Object.entries(cfg.tokens)){
+    if (t.a.toLowerCase() === token.toLowerCase()) return { currency, decimals: t.d };
+  }
+  return {};
 }

@@ -18,3 +18,18 @@ Before enabling collection, verify access using the owner sign-in and an unauthe
 - A Pages rollback restores published code. An Access policy and D1 binding are independently configured. To stop new statistics writes, disable `ADMIN_STATS_START` (or remove the stats binding) and verify writes are disabled. Keep the database until a decision is made about its data; rolling back does not delete it.
 
 Apply `history.sql` after the base schema. Run `node tools/admin-stats/sync-history.mjs` with an authorized Wrangler session to import retained invoice rows without replacing newer states. The date filter uses invoice creation time. Use `--traffic-only` to refresh the optional Web Analytics fallback snapshot. The dashboard shows the timestamp of a fallback snapshot.
+
+## Payment storage and reporting
+
+The API requires a writable D1 binding named PAYMENTS_DB or, by default,
+ADMIN_STATS. The payment store creates its own pay_* tables on first use.
+Keep this binding stable. It stores order reservations, job leases, scan
+positions, recent invoice IDs and confirmed donation messages. Donation data
+uses the same retention as the existing KV records. Cron drains the legacy
+queues in batches. Do not run legacy writers alongside the new worker.
+
+App event sharing is opt-in. Set WALLET_EXTENSION_ORIGIN to the exact published
+chrome-extension:// origin when enabling extension reports. Native reporting
+requires an updated app. Solana and Aptos totals cover only payments observed
+and verified by the service. They overlap the API totals. No historical
+native metrics can be inferred from them.

@@ -1,6 +1,6 @@
 const period = document.getElementById('period');
 const statusLine = document.getElementById('status');
-const names = ['first_invoice', 'first_payment', 'repeat_payment', 'invoice_live', 'paid_live', 'paid_chain',
+const names = ['first_invoice', 'first_payment', 'repeat_payment', 'invoice_live', 'paid_live', 'paid_chain', 'app_wallet_created', 'app_transfer_submitted', 'app_transfer_test_submitted', 'paid_solana', 'paid_aptos',
   'invoice_test', 'paid_test', 'wallet_created', 'transfer_submitted', 'transfer_test_submitted'];
 const merchantList = document.getElementById('merchants');
 const siteVisits = document.getElementById('site-visits');
@@ -21,7 +21,7 @@ const statusNames = {
 };
 const networkNames = {
   bnb: 'BNB Chain', eth: 'Ethereum', base: 'Base', solana: 'Solana', xlayer: 'X Layer',
-  bnbtest: 'BNB Chain', soltest: 'Solana'
+  aptos: 'Aptos', bnbTestnet: 'BNB Chain', bnbtest: 'BNB Chain', soltest: 'Solana'
 };
 let page = 1;
 let currentRequest;

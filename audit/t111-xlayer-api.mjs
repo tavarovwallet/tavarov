@@ -1,3 +1,4 @@
+import { newDB } from './payment-db.mjs';
 /* t111: X Layer in the merchant API (functions/api/v1/[[path]].js).
 
    Against a fake X Layer node that behaves like OKX's: eth_getLogs over more
@@ -27,7 +28,7 @@ const ok = (n, c, d) => { if (c) okN++; else badN++; console.log((c ? 'OK   ' : 
 
 /* ---------- storage ---------- */
 const map = new Map();
-const env = { TILL: { async get(k){ return map.has(k) ? map.get(k) : null; }, async put(k, v){ map.set(k, v); }, async delete(k){ map.delete(k); } },
+const env = { PAYMENTS_DB: newDB(), TILL: { async get(k){ return map.has(k) ? map.get(k) : null; }, async put(k, v){ map.set(k, v); }, async delete(k){ map.delete(k); } },
               V1_NO_THROTTLE: 1, CRON_SECRET: 'cron-secret-t111' };
 
 /* ---------- the fake X Layer ---------- */

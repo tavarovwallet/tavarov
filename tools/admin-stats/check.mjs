@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { recordInvoiceStat } from '../../functions/api/_admin-events.js';
+import { recordInvoiceStat, recordVerified } from '../../functions/api/_admin-events.js';
 import { syncAdminInvoice } from '../../functions/api/_admin-history.js';
 import { onRequestPost } from '../../functions/api/admin/events.js';
 import { onRequestGet } from '../../functions/api/admin/stats.js';
@@ -77,9 +77,14 @@ assert.equal((await get(await token({ aud: ['another-app'] }))).status, 403);
 assert.equal((await get(await token({ exp: now - 10 }))).status, 403);
 assert.equal((await get(good.slice(0, good.lastIndexOf('.') + 1) + 'AAAA')).status, 403);
 assert.equal((await get(good, 14)).status, 400);
+for (const net of ['solana','aptos']){
+  for(let i=0;i<2;i++) await recordVerified(env,net,'invoice',{paid:true,tx:'tx',paidAt:now});
+}
+assert.equal((await post(event,'https://localhost')).status,204);
 const full = await (await get(good)).json();
 assert.deepEqual(full.funnel, { first_invoice: 1, first_payment: 1, repeat_payment: 1 });
 assert.deepEqual(full.counts, {
+  paid_solana:1, paid_aptos:1, app_wallet_created:1,
   invoice_live: 2, invoice_test: 1, paid_live: 2, paid_test: 1, transfer_submitted: 1, transfer_test_submitted: 1, wallet_created: 1
 });
 assert.equal(full.merchants.length, 1);

@@ -75,7 +75,12 @@ export async function onRequestGet({ request, env }) {
   const since = now - days * 86400;
   const liveSince = Math.max(start, since);
   const [counts, funnel, merchants, traffic, history] = await Promise.all([
-    env.ADMIN_STATS.prepare('SELECT kind, COUNT(*) AS count FROM admin_events WHERE occurred >= ? GROUP BY kind')
+    env.ADMIN_STATS.prepare(`SELECT CASE
+        WHEN id GLOB 'paid_chain:aptos:*' THEN 'paid_aptos'
+        WHEN id GLOB 'paid_chain:solana:*' THEN 'paid_solana'
+        WHEN id GLOB 'app:*' THEN 'app_' || kind
+        ELSE kind END AS kind, COUNT(*) AS count
+       FROM admin_events WHERE occurred >= ? GROUP BY 1`)
       .bind(liveSince).all(),
     env.ADMIN_STATS.prepare(funnelQuery).bind(start, start, liveSince, liveSince, liveSince).first(),
     env.ADMIN_STATS.prepare(merchantsQuery).bind(liveSince).all(),
