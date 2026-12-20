@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Roast My Wallet · NoN Wallet</title>
+<meta name="description" content="Get a shareable roast from your public Ethereum and BNB Chain activity. No wallet connection or signature.">
+<style>
+@font-face{font-family:Manrope;src:url(/fonts/manrope-latin.woff2)}
+*{box-sizing:border-box}body{margin:0;background:#100f16;color:#faf8ff;font:16px/1.5 Manrope,system-ui,sans-serif}
+main,nav{width:min(100% - 40px,980px);margin:auto}nav,footer{display:flex;justify-content:space-between;align-items:center;gap:10px}nav{padding:26px 0}a{color:inherit;text-decoration:none}nav a:first-child{font-size:20px;font-weight:800}span{color:#ac94ff}
+main{display:grid;grid-template-columns:1fr minmax(0,400px);gap:8%;align-items:center;padding:5vh 0 60px}
+h1{font-size:clamp(54px,7vw,88px);line-height:.99;letter-spacing:-.075em;margin:0 0 22px}
+p{color:#c7c3d2;max-width:380px}input,button{width:100%;padding:15px;border-radius:14px;font:inherit;min-width:0;border:0}input{background:#211f2a;color:inherit;border:1px solid #45404f;margin:14px 0 10px}button{background:#b6a1ff;color:#1b1729;cursor:pointer;font-weight:700}button:disabled{opacity:.55;cursor:wait}button:hover{filter:brightness(1.08)}small{display:block;color:#b2acbf;margin-top:14px}#status{color:#d0bcff;font-size:14px}
+section{--paper:#211b33;--ink:#faf8ff;--purple:#b6a1ff;--sub:#c5bed7}
+canvas{width:100%;display:block;border-radius:22px}footer{margin-top:12px}footer button{font-size:14px;padding:13px 4px;background:#292437;color:#faf8ff}
+@media(max-width:740px){main,nav{max-width:430px}main{grid-template-columns:100%;gap:22px;padding-top:20px}h1 br{display:none}h1{font-size:42px}nav{font-size:14px}}
+</style></head><body>
+<nav><a href="/wallet">N<span>(•)</span>N Wallet</a><a href="/">Tavarov ↗</a></nav>
+<main id="nonroast"><div>
+<h1>Roast my <br><span>wallet.</span></h1>
+<p>Which chain got all your attention? Give us a public address and get a card to share.</p>
+<form autocomplete="off"><label for="address">Public wallet address</label>
+<input id="address" spellcheck="false" autocapitalize="none" placeholder="0x…" required maxlength="42" pattern="0x[a-fA-F0-9]{40}">
+<button>Roast me ↗</button></form>
+<small>No connection or signature. Your address goes to PublicNode for Ethereum and BNB Chain activity. It stays off the card. Never enter a private key.</small>
+<p role="status" id="status">Demo card · fictional activity</p></div>
+<section aria-label="Roast card"><canvas width="1080" height="1350" role="img" aria-live="polite"></canvas>
+<footer><button>↻ Roast again</button><button>↓ Save PNG</button></footer></section>
+</main><script src="roast.js"></script></body></html>
