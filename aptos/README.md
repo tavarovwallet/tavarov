@@ -57,11 +57,19 @@ fee up to 2% and the treasury — never the merchants' money).
 
 ## Receipt registry rollout
 
-The receipt registry is initialized on first publication only. Do not upgrade
-a deployed package in place with this version. An existing deployment has no
-registry, and an immutable package cannot be upgraded. Verify the published
-module and its policy first. Use a fresh deployment with a separate address,
-test it before switching new invoices, and keep resolving outstanding invoices
-against their original module until reconciled. The registry covers only
-transactions on its own deployment. A partial payment consumes the invoice.
-After reconciling the amount, use a new invoice for any remaining balance.
+A fresh deployment initializes Receipts automatically. For an existing
+compatible deployment, first rehearse the upgrade on a private network.
+Verify the package policy, publisher signer, Config values and account
+balance. Immutable deployments require a new address.
+
+Pause new Aptos checkouts and reconcile outstanding invoices before upgrading.
+Publish the compatible package at the original address, then have the publisher
+call pay::migrate_receipts. These are separate transactions. Until migration,
+pay aborts with invalid_state(11). The migration is safe to retry. Confirm
+pay::receipts_ready returns true, check pay::config against the saved values,
+then test settlement before resuming. Do not make the policy immutable during
+this rollout.
+
+The registry does not reconstruct earlier payments. Never reuse pre-upgrade
+invoice IDs. A partial payment consumes the invoice. After reconciling the
+amount, issue a new invoice for any remaining balance.

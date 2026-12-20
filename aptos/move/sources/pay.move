@@ -54,6 +54,9 @@ module tavarov::pay {
         paid: Table<ReceiptKey, bool>,
     }
 
+    const E_NOT_PUBLISHER: u64 = 10;
+    const E_REGISTRY_MISSING: u64 = 11;
+
     const BPS: u64 = 10000;
     const MAX_FEE_BPS: u64 = 200;
     const START_FEE_BPS: u64 = 100;
@@ -90,6 +93,19 @@ module tavarov::pay {
         fee_bps: u64,
     }
 
+    /// Upgrades do not run init_module. Only the publisher can install
+    /// the registry at the module address. Retries must never replace it.
+    public entry fun migrate_receipts(publisher: &signer) {
+        assert!(signer::address_of(publisher) == @tavarov, error::permission_denied(E_NOT_PUBLISHER));
+        assert!(exists<Config>(@tavarov), error::invalid_state(E_REGISTRY_MISSING));
+        if (!exists<Receipts>(@tavarov)) {
+            move_to(publisher, Receipts { paid: table::new() });
+        };
+    }
+
+    #[view]
+    public fun receipts_ready(): bool { exists<Receipts>(@tavarov) }
+
     fun init_module(publisher: &signer) {
         let a = signer::address_of(publisher);
         move_to(publisher, Receipts { paid: table::new() });
@@ -114,6 +130,7 @@ module tavarov::pay {
 
         let c = borrow_global<Config>(@tavarov);
         let key = ReceiptKey { merchant, invoice: copy invoice };
+        assert!(receipts_ready(), error::invalid_state(E_REGISTRY_MISSING));
         let receipts = borrow_global_mut<Receipts>(@tavarov);
         assert!(!table::contains(&receipts.paid, key), error::invalid_argument(E_ALREADY_PAID));
         // The marker rolls back together with any failed transfer.
@@ -203,6 +220,11 @@ module tavarov::pay {
     /// (to_merchant, fee, to_partner, to_treasury) for a payment of `amount`.
     public fun quote(amount: u64, has_partner: bool): (u64, u64, u64, u64) acquires Config {
         split(amount, borrow_global<Config>(@tavarov).fee_bps, has_partner)
+    }
+
+    #[test_only]
+    public fun legacy_for_test(publisher: &signer) {
+        move_to(publisher, Config { admin: @0xabc, pending_admin: @0xdef, treasury: @0x7e5, fee_bps: 150 });
     }
 
     #[test_only]

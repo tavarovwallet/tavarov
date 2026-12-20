@@ -155,4 +155,47 @@ module tavarov::pay_tests {
         pay::pay(payer, m, @0xa11ce, UNIT, @0x0, inv());
         pay::pay(payer, m, @0xbee, UNIT, @0x0, inv());
     }
+
+    #[test(tav = @tavarov, issuer = @0x1550, payer = @0xb0b, next = @0xdef)]
+    fun migrate_preserves_config_and_enables_pay(tav: &signer, issuer: &signer, payer: &signer, next: &signer) {
+        account::create_account_for_test(@tavarov);
+        account::create_account_for_test(@0x1550);
+        account::create_account_for_test(@0xb0b);
+        pay::legacy_for_test(tav);
+        assert!(!pay::receipts_ready(), 1);
+        pay::migrate_receipts(tav);
+        assert!(pay::receipts_ready(), 2);
+        let (admin, treasury, fee, _) = pay::config();
+        assert!(admin == @0xabc && treasury == @0x7e5 && fee == 150, 3);
+        pay::accept_admin(next);
+        let (m, mint) = coin(issuer);
+        primary_fungible_store::mint(&mint, @0xb0b, 100 * UNIT);
+        pay::pay(payer, m, @0xa11ce, 100 * UNIT, @0x0, inv());
+        assert!(bal(@0xa11ce, m) == 98500000 && bal(@0x7e5, m) == 1500000, 4);
+    }
+
+    #[test(tav = @tavarov, admin = @0xabc)]
+    #[expected_failure(abort_code = 0x5000a, location = tavarov::pay)]
+    fun admin_cannot_migrate_for_publisher(tav: &signer, admin: &signer) {
+        pay::legacy_for_test(tav);
+        pay::migrate_receipts(admin);
+    }
+
+    #[test(tav = @tavarov, issuer = @0x1550, payer = @0xb0b)]
+    #[expected_failure(abort_code = 0x10009, location = tavarov::pay)]
+    fun migration_retry_keeps_receipts(tav: &signer, issuer: &signer, payer: &signer) {
+        let (m, _mint) = setup(tav, issuer, payer);
+        pay::pay(payer, m, @0xa11ce, UNIT, @0x0, inv());
+        pay::migrate_receipts(tav);
+        pay::pay(payer, m, @0xa11ce, UNIT, @0x0, inv());
+    }
+
+    #[test(tav = @tavarov, issuer = @0x1550, payer = @0xb0b)]
+    #[expected_failure(abort_code = 0x3000b, location = tavarov::pay)]
+    fun legacy_pay_requires_migration(tav: &signer, issuer: &signer, payer: &signer) {
+        account::create_account_for_test(@0x1550);
+        pay::legacy_for_test(tav);
+        let (m, _mint) = coin(issuer);
+        pay::pay(payer, m, @0xa11ce, UNIT, @0x0, inv());
+    }
 }
