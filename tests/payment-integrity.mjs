@@ -60,3 +60,7 @@ assert.equal(receipt.length,1);
 const cors=await onRequestGet({env:{},request:new Request('https://wallet.tavarov.com/api/status',{headers:{Origin:'https://localhost'}})});
 assert.equal(cors.headers.get('access-control-allow-origin'),'https://localhost');
 console.log('Passed: order reservations, lease recovery, 510 jobs, delayed blocks, till matching, zero fee, stale replies and app CORS');
+for(const origin of ['https://tavarov.com','https://www.tavarov.com','https://example.com']){
+  const result=await onRequestGet({env:{},request:new Request('https://wallet.tavarov.com/api/status',{headers:{Origin:origin}})});
+  assert.equal(result.headers.get('access-control-allow-origin'),origin==='https://example.com'?null:origin);
+}

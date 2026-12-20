@@ -76,15 +76,89 @@
     $('money').setAttribute('aria-label',w[17]);
     $('notice').textContent='';
     sync();
-    if(!$('out').hidden) tick();
+    if(active){ tick(); paint(); }
   }
+  const messages={
+    en:['Waiting for payment','Payment received','Checking again…','Transfer detected. Verify manually.','Check payment','Payment needs review'],
+    ru:['Ожидаем оплату','Оплата прошла','Проверяем повторно…','Найден перевод. Проверьте его вручную.','Проверить оплату','Проверьте платёж'],
+    es:['Esperando el pago','Pago recibido','Verificando de nuevo…','Transferencia detectada. Verifica manualmente.','Verificar pago','Revisa el pago'],
+    pt:['Aguardando pagamento','Pagamento recebido','Verificando novamente…','Transferência detectada. Confira manualmente.','Verificar pagamento','Confira o pagamento'],
+    tr:['Ödeme bekleniyor','Ödeme alındı','Tekrar kontrol ediliyor…','Transfer bulundu. Elle kontrol edin.','Ödemeyi kontrol et','Ödemeyi inceleyin'],
+    tg:['Интизори пардохт','Пардохт қабул шуд','Санҷиши дубора…','Интиқол ёфт шуд. Дастӣ санҷед.','Санҷидани пардохт','Пардохтро санҷед'],
+    id:['Menunggu pembayaran','Pembayaran diterima','Memeriksa kembali…','Transfer terdeteksi. Periksa secara manual.','Periksa pembayaran','Tinjau pembayaran']
+  };
+  const storageKey='tavarov.active-link.v1';
+  let active=null;
+  function paint(){
+    if(!active)return;
+    const msg=messages[document.documentElement.lang]||messages.en;
+    const paid=active.state===1;
+    $('out').classList.toggle('received',paid);
+    $('out').querySelector('h2').textContent=paid?msg[1]:w[10];
+    $('payment-state').textContent=paid?'':msg[active.state];
+    $('payment-state').hidden=paid||(!active.state&&Date.now()>=expires*1000);
+    $('recheck').textContent=msg[4];
+    $('recheck').hidden=paid||(Date.now()<expires*1000&&active.state===0);
+    $('recheck').disabled=!!active.request;
+    $('copy').hidden=$('deadline').hidden=paid;
+    if(paid){
+      $('notice').textContent='';
+      $('qr').hidden=$('link').hidden=$('copy').disabled=true;
+    }
+  }
+  function stop(){
+    clearInterval(timer);
+    clearTimeout(active?.next);
+    active?.request?.abort();
+    active=null;
+  }
+  async function check(job){
+    if(!job||job!==active||job.request||job.state===1)return;
+    clearTimeout(job.next);
+    const {a,c,h,m,net,s}=job.invoice;
+    const controller=new AbortController();
+    job.request=controller;
+    $('recheck').disabled=true;
+    const timeout=setTimeout(()=>controller.abort(),20000);
+    try{
+      const r=await fetch('https://wallet.tavarov.com/api/status?'+new URLSearchParams({a,c,h,m,net,s}),{
+        signal:controller.signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'
+      });
+      if(!r.ok)throw Error('status unavailable');
+      const d=await r.json();
+      if(job!==active)return;
+      if(d.unknown||typeof d.paid!=='boolean')job.state=2;
+      else if(d.direct||d.uncertain)job.state=3;
+      else if(d.underpaid||d.wrongToken||Number(d.refunded)>0||d.error)job.state=5;
+      else job.state=d.paid===true?1:0;
+    }catch{job.state=2;}
+    finally{
+      clearTimeout(timeout);
+      job.request=null;
+      if(job===active){
+        paint();
+        if(job.state===1){
+          clearInterval(timer);
+          $('out').querySelector('h2').focus({preventScroll:true});
+          $('out').scrollIntoView({block:'nearest',behavior:'instant'});
+        }else if(Date.now()<(expires+120)*1000){
+          job.next=setTimeout(()=>check(job),job.state===2?9000:4000);
+        }
+      }
+    }
+  }
+  $('recheck').onclick=()=>check(active);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)check(active)});
+  window.addEventListener('pageshow',e=>{if(e.persisted)check(active)});
   function tick(){
+    if(active?.state===1)return;
     const left=Math.max(0,expires-Math.floor(Date.now()/1000));
     $('deadline').textContent=left?w[14]+' '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):w[15];
     if(!left){
       clearInterval(timer);
       $('copy').disabled=true;
       $('qr').hidden=$('link').hidden=true;
+      paint();
     }
   }
   function fail(field,msg){
@@ -107,6 +181,16 @@
     expires=s+900;
     flow=hex(16);
     const invoice={m,a,c,net,s,t:expires,o:'invoice-'+Date.now(),n:'Payment',i:'',h:'0x'+hex(32),flow};
+    try{sessionStorage.setItem(storageKey,JSON.stringify(invoice));}catch{}
+    present(invoice);
+    track('created',flow);
+  };
+  function present(invoice){
+    stop();
+    active={invoice,state:0};
+    const {a,c,m}=invoice;
+    expires=invoice.t;
+    flow=invoice.flow;
     const payload=btoa(JSON.stringify(invoice)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
     const url='https://wallet.tavarov.com/pay#p='+payload;
     $('link').value=url;
@@ -116,10 +200,11 @@
     $('qr').replaceChildren();
     $('qr').hidden=$('link').hidden=$('out').hidden=$('copy').disabled=false;
     $('entry').hidden=true;
-    tick();
     timer=setInterval(tick,1000);
+    tick();
+    paint();
+    check(active);
     $('out').querySelector('h2').focus({preventScroll:true});
-    track('created',flow);
     try{
       new QRCode($('qr'),{text:url,width:600,height:600,correctLevel:QRCode.CorrectLevel.M});
     }catch{ $('qr').hidden=true; }
@@ -136,7 +221,9 @@
     }catch{ $('link').select(); $('notice').textContent=w[16]; }
   };
   $('back').onclick=()=>{
-    clearInterval(timer);
+    stop();
+    flow=null;
+    try{sessionStorage.removeItem(storageKey);}catch{}
     $('out').hidden=true;
     $('entry').hidden=false;
     $('amount').select();
@@ -147,6 +234,22 @@
   localize();
   $('entry').hidden=false;
   $('fallback').hidden=true;
+  // Restore only this tab's recent invoice. Never restore a paid flag.
+  try{
+    const v=JSON.parse(sessionStorage.getItem(storageKey));
+    if(v&&v.t===v.s+900&&v.t+3600>Date.now()/1000&&v.s<=Date.now()/1000&&
+      ['bnb','eth','base','solana'].includes(v.net)&&/^0x[a-f0-9]{64}$/.test(v.h)&&
+      /^[a-f0-9]{32}$/.test(v.flow)&&['USDT','USDC'].includes(v.c)&&
+      (v.net!=='base'||v.c==='USDC')&&/^\d{1,12}(\.\d{1,18})?$/.test(v.a)&&Number(v.a)>0&&
+      (v.net==='solana'?isAddress(v.m):/^0x[a-fA-F0-9]{40}$/.test(v.m))){
+      $('network').value=v.net;
+      $('money').value=v.c;
+      $('address').value=v.m;
+      $('amount').value=v.a;
+      sync();
+      present({m:v.m,a:v.a,c:v.c,net:v.net,s:v.s,t:v.t,o:v.o,n:'Payment',i:'',h:v.h,flow:v.flow});
+    }
+  }catch{}
   const visit=hex(16);
   track('view',visit);
   $('entry').addEventListener('input',()=>track('start',visit),{once:true});

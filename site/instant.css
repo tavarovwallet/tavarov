@@ -44,3 +44,11 @@
 .instant #copy:disabled{opacity:.5}
 .instant #destination{font-size:12px;line-height:1.4}
 @media(max-width:360px){.instant #destination{font-size:11px}}
+.instant #payment-state{font-size:15px;color:#6743c4;font-weight:550}
+.instant #recheck{display:block;background:none;color:#6844cd;padding:12px;margin:6px auto 0}
+.instant #recheck:disabled{opacity:.5}
+.instant #out.received h2{color:#168259}
+.instant #out.received h2:before{content:"✓";display:grid;place-items:center;margin:0 auto 20px;width:68px;height:68px;border-radius:50%;background:#e4f8ef;font-size:35px}
+.instant #out.received #detail{font-weight:600;font-size:21px}
+.instant #out.received #back{margin-top:14px}
+.instant #out h2[tabindex="-1"]:focus{outline:none}

@@ -252,7 +252,7 @@ function netConfig(net, env){
 export async function onRequestGet(ctx){
   const res = await checkStatus(ctx);
   const origin = ctx.request.headers.get('Origin');
-  if (['https://localhost','capacitor://localhost'].includes(origin)){
+  if (['https://localhost','capacitor://localhost','https://tavarov.com','https://www.tavarov.com'].includes(origin)){
     res.headers.set('access-control-allow-origin',origin);
     res.headers.append('vary','Origin');
   }
