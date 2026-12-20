@@ -1852,6 +1852,13 @@ html.android .push-in, html.android .pop-in{ animation-duration:.2s; }
               <div style="font-size:22px; font-weight:600; letter-spacing:-.02em;" id="confirmAmount"></div>
             </div>
             <div class="notice notice-info hidden" id="confirmCashback" style="text-align:left;"></div>
+            <div id="invoiceGas" class="notice notice-info hidden" style="text-align:left">
+              <div id="invoiceGasLabel"></div>
+              <div class="addr-text" style="overflow-wrap:anywhere" id="invoiceGasAddress"></div>
+              <div id="invoiceGasInfo" style="white-space:pre-line;margin:8px 0" role="status"></div>
+              <button type="button" class="btn btn-plain" id="invoiceGasCopy" onclick="copyText('invoiceGasAddress',this)"></button>
+              <button type="button" class="btn btn-plain" id="invoiceGasRefresh" onclick="previewInvoiceGas()"></button>
+            </div>
             <button class="btn" id="confirmSendBtn" onclick="doSend()" data-i18n="kfe7b5df4">Подтвердить отправку</button>
             <button class="btn btn-plain" onclick="cancelSend()" data-i18n="k987b33c6">Отмена</button>
           </div>
@@ -13265,7 +13272,72 @@ function reviewSend(){
   document.getElementById('sendConfirm').classList.remove('hidden');
   animate('sendConfirm', 'fade-up');
   showCashbackPreview();
+  previewInvoiceGas();
 }
+// BNB invoices use approve + pay, not the sponsored transfer path.
+const invoiceGasLabels = {
+  ru:['Кошелёк отправителя','Проверяем BNB…','Баланс','Ориентир с запасом','Для комиссии пополните этот адрес в BNB Chain.','Скопировать адрес отправителя','Обновить баланс','Не удалось проверить баланс BNB.','Не удалось проверить кассу. Оплата не отправлена.'],
+  en:['Sending wallet','Checking BNB…','Balance','Suggested reserve','Add BNB to this address on BNB Chain for network fees.','Copy sender address','Refresh balance','Could not check BNB balance.','Checkout unavailable. Payment not sent.'],
+  es:['Billetera de origen','Comprobando BNB…','Saldo','Reserva estimada','Añade BNB a esta dirección en BNB Chain para pagar la comisión.','Copiar dirección de origen','Actualizar saldo','No se pudo verificar el saldo BNB.','No se pudo verificar el pago. No se ha enviado.'],
+  pt:['Carteira de origem','Verificando BNB…','Saldo','Reserva estimada','Adicione BNB a este endereço na BNB Chain para pagar a taxa.','Copiar endereço de origem','Atualizar saldo','Não foi possível consultar o saldo BNB.','Pagamento indisponível. Nada enviado.'],
+  tr:['Gönderen cüzdan','BNB kontrol ediliyor…','Bakiye','Önerilen rezerv','Ağ ücreti için bu adrese BNB Chain üzerinden BNB ekleyin.','Gönderen adresini kopyala','Bakiyeyi yenile','BNB bakiyesi kontrol edilemedi.','Ödeme doğrulanamadı. Gönderilmedi.'],
+  tg:['Ҳамёни фиристанда','Санҷиши BNB…','Бақия','Захираи тахминӣ','Барои комиссия ба ин суроға дар BNB Chain BNB гузаронед.','Нусхаи суроғаи фиристанда','Нав кардани бақия','Бақияи BNB санҷида нашуд.','Пардохт дастрас нест. Ирсол нашуд.'],
+  id:['Dompet pengirim','Memeriksa BNB…','Saldo','Cadangan perkiraan','Tambahkan BNB ke alamat ini melalui BNB Chain untuk biaya jaringan.','Salin alamat pengirim','Perbarui saldo','Saldo BNB tidak dapat diperiksa.','Pembayaran tidak tersedia. Dana tidak terkirim.']
+};
+function bnbInvoice(send){
+  return !!(send && network==='bnb' && !testnetOn() && send.invoice && ['USDT','USDC'].includes(send.currency));
+}
+let invoiceGasRun=0;
+async function previewInvoiceGas(){
+  const run=++invoiceGasRun, send=pendingSend, owner=wallet;
+  const box=document.getElementById('invoiceGas');
+  const submit=document.getElementById('confirmSendBtn');
+  submit.classList.toggle('hidden',!!send?.noBNB);
+  box.classList.add('hidden');
+  if(!bnbInvoice(send)||!owner)return;
+  const from=addressFor(network,owner);
+  const current=()=>run===invoiceGasRun && send===pendingSend && wallet===owner && bnbInvoice(send) && from===addressFor(network,owner);
+  const labels=invoiceGasLabels[lang]||invoiceGasLabels.en;
+  const info=document.getElementById('invoiceGasInfo');
+  const refresh=document.getElementById('invoiceGasRefresh');
+  document.getElementById('invoiceGasLabel').textContent=labels[0];
+  document.getElementById('invoiceGasAddress').textContent=from;
+  document.getElementById('invoiceGasCopy').textContent=labels[5];
+  refresh.textContent=labels[6];
+  refresh.disabled=true;
+  box.className='notice notice-info';
+  info.textContent=labels[1];
+  try{
+    const provider=getEvmProvider('bnb');
+    const c=contractsFor(), token=tokensFor('bnb')[send.currency];
+    const amount=ethers.utils.parseUnits(send.amount,token.decimals);
+    const erc=new ethers.Contract(token.contract,ERC20_ABI,provider);
+    const [balance,price,allowance]=await withTimeout(Promise.all([
+      provider.getBalance(from),provider.getGasPrice().catch(()=>null),
+      erc.allowance(from,c.pay).catch(()=>null)
+    ]),10000,'BNB');
+    if(!current())return;
+    // Budget for payment, exact approval and, if required, clearing a prior allowance.
+    // An estimate cannot predict execution costs. Never block on this estimate.
+    const units=220000+(!allowance||allowance.lt(amount)?65000:0)+(allowance&&!allowance.isZero()&&allowance.lt(amount)?50000:0);
+    const reserve=price&&price.mul(units);
+    const fmt=n=>ethers.utils.formatEther(n)+' BNB';
+    info.textContent=labels[2]+': '+fmt(balance)+(reserve?'\n'+labels[3]+': '+fmt(reserve):'');
+    if(balance.isZero()||(reserve&&balance.lt(reserve))){
+      box.className='notice notice-warn';
+      info.textContent+='\n'+labels[4];
+    }
+    send.noBNB=balance.isZero();
+    submit.classList.toggle('hidden',send.noBNB);
+    send.gasOwner=from;
+  }catch{
+    if(current())info.textContent=labels[7];
+  }finally{
+    if(current())refresh.disabled=false;
+  }
+}
+
+
 
 /* Показать покупателю, сколько ему вернётся, ещё до подтверждения.
    Спрашиваем у самого контракта, а не считаем на глазок: ставка меняется
@@ -13348,6 +13420,11 @@ async function doSend(){
      спрашивалось ничего и никогда. Защита, которая есть не у всех, — это
      не защита; теперь спрашивается у всех, а чем подтверждать, решает
      устройство. */
+  if(bnbInvoice(send) && send.noBNB && send.gasOwner===addressFor(network,w)){
+    clearSendResult();
+    await previewInvoiceGas();
+    return; // Rechecking a depleted account must never auto-send after a top-up.
+  }
   const thr = confirmThreshold();
   const amt = parseFloat(send.amount);
   const symLabel = send.currency === 'native' ? NETWORKS[network].nativeSym : send.currency;
@@ -13542,7 +13619,10 @@ async function evmSend(w, send, cfg){
   /* Если получатель — продавец Tavarov, а валюта принимается контрактом,
      платим через контракт: продавцу начислятся бонусы, а комиссия уйдёт
      в казну. Деньги при этом идут напрямую, контракт их не хранит. */
+  const requireHub=bnbInvoice(send);
   const viaHub = await payThroughHub(signer, send);
+  // A plain token transfer cannot settle an invoice identified by its contract ID.
+  if(requireHub&&!viaHub)throw new Error((invoiceGasLabels[lang]||invoiceGasLabels.en)[8]);
   if (viaHub){ lastTxHash = viaHub; return cfg.explorerTx(viaHub); }
 
   if (send.currency==='native'){
