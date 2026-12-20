@@ -82,7 +82,7 @@ for (const net of ['solana','aptos']){
 }
 assert.equal((await post(event,'https://localhost')).status,204);
 const full = await (await get(good)).json();
-assert.deepEqual(full.funnel, { first_invoice: 1, first_payment: 1, repeat_payment: 1 });
+assert.deepEqual(full.funnel, { activated: 1, first_invoice: 1, first_payment: 1, repeat_payment: 1 });
 assert.deepEqual(full.counts, {
   paid_solana:1, paid_aptos:1, app_wallet_created:1,
   invoice_live: 2, invoice_test: 1, paid_live: 2, paid_test: 1, transfer_submitted: 1, transfer_test_submitted: 1, wallet_created: 1
@@ -95,6 +95,7 @@ assert.equal(full.history.total, 1);
 assert.equal(full.history.paid_live, 1);
 assert.equal(full.history.entries[0].amount, '3.20');
 const week = await (await get(good, 7)).json();
+assert.equal(week.funnel.activated, 0);
 assert.equal(week.funnel.first_invoice, 0);
 assert.equal(week.funnel.repeat_payment, 1);
 console.log('Passed: D1 events, owner authorization, retry deduplication, date filter, live/test split and counters');

@@ -51,6 +51,9 @@ const funnelQuery = `
     FROM admin_events WHERE kind = 'paid_live' AND occurred >= ?
   )
   SELECT
+    (SELECT count(*) FROM invoices i WHERE i.first_invoice >= ?
+      AND EXISTS (SELECT 1 FROM payments p WHERE p.merchant = i.merchant
+        AND p.occurred >= i.first_invoice)) AS activated,
     (SELECT count(*) FROM invoices WHERE first_invoice >= ?) AS first_invoice,
     (SELECT count(*) FROM payments WHERE number = 1 AND occurred >= ?) AS first_payment,
     (SELECT count(*) FROM payments WHERE number = 2 AND occurred >= ?) AS repeat_payment
@@ -82,7 +85,7 @@ export async function onRequestGet({ request, env }) {
         ELSE kind END AS kind, COUNT(*) AS count
        FROM admin_events WHERE occurred >= ? GROUP BY 1`)
       .bind(liveSince).all(),
-    env.ADMIN_STATS.prepare(funnelQuery).bind(start, start, liveSince, liveSince, liveSince).first(),
+    env.ADMIN_STATS.prepare(funnelQuery).bind(start, start, liveSince, liveSince, liveSince, liveSince).first(),
     env.ADMIN_STATS.prepare(merchantsQuery).bind(liveSince).all(),
     readSiteTraffic(env, days),
     readInvoiceHistory(env.ADMIN_STATS, since, page, now)

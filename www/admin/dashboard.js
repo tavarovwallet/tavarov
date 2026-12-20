@@ -57,6 +57,7 @@ async function refresh() {
   currentRequest = new AbortController();
   const { signal } = currentRequest;
   statusLine.textContent = 'Загружаю статистику…';
+  document.getElementById('activation').textContent = '—';
   merchantList.replaceChildren();
   siteSources.replaceChildren();
   siteVisits.textContent = '—';
@@ -75,6 +76,11 @@ async function refresh() {
     if (signal.aborted) return;
     const values = { ...counts, ...funnel };
     for (const name of names) document.getElementById(name).textContent = integers.format(values[name] ?? 0);
+    const total = funnel.first_invoice;
+    const paid = funnel.activated;
+    document.getElementById('activation').textContent = !Number.isInteger(paid) ? '—' : total
+      ? `Получили оплату после первого счёта за период: ${paid} из ${total} (${(paid / total).toLocaleString('ru-RU', {style: 'percent', maximumFractionDigits: 1})}).`
+      : 'За этот период новых продавцов со счётом нет.';
     for (const merchant of merchants) {
       const row = document.createElement('li');
       row.textContent = merchant.id + ' · оплат: ' + integers.format(merchant.payments) +
