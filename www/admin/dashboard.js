@@ -1,6 +1,6 @@
 const period = document.getElementById('period');
 const statusLine = document.getElementById('status');
-const names = ['first_invoice', 'first_payment', 'repeat_payment', 'invoice_live', 'paid_live', 'paid_chain', 'app_wallet_created', 'app_transfer_submitted', 'app_transfer_test_submitted', 'paid_solana', 'paid_aptos',
+const names = ['link_view','link_start','link_created','link_copied','link_opened','link_wallet','link_success_screen', 'first_invoice', 'first_payment', 'repeat_payment', 'invoice_live', 'paid_live', 'paid_chain', 'app_wallet_created', 'app_transfer_submitted', 'app_transfer_test_submitted', 'paid_solana', 'paid_aptos',
   'invoice_test', 'paid_test', 'wallet_created', 'transfer_submitted', 'transfer_test_submitted'];
 const merchantList = document.getElementById('merchants');
 const siteVisits = document.getElementById('site-visits');

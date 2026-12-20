@@ -1,0 +1,153 @@
+(() => {
+  'use strict';
+  // Match www/invoice.html: reject token accounts and malformed public keys.
+  const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+  function b58dec(str, len){
+    if (typeof str !== 'string' || !str) throw new Error('bad base58');
+    let num = 0n;
+    for (const ch of str){ const i = B58.indexOf(ch); if (i < 0) throw new Error('bad base58'); num = num * 58n + BigInt(i); }
+    const bytes = [];
+    while (num > 0n){ bytes.unshift(Number(num & 255n)); num >>= 8n; }
+    for (const ch of str){ if (ch === '1') bytes.unshift(0); else break; }
+    if (len !== undefined){
+      if (bytes.length > len) throw new Error('bad length');
+      while (bytes.length < len) bytes.unshift(0);
+    }
+    return new Uint8Array(bytes);
+  }
+  /* Адрес Solana — 32 байта. Пустая строка, лишние буквы, 31 байт — нет. */
+  function isAddress(s){
+    if (typeof s !== 'string' || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s)) return false;
+    try{ return b58dec(s).length === 32; } catch(e){ return false; }
+  }
+  const P = 2n ** 255n - 19n;
+  const D = (-121665n * modInv(121666n)) % P;
+  function mod(a){ const r = a % P; return r >= 0n ? r : r + P; }
+  function pow(b, e){ let r = 1n; b = mod(b); while (e > 0n){ if (e & 1n) r = r * b % P; b = b * b % P; e >>= 1n; } return r; }
+  function modInv(a){ return pow(a, P - 2n); }
+  function isOnCurve(bytes){
+    let y = 0n;
+    for (let i = 31; i >= 0; i--) y = (y << 8n) | BigInt(i === 31 ? bytes[i] & 0x7f : bytes[i]);
+    if (y >= P) return false;
+    const y2 = y * y % P;
+    const u = mod(y2 - 1n), v = mod(D * y2 + 1n);
+    const x2 = u * modInv(v) % P;
+    if (x2 === 0n) return true;
+    return pow(x2, (P - 1n) / 2n) === 1n;      // критерий Эйлера: квадрат ли
+  }
+  const $ = id => document.getElementById(id);
+  const words = {
+    en:['Accept crypto','payments.','Share a payment link and get USDT or USDC directly in your wallet.','Amount','Network','Your wallet address','Create payment link','No registration required','Enter a positive amount with up to % decimals.','Check the recipient address for this network.','Payment link','Copy link','Copied','New payment link','Expires in','Expired','Select and copy the link manually.','Currency'],
+    ru:['Принимайте','криптовалюту','Отправьте ссылку и получите USDT или USDC прямо на свой кошелёк.','Сумма','Сеть','Адрес вашего кошелька','Создать ссылку на оплату','Без регистрации','Введите сумму больше нуля, до % знаков после запятой.','Проверьте адрес получателя в выбранной сети.','Ссылка на оплату','Скопировать ссылку','Скопировано','Новая ссылка','Осталось','Срок истёк','Скопируйте ссылку вручную.','Валюта'],
+    es:['Acepta pagos','en cripto.','Comparte un enlace y recibe USDT o USDC en tu billetera.','Importe','Red','Tu dirección','Crear enlace de pago','Sin registro','Importe positivo con hasta % decimales.','Revisa la dirección en esta red.','Enlace de pago','Copiar enlace','Copiado','Nuevo enlace','Caduca en','Caducado','Copia el enlace manualmente.','Moneda'],
+    pt:['Aceite cripto','em pagamentos.','Envie um link e receba USDT ou USDC na sua carteira.','Valor','Rede','Endereço da carteira','Criar link de pagamento','Sem cadastro','Valor positivo com até % casas decimais.','Confira o endereço na rede escolhida.','Link de pagamento','Copiar link','Copiado','Novo link','Expira em','Expirado','Copie o link manualmente.','Moeda'],
+    tr:['Kripto ödeme','alın.','Bağlantı paylaşarak cüzdanınıza USDT veya USDC alın.','Tutar','Ağ','Cüzdan adresiniz','Ödeme bağlantısı oluştur','Kayıt gerekmez','En fazla % ondalık basamaklı pozitif tutar girin.','Bu ağ için adresi kontrol edin.','Ödeme bağlantısı','Bağlantıyı kopyala','Kopyalandı','Yeni bağlantı','Kalan süre','Süre doldu','Bağlantıyı elle kopyalayın.','Para birimi'],
+    tg:['Бо крипто','пардохт гиред.','Пайванд фиристед ва USDT ё USDC-ро ба ҳамёни худ гиред.','Маблағ','Шабака','Суроғаи ҳамён','Сохтани пайванди пардохт','Бе бақайдгирӣ','Маблағи мусбат бо то % рақам пас аз вергул ворид кунед.','Суроғаи ин шабакаро санҷед.','Пайванди пардохт','Нусха гирифтан','Нусха шуд','Пайванди нав','Вақти боқимонда','Муҳлат гузашт','Пайвандро дастӣ нусха гиред.','Асъор'],
+    id:['Terima','pembayaran kripto.','Bagikan tautan dan terima USDT atau USDC langsung di dompet Anda.','Jumlah','Jaringan','Alamat dompet Anda','Buat tautan pembayaran','Tanpa pendaftaran','Masukkan jumlah positif hingga % desimal.','Periksa alamat di jaringan ini.','Tautan pembayaran','Salin tautan','Disalin','Tautan baru','Kedaluwarsa dalam','Kedaluwarsa','Salin tautan secara manual.','Mata uang']
+  };
+  let w, timer, expires, flow;
+  const hex = size => Array.from(crypto.getRandomValues(new Uint8Array(size)), n => n.toString(16).padStart(2,'0')).join('');
+  function track(step, id) {
+    fetch('https://wallet.tavarov.com/api/link-event',{method:'POST',body:step+':'+id,
+      credentials:'omit',referrerPolicy:'no-referrer',keepalive:true}).catch(()=>{});
+  }
+  function sync() {
+    const net = $('network').value;
+    $('money').disabled = net === 'base';
+    if (net === 'base') $('money').value='USDC';
+    const usd = $('money').value==='USDC';
+    $('unit').textContent=$('money').value;
+    const token=document.querySelector('.instant .token');
+    token.textContent=usd?'$':'₮';
+    token.style.background=usd?'#2775ca':'#26a17b';
+    $('chain').textContent=$('network').selectedOptions[0].text;
+    document.querySelector('.instant .field>svg').style.display=net==='bnb'?'':'none';
+    $('address').placeholder=net==='solana'?'Solana':'0x…';
+    $('warning').hidden=true;
+  }
+  function localize(){
+    w=words[document.documentElement.lang]||words.en;
+    const title=document.querySelector('.instant h1');
+    title.replaceChildren(w[0],document.createElement('br'),w[1]);
+    for(const [i,selector] of Object.entries({2:'.intro p',3:'label[for=amount]',4:'label[for=network]',5:'label[for=address]',6:'#entry button span',7:'#entry p:last-child',10:'#out h2',11:'#copy',13:'#back'})){
+      document.querySelector('.instant '+selector).textContent=w[i];
+    }
+    $('link').setAttribute('aria-label',w[10]);
+    $('money').setAttribute('aria-label',w[17]);
+    $('notice').textContent='';
+    sync();
+    if(!$('out').hidden) tick();
+  }
+  function tick(){
+    const left=Math.max(0,expires-Math.floor(Date.now()/1000));
+    $('deadline').textContent=left?w[14]+' '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):w[15];
+    if(!left){
+      clearInterval(timer);
+      $('copy').disabled=true;
+      $('qr').hidden=$('link').hidden=true;
+    }
+  }
+  function fail(field,msg){
+    $('warning').textContent=msg;
+    $('warning').hidden=false;
+    $(field).focus();
+  }
+  $('entry').onsubmit=e=>{
+    e.preventDefault();
+    sync();
+    const net=$('network').value, m=$('address').value.trim(), c=$('money').value;
+    const a=$('amount').value.trim().replace(',','.');
+    const decimals=net==='bnb'?18:6;
+    if(!/^\d{1,12}(\.\d{1,18})?$/.test(a)||Number(a)<=0||(a.split('.')[1]||'').replace(/0+$/,'').length>decimals)
+      return fail('amount',w[8].replace('%',decimals));
+    const valid=net==='solana'?isAddress(m)&&!/^1+$/.test(m)&&isOnCurve(b58dec(m,32)):
+      /^0x[0-9a-fA-F]{40}$/.test(m)&&!/^0x0{40}$/.test(m);
+    if(!valid) return fail('address',w[9]);
+    const s=Math.floor(Date.now()/1000);
+    expires=s+900;
+    flow=hex(16);
+    const invoice={m,a,c,net,s,t:expires,o:'invoice-'+Date.now(),n:'Payment',i:'',h:'0x'+hex(32),flow};
+    const payload=btoa(JSON.stringify(invoice)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    const url='https://wallet.tavarov.com/pay#p='+payload;
+    $('link').value=url;
+    $('detail').textContent=a+' '+c+' · '+$('chain').textContent;
+    $('destination').textContent=m;
+    $('notice').textContent='';
+    $('qr').replaceChildren();
+    $('qr').hidden=$('link').hidden=$('out').hidden=$('copy').disabled=false;
+    $('entry').hidden=true;
+    tick();
+    timer=setInterval(tick,1000);
+    $('out').querySelector('h2').focus({preventScroll:true});
+    track('created',flow);
+    try{
+      new QRCode($('qr'),{text:url,width:600,height:600,correctLevel:QRCode.CorrectLevel.M});
+    }catch{ $('qr').hidden=true; }
+    if (innerWidth<=900) $('out').scrollIntoView({block:'start',behavior:'instant'});
+  };
+  $('copy').onclick=async()=>{
+    tick();
+    if($('copy').disabled)return;
+    const id=flow;
+    try{
+      await navigator.clipboard.writeText($('link').value);
+      track('copied',id);
+      if(flow===id)$('notice').textContent=w[12];
+    }catch{ $('link').select(); $('notice').textContent=w[16]; }
+  };
+  $('back').onclick=()=>{
+    clearInterval(timer);
+    $('out').hidden=true;
+    $('entry').hidden=false;
+    $('amount').select();
+  };
+  $('entry').addEventListener('input',()=>{ $('warning').hidden=true; });
+  $('network').onchange=$('money').onchange=sync;
+  $('site-language').addEventListener('change',localize);
+  localize();
+  $('entry').hidden=false;
+  $('fallback').hidden=true;
+  const visit=hex(16);
+  track('view',visit);
+  $('entry').addEventListener('input',()=>track('start',visit),{once:true});
+})();

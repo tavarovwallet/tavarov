@@ -2,7 +2,7 @@
 
 The dashboard lives at `/admin/` on the wallet Pages project. Protect the dashboard and `/api/admin/stats` with one Cloudflare Access application that allows only the owner's email. Leave `POST /api/admin/events` outside the login gate so the wallet can report anonymous web events. Use the canonical wallet host, not a public Pages preview, to collect web events.
 
-In the wallet Pages production environment, bind a D1 database as `ADMIN_STATS`, load `schema.sql`, and configure `ADMIN_STATS_START` as an ISO 8601 timestamp. Set `ADMIN_STATS_SALT` to a stable random secret. Set `ADMIN_OWNER_EMAIL`, `ADMIN_ACCESS_TEAM` (the team slug), and `ADMIN_ACCESS_AUD` (the Access application audience). The stats API validates the signed Access assertion and owner email. It rejects requests if auth is unconfigured.
+In the wallet Pages production environment, bind a D1 database as `ADMIN_STATS`, load `schema.sql` and `link-events.sql`, and configure `ADMIN_STATS_START` as an ISO 8601 timestamp. Set `ADMIN_STATS_SALT` to a stable random secret. Set `ADMIN_OWNER_EMAIL`, `ADMIN_ACCESS_TEAM` (the team slug), and `ADMIN_ACCESS_AUD` (the Access application audience). The stats API validates the signed Access assertion and owner email. It rejects requests if auth is unconfigured.
 
 The production deployment needs to use the current `www` and `functions` source together. The older `deploy-web` copy is not this source. Verify the published privacy notice describes anonymous web event collection before activating it.
 

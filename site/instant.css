@@ -1,0 +1,46 @@
+
+.instant{display:grid;grid-template-columns:1fr 450px;align-items:center;gap:55px;min-height:calc(100svh - 85px);padding-block:56px 76px}
+.intro small{font-size:14px;font-weight:650;letter-spacing:.11em;color:#754ddd}
+.intro h1{font-size:clamp(60px,6.15vw,89px);letter-spacing:-.058em;line-height:1.01;margin:21px 0 24px}
+.intro p{font-size:21px;line-height:1.45;color:#686870;letter-spacing:-.03em;max-width:395px}
+.intro a{display:inline-flex;align-items:center;gap:6px;margin-top:28px;color:#7046d5;font-size:16px;font-weight:530}
+.panel{min-width:0;border-radius:30px;padding:32px;background:white;border:1px solid #e8e6ee;box-shadow:0 22px 60px #3423590e,0 4px 12px #36265205;position:relative}
+.panel:before{content:"";position:absolute;inset:-28px;z-index:-1;background:radial-gradient(ellipse,#e2d8ff88,transparent 71%);filter:blur(25px)}
+.panel label{display:block;font-size:14px;font-weight:550;letter-spacing:-.02em;margin:0 0 9px}
+.field{background:#f6f6f8;border-radius:15px;display:flex;align-items:center;padding:0 16px;height:55px;margin-bottom:21px;gap:10px;position:relative}
+.field:focus-within{outline:2px solid #9875f5}
+.field input,.field select{font:inherit;letter-spacing:-.025em;outline:0;border:0;min-width:0;flex:1;background:transparent;color:#202027;appearance:none}
+.field select{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+.field b{font-weight:540;letter-spacing:-.03em}
+.field i{display:block;width:8px;height:8px;border-bottom:1.6px solid;border-right:1.6px solid;transform:rotate(45deg);margin:-4px 4px 0 auto}
+.sum{height:76px;padding-right:12px}.sum input{font-size:33px;font-weight:560;letter-spacing:-.055em}
+.coin{display:flex;align-items:center;gap:7px;position:relative;padding:10px;background:white;box-shadow:0 1px 4px #0001;border-radius:12px;font-size:15px}
+.coin i{margin-left:4px}
+.token{background:#26a17b;color:white;border-radius:50%;width:22px;height:22px;display:grid;place-items:center;font-size:15px;font-weight:700}
+.panel .go{display:flex;justify-content:center;align-items:center;gap:10px;background:#7650df;color:white;font-weight:560;letter-spacing:-.02em;border-radius:15px;width:100%;height:56px;font-size:17px}
+.go:hover{background:#633ecc}
+.panel p{text-align:center;color:#73717c;margin-top:14px;font-size:13px}
+#out{text-align:center}#qr img,#qr canvas{margin:28px auto}#out h2{font-size:32px}#out [id=detail]{overflow-wrap:anywhere}
+@media(max-width:900px){.panel:before{inset:-12px}.instant{grid-template-columns:minmax(0,1fr);gap:28px;max-width:530px;padding:34px 18px 40px;min-height:auto}.intro{text-align:center}.intro small{font-size:11px}.intro h1{font-size:clamp(40px,11vw,58px);margin:10px 0 12px}.intro p{font-size:16px;max-width:305px;margin:auto}.intro a{display:none}.panel{padding:21px;border-radius:24px}.field{margin-bottom:16px;height:50px}.sum{height:63px}.sum input{width:0;font-size:27px}.panel .go{height:51px}.panel p{margin-top:11px}.panel label{font-size:13px}}
+
+.instant [hidden]{display:none}
+.instant .panel{isolation:isolate}
+.instant .panel:before{display:none}
+.instant .panel{box-shadow:0 22px 60px #3423590e,0 4px 12px #36265205,0 0 85px #9060ff0b}
+.instant #warning{color:#a92435;margin:0 0 14px;text-align:left}
+.instant #link{width:100%;margin:15px 0;padding:12px;border-radius:12px;border:1px solid #ddd;font:inherit}
+.instant #back{background:none;color:#6844cd;padding:14px}
+.instant #detail{font-size:16px;color:#222}
+.instant #qr{background:white;min-height:200px;display:grid;place-items:center}
+.instant #qr img,.instant #qr canvas{max-width:100%;height:auto;margin:20px auto}
+.instant #destination{overflow-wrap:anywhere;font-family:monospace}
+.instant .intro h1{overflow-wrap:anywhere}
+.instant #deadline{font-variant-numeric:tabular-nums}
+@media(max-width:400px){.instant .sum input{font-size:23px}.instant .coin{padding:9px 6px}}
+.instant #qr img,.instant #qr canvas{width:min(100%,300px);image-rendering:pixelated}
+.instant #qr{padding-inline:12px}
+.instant #out{scroll-margin-top:8px}
+.instant .field:has(select:disabled) .coin i{display:none}
+.instant #copy:disabled{opacity:.5}
+.instant #destination{font-size:12px;line-height:1.4}
+@media(max-width:360px){.instant #destination{font-size:11px}}

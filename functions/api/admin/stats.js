@@ -83,8 +83,9 @@ export async function onRequestGet({ request, env }) {
         WHEN id GLOB 'paid_chain:solana:*' THEN 'paid_solana'
         WHEN id GLOB 'app:*' THEN 'app_' || kind
         ELSE kind END AS kind, COUNT(*) AS count
-       FROM admin_events WHERE occurred >= ? GROUP BY 1`)
-      .bind(liveSince).all(),
+       FROM admin_events WHERE occurred >= ? GROUP BY 1
+       UNION ALL SELECT 'link_' || kind, COUNT(*) FROM link_events WHERE occurred >= ? GROUP BY kind`)
+      .bind(liveSince,liveSince).all(),
     env.ADMIN_STATS.prepare(funnelQuery).bind(start, start, liveSince, liveSince, liveSince, liveSince).first(),
     env.ADMIN_STATS.prepare(merchantsQuery).bind(liveSince).all(),
     readSiteTraffic(env, days),

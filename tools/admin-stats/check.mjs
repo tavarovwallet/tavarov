@@ -9,6 +9,7 @@ import { onRequestGet } from '../../functions/api/admin/stats.js';
 const db = new DatabaseSync(':memory:');
 db.exec(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'));
 db.exec(readFileSync(new URL('./history.sql', import.meta.url), 'utf8'));
+db.exec(readFileSync(new URL('./link-events.sql', import.meta.url), 'utf8'));
 const d1 = { batch: operations => Promise.all(operations.map(op => op.all())), prepare: sql => ({ bind: (...args) => ({
   run: async () => db.prepare(sql).run(...args),
   all: async () => ({ results: db.prepare(sql).all(...args) }),
@@ -99,3 +100,23 @@ assert.equal(week.funnel.activated, 0);
 assert.equal(week.funnel.first_invoice, 0);
 assert.equal(week.funnel.repeat_payment, 1);
 console.log('Passed: D1 events, owner authorization, retry deduplication, date filter, live/test split and counters');
+const {onRequestPost: linkEvent} = await import('../../functions/api/link-event.js');
+const linkPost = (from, body) => linkEvent({env,request:new Request(origin+'/api/link-event',{method:'POST',headers:{Origin:from},body})});
+const siteOrigin='https://tavarov.com';
+const key='a'.repeat(32);
+assert.equal((await linkPost('https://example.org','view:'+key)).status,403);
+assert.equal((await linkPost(siteOrigin,'paid_live:'+key)).status,400);
+assert.equal((await linkPost(siteOrigin,'opened:'+key)).status,400);
+assert.equal((await linkPost(siteOrigin,'created:'+key+' extra')).status,400);
+for(const step of ['view','start','created','copied','opened','opened','wallet','success_screen']){
+  const from=['opened','wallet','success_screen'].includes(step)?origin:siteOrigin;
+  const response=await linkPost(from,step+':'+key);
+  assert.equal(response.status,204);
+  assert.equal(response.headers.get('Access-Control-Allow-Origin'),from);
+}
+const signals=(await (await get(good,30)).json()).counts;
+assert.equal(signals.link_opened,1);
+assert.equal(signals.link_created,1);
+assert.equal(signals.link_success_screen,1);
+assert.equal(signals.paid_live,full.counts.paid_live);
+console.log('Passed: isolated link analytics, origins, data format, deduplication');
