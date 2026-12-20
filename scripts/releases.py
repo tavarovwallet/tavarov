@@ -4,7 +4,7 @@ import io
 import json
 import re
 import time
-import urllib.request
+import subprocess
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
@@ -19,7 +19,11 @@ label = apk['version']+' · '+apk['size']
 cta = 'Download '+version+' (.zip)'
 
 
+download = 'downloads/tavarov-pay.zip?v=' + version
+
 def build():
+    for page in (site/'woocommerce.html',site/'en/woocommerce.html'):
+        page.write_text(re.sub(r'downloads/tavarov-pay\.zip(?:\?v=[\d.]+)?', download, page.read_text()))
     for path in (site/'wallet.html',site/'translations.js'):
         text = re.sub(r'\b\d+\.\d+\.\d+ · [\d.]+ MB', label, path.read_text())
         text = re.sub(r'(?<=SHA-256<br>)[a-f0-9]{64}', apk['sha256'], text)
@@ -40,15 +44,18 @@ def check(read):
         raise ValueError('Translated APK metadata differs')
     if cta not in read('en/woocommerce.html').decode() or 'Stable tag: '+version not in (plugin/'readme.txt').read_text():
         raise ValueError('WooCommerce version differs')
-    with ZipFile(io.BytesIO(read('downloads/tavarov-pay.zip'))) as z:
+    for page in ('woocommerce.html','en/woocommerce.html'):
+        if '/'+download+'"' not in read(page).decode():
+            raise ValueError('Outdated download link in '+page)
+    with ZipFile(io.BytesIO(read(download))) as z:
         if sorted(z.namelist()) != sorted(files) or any(z.read(k)!=v for k,v in files.items()):
             raise ValueError('WooCommerce file mismatch')
     print('Verified', apk['version'], version, len(files), 'plugin files')
 
 
 def fetch(name):
-    with urllib.request.urlopen('https://tavarov.com/'+name.removesuffix('.html'),timeout=25) as r:
-        return r.read()
+    url = 'https://tavarov.com/'+name.removesuffix('.html')
+    return subprocess.check_output(['curl','-fsSL','--max-time','25',url])
 
 
 if __name__ == '__main__':
@@ -58,7 +65,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
     if args.write:
         build()
-    check(lambda name:(site/name).read_bytes())
+    check(lambda name:(site/name.split('?')[0]).read_bytes())
     if args.live:
         for retry in range(4):
             try:
