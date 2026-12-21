@@ -4,7 +4,7 @@ import fs from 'node:fs';
 const read = path => fs.readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const html = read('www/index.html'), dna = read('www/lib/dna.js');
 assert.equal(dna,read('site/dna.js'));
-assert.ok(read('www/sw.js').includes('./lib/dna.js'));
+assert.ok(read('www/sw.js').includes('./lib/dna.js?v=3'));
 for(const match of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) new vm.Script(match[1]);
 const nodes = {};
 const element = () => ({

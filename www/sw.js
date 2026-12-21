@@ -23,14 +23,14 @@
  *   меняются годами. Когда меняются, у них меняется и версия в имени
  *   кэша ниже.
  */
-const CACHE = 'tavarov-v13';   // v9: версии в адресах каталога и логотипов, избранное, поиск монет на адресе
+const CACHE = 'tavarov-v14';   // v9: версии в адресах каталога и логотипов, избранное, поиск монет на адресе
 const FILES = [
   './',
   './index.html',
   './manifest.json',
   './lib/ethers.umd.min.js',
   './lib/nacl-fast.min.js',
-  './lib/dna.js',
+  './lib/dna.js?v=3',
   './lib/qrcode.min.js',
   './lib/qr-scanner.umd.min.js',
   './lib/qr-scanner-worker.min.js',
