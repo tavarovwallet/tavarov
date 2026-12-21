@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Games · NoN Wallet</title>
+<meta name="description" content="Challenge a wallet, compare chain habits or replay a sale. No wallet connection or signature.">
+<link rel="stylesheet" href="games.css">
+<header><a href="/wallet">N<span>(•)</span>N Wallet</a><b>Games</b><a href="/">Tavarov ↗</a></header>
+<main>
+<nav aria-label="Games">
+<a href="#battle">Wallet Battle</a><a href="#match">Wallet Match</a><a href="#paper">Paper Hands</a><a href="roast.html">Roast ↗</a>
+</nav>
+<div class="layout">
+<article>
+<h1></h1><p id="intro"></p>
+<form autocomplete="off">
+<div id="fields"></div>
+<button id="play"></button>
+<button type="button" id="challenge">Create a challenge link</button>
+</form>
+<div id="share" hidden><label>Challenge link<input readonly id="url"></label><button id="copy">Copy link</button></div>
+<p id="message" role="status"></p>
+<small id="privacy"></small>
+<details><summary>How it works</summary><p id="rules"></p></details>
+</article>
+<section aria-label="Game result">
+<canvas width="1080" height="1350" role="img" aria-live="polite"></canvas>
+<div class="actions"><button id="demo">Next example</button><button id="save">Save PNG ↓</button></div>
+</section>
+</div>
+</main>
+<script src="games.js"></script>
+</html>

@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import fs from 'node:fs';
+const game={};
+vm.runInNewContext(fs.readFileSync(new URL('../site/games.js',import.meta.url),'utf8'),game);
+const {compare,paper,invite}=game;
+assert.equal(compare([184n,414n],[301n,95n])[0],'2  :  1');
+assert.equal(compare([0n,0n],[0n,0n])[0],'0  :  0');
+assert.equal(compare([1n,1n],[2n,2n],true)[0],'100% match');
+assert.equal(compare([1n,0n],[0n,1n],true)[0],'0% match');
+assert.throws(()=>compare([0n,0n],[1n,0n],true));
+assert.equal(paper([25,12,65])[0],'$1,325');
+assert.match(paper([1,7,2])[1],/avoided/);
+assert.throws(()=>paper([-1,1,2]));
+assert.equal(invite('#battle/184/414').join('/'),'184/414');
+for(const h of ['#battle/-1/2','#battle/18446744073709551616/2','#battle/0/0/1','#match/0/1'])assert.equal(invite(h),null);
+console.log('Games tests passed');

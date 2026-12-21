@@ -1,0 +1,31 @@
+@font-face{font-family:Manrope;src:url(fonts/manrope-latin.woff2)}
+*{box-sizing:border-box}
+body{--accent:#b9a2ff;margin:0;background:#101015;color:#faf9ff;font:16px/1.5 Manrope,system-ui,sans-serif;color-scheme:dark}
+header,main{width:min(100% - 40px,980px);margin:auto}
+header,nav,.actions{display:flex;align-items:center;gap:10px}
+header{padding:26px 0;border-bottom:1px solid #292931}
+header a:first-child{font-weight:800;font-size:20px;letter-spacing:-.7px}
+header b{border-left:1px solid #43404e;padding-left:12px;font-weight:500}
+header a:last-child{margin-left:auto;color:#c5c3cf;font-size:14px}
+a{color:inherit;text-decoration:none}
+span,#message{color:var(--accent)}
+nav{margin:28px 0 42px;flex-wrap:wrap;gap:4px}
+nav a{padding:11px 18px;border-radius:40px;color:#c4c1ce;font-size:15px;text-align:center}
+nav a[aria-current],nav a:hover{background:#282632;color:var(--accent)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);gap:9%;padding-bottom:60px;align-items:center}
+h1{font-size:clamp(42px,5.5vw,67px);letter-spacing:-.068em;line-height:1.05;margin:0}
+p{color:#ccc9d5;margin:14px 0 22px}
+button,input{border:0;border-radius:14px;width:100%;font:inherit;padding:14px;color:inherit;background:#26242f;min-height:46px}
+input{font-size:16px;background:#1c1b23;border:1px solid #3c3947;margin:6px 0 15px}
+label,summary,small{display:block;color:#cbc8d5;font-size:14px}
+button,summary{cursor:pointer;font-weight:700}
+button:hover{filter:brightness(1.12)}
+button:disabled{opacity:.6;cursor:wait}
+#play{background:var(--accent);color:#171421}
+#challenge,#share,.actions{margin-top:10px}
+small,details{margin-top:14px;font-size:13px;color:#aba7b9}
+summary{display:list-item;font-size:13px}
+#message:empty{display:none}
+canvas{display:block;width:100%;border-radius:24px}
+.actions button{font-size:14px;padding:12px 5px}
+@media(max-width:760px){header,main{max-width:460px}nav{display:grid;grid-template-columns:1fr 1fr;margin:18px 0 26px}nav a{padding:12px 3px;font-size:14px}.layout{grid-template-columns:100%;gap:24px}header{padding:18px 0}header a:first-child{font-size:17px}header b{font-size:14px}h1{font-size:42px}}
