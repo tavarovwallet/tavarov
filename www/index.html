@@ -882,7 +882,9 @@ label.check input:focus-visible{ outline:2px solid var(--accent); outline-offset
 .has-dna canvas{ display:block; width:100%; height:100%; image-rendering:pixelated; }
 #dnaPanel{ display:flex; align-items:center; gap:12px; margin:0 0 18px; }
 #dnaPortrait{ width:64px; height:64px; flex:none; }
-#dnaSync{ color:var(--accent); background:none; padding:5px 0; border:0; font:inherit; font-size:14px; cursor:pointer; text-align:left; }
+#dnaProgress{ width:100%; display:block; height:7px; accent-color:var(--accent); margin:8px 0; }
+#dnaDetail{ color:var(--label-2); font-size:13px; }
+#dnaPanel>div:last-child{ flex:1; }
 
 /* Главный экран: сумма — без карточки, крупно; график под ней; адрес тише. */
 .dash-hero{ background:none !important; box-shadow:none !important; padding:2px 2px 0 !important; overflow:visible; margin-bottom:6px; }
@@ -2660,7 +2662,8 @@ html.android .push-in, html.android .pop-in{ animation-duration:.2s; }
     <div id="dnaPanel" class="hidden">
       <div id="dnaPortrait" aria-hidden="true"></div>
       <div><strong id="dnaLabel" aria-live="polite"></strong><br>
-        <button type="button" id="dnaSync" onclick="syncWalletPet()"></button>
+        <progress id="dnaProgress" max="1000" value="0" aria-labelledby="dnaLabel"></progress>
+        <span id="dnaDetail"></span>
       </div>
     </div>
     <div class="group" id="walletsList"></div>
@@ -3384,13 +3387,34 @@ function walletsEnsureIds(){
   let n = wallet.n;
   (wallet.others || []).forEach(o => { if (!o.id) o.id = walletId(); if (!o.n) o.n = ++n; });
 }
-// Wallet DNA. Only an explicit refresh reads public transaction counts.
-const petLevels = new Map();
-let petRequest = null;
+// Wallet DNA. Cosmetic, device-local progress. No extra RPCs, no rewards.
+function petJournal(addr){
+  try{
+    const entries=JSON.parse(localStorage.getItem('non.pet.v1.'+addr) || '[]');
+    return new Set(entries.filter(id=>/^(1|56):0x[0-9a-f]{64}$/.test(id)).slice(0,petSteps[petSteps.length-1]));
+  }catch(e){return new Set();}
+}
+function creditPet(cfg,hash,receipt){
+  try{
+    if(cfg!==MAINNET.eth && cfg!==MAINNET.bnb) return;
+    if(receipt.status!=='0x1' || !/^0x[0-9a-f]{64}$/i.test(hash) ||
+       receipt.transactionHash?.toLowerCase()!==hash.toLowerCase()) return;
+    const addr=receipt.from?.toLowerCase();
+    if(!/^0x[0-9a-f]{40}$/.test(addr))return;
+    const seen=petJournal(addr), id=cfg.chainId+':'+hash.toLowerCase();
+    if(seen.size>=petSteps[petSteps.length-1] || seen.has(id))return;
+    seen.add(id);
+    localStorage.setItem('non.pet.v1.'+addr,JSON.stringify([...seen]));
+    if(wallet?.evm?.address?.toLowerCase()===addr){
+      renderWalletChip();
+      renderPetPanel();
+      if(!document.getElementById('walletsModal').classList.contains('hidden'))renderWalletsList();
+    }
+  }catch(e){ /* A failed cosmetic update must never block a payment. */ }
+}
 function clearWalletPet(){
-  petLevels.clear();
-  petRequest = null;
-  for(const id of ['walletChipDot','dnaPortrait','dnaLabel','walletsList']){
+  document.getElementById('dnaProgress').value=0;
+  for(const id of ['walletChipDot','dnaPortrait','dnaLabel','dnaDetail','walletsList']){
     document.getElementById(id)?.replaceChildren();
   }
 }
@@ -3402,7 +3426,7 @@ function renderPetIcon(el,address,fallback){
   if(!address) return;
   try{
     const key = address.toLowerCase();
-    const pet = petLevels.get(key) || walletPet(key,[0n,0n]);
+    const pet = walletPet(key,[0n,0n],petJournal(key).size);
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 128;
     drawPet(canvas.getContext('2d'),pet,64,64,4);
@@ -3412,43 +3436,19 @@ function renderPetIcon(el,address,fallback){
     return pet;
   }catch(e){ /* Keep the original wallet mark if canvas is unavailable. */ }
 }
-function renderPetPanel(failed=false){
-  const addr = wallet?.evm?.address?.toLowerCase();
-  const pet = renderPetIcon(document.getElementById('dnaPortrait'),addr,'');
+function renderPetPanel(){
+  const pet=renderPetIcon(document.getElementById('dnaPortrait'),wallet?.evm?.address,'');
   document.getElementById('dnaPanel').classList.toggle('hidden',!pet);
-  if(!pet) return;
-  const ru = lang === 'ru' || lang === 'tg';
-  const button = document.getElementById('dnaSync');
-  const level = petLevels.has(addr) ? (ru?'Уровень ':'Level ')+pet.level : 'Wallet DNA';
-  document.getElementById('dnaLabel').textContent = pet.name+' · '+level;
-  button.hidden = NETWORKS !== MAINNET;
-  button.disabled = petRequest?.addr === addr;
-  button.textContent = button.disabled ? (ru?'Обновляем…':'Syncing…') :
-    failed ? (ru?'Ошибка сети. Повторить':'Sync failed. Retry') :
-    (ru?'Обновить уровень по ETH и BNB':'Sync level from Ethereum & BNB Chain');
-}
-async function syncWalletPet(){
-  const addr = wallet?.evm?.address?.toLowerCase();
-  if(!addr || NETWORKS !== MAINNET || petRequest?.addr === addr) return;
-  const request = petRequest = {addr};
-  renderPetPanel();
-  let failed = false;
-  try{
-    const counts = await withTimeout(Promise.all(['eth','bnb'].map(net =>
-      getEvmProvider(net).getTransactionCount(addr,'latest'))),12000,'timeout');
-    if(petRequest === request && wallet?.evm?.address?.toLowerCase() === addr)
-      petLevels.set(addr,walletPet(addr,counts.map(BigInt)));
-  }catch(e){ failed = true; }
-  finally{
-    if(petRequest === request){
-      petRequest = null;
-      if(wallet?.evm?.address?.toLowerCase() === addr){
-        renderWalletChip();
-        renderWalletsList();
-        if(failed) renderPetPanel(true);
-      }
-    }
-  }
+  if(!pet)return;
+  const ru=lang==='ru'||lang==='tg';
+  document.getElementById('dnaLabel').textContent=pet.name+' · '+(ru?'Уровень ':'Level ')+pet.level+(pet.level===6?' · Whale':'');
+  const bar=document.getElementById('dnaProgress');
+  bar.max=pet.next||petSteps[petSteps.length-1];
+  bar.value=pet.actions;
+  const count=pet.actions+' / '+bar.max;
+  document.getElementById('dnaDetail').textContent=count+' · '+(ru?
+    'Оплаты и переводы с этого устройства в Ethereum и BNB Chain. Whale за 1 000.':
+    'Payments and transfers from this device on Ethereum and BNB Chain. Whale at 1,000.');
 }
 function renderWalletChip(){
   const nm = document.getElementById('walletChipName');
@@ -7916,7 +7916,7 @@ function clearSendResult(){
   rb.classList.add('hidden'); rb.innerHTML = ''; delete rb.dataset.tx;
 }
 
-async function watchTxLater(hash, txUrl, box){
+async function watchTxLater(hash, txUrl, box, petSender){
   const cfg = NETWORKS[network];
   const urls = (cfg.rpcs && cfg.rpcs.length) ? cfg.rpcs : [cfg.rpc];
   const until = Date.now() + 10 * 60 * 1000;
@@ -7937,6 +7937,7 @@ async function watchTxLater(hash, txUrl, box){
                              : ('<div class="notice notice-err">' + t('k878eff2f') + '</div>');
         }
         if (ok){
+          if(petSender && j.result.from?.toLowerCase()===petSender)creditPet(cfg,hash,j.result);
           try{
             const list = histAll();
             const i = list.findIndex(x => x.hash === hash);
@@ -13579,7 +13580,8 @@ async function doSend(){
         ? '<div class="notice notice-ok">' + escapeHtml(t('kba2e5d30')) + '<a class="link" href="'
         : t('k8c01d8ac')) + escapeHtml(txUrl) + t('k9e48721e');
     if (lastTxHash) resultBox.dataset.tx = lastTxHash; else delete resultBox.dataset.tx;
-    if (evmKind && lastTxHash) watchTxLater(lastTxHash, txUrl, resultBox);
+    if (evmKind && lastTxHash) watchTxLater(lastTxHash, txUrl, resultBox,
+      !testTransfer && sendIntent!=='withdraw' && cfg===NETWORKS[network] ? w.evm?.address?.toLowerCase() : null);
 
     /* Записываем операцию в свой журнал сразу. Сеть о ней забудет через час,
        а человеку она нужна и завтра. */

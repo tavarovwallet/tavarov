@@ -1,16 +1,18 @@
 'use strict';
 // A visual seed only. Never use for identity or proof of ownership.
-function walletPet(address,[eth,bnb]){
+const petSteps=[0,10,50,200,500,1000];
+function walletPet(address,[eth,bnb],actions=0){
+ if(!Number.isSafeInteger(actions)||actions<0)throw Error('Invalid action count');
  if(!/^0x[\da-f]{40}$/i.test(address)||eth<0n||bnb<0n)throw Error('Invalid wallet');
  let seed=2166136261;
  for(const ch of address.toLowerCase())seed=Math.imul(seed^ch.charCodeAt(0),16777619)>>>0;
- const total=eth+bnb;
- const level=1+[1n,10n,50n,200n,1000n].filter(n=>total>=n).length;
+ const level=petSteps.filter(n=>actions>=n).length;
  const name=['Miso','Kiko','Pip','Mochi','Zuzu','Taro','Pixel','Nova','Lumi','Echo','Mika','Ollie','Bean','Nori','Pico','Boba'][seed%16];
- const type=Object.keys(petArt)[(seed>>>16)%8];
+ const original=Object.keys(petArt)[(seed>>>16)%8];
+ const type=level===6?'Whale':original==='Whale'?['Fox','Jelly','Cactus','Bat','Snail','Bunny','Duck'][(seed>>>10)%7]:original;
  const title=['Hatchling','Scout','Runner','Pilot','Guardian','Legend'][level-1];
  const affinity=eth===bnb?'Dual':eth>bnb?'Ethereum':'BNB Chain';
- return {seed,level,name,type,title,affinity};
+ return {seed,level,name,type,title,affinity,actions,next:petSteps[level]??null};
 }
 // Each silhouette has its own pose. One tile is two logical pixels.
 const petArt = {
@@ -208,7 +210,7 @@ function paintDNA(g,p,demo,avatar=false){
  }
  drawPet(g,p,540,cy,20);
  text(p.name+' the '+p.type,540,933,99);
- text('Level '+p.level+'  ·  '+p.title,540,1025,54,tone);
+ text('Starting form',540,1025,54,tone);
  text(p.affinity+' affinity',540,1102,40,'#d1cada');
  g.fillStyle='#534c65';g.fillRect(65,1195,950,2);
  text('tavarov.com/games',65,1285,36,'#fff','left');text('WALLET DNA ↗',1015,1285,33,tone,'right');

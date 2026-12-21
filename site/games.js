@@ -45,7 +45,7 @@ if(typeof document!=='undefined'){
 const $=selector=>document.querySelector(selector);
 let pet=null,carry=null;
 const games={
- dna:['Wallet DNA','Meet the pixel pet behind your address. Save it as an avatar or bring it into a battle.','#c5afff','Reveal my pet','Your address sets the name, species and colors. Different wallets can look alike. Ethereum and BNB Chain account nonces set the level at 0, 1, 10, 50, 200 and 1,000 combined. The more active chain sets affinity. Check back to refresh. No NFT or ownership verification.'],
+ dna:['Wallet DNA','Meet the pixel pet behind your address. Save it as an avatar or bring it into a battle.','#c5afff','Reveal my pet','Your public address sets your starting pet. In NoN Wallet, 1,000 confirmed outgoing payments or transfers on Ethereum and BNB Chain unlock Whale. Progress stays on your device.'],
  battle:['Wallet Battle','Win the most rounds across Ethereum, BNB Chain and balanced use.','#b9a2ff','Battle','One point for each higher account nonce. The third point goes to the more even split across chains. Tied rounds score zero. A challenge shares two editable counts, not proof of ownership.'],
  match:['Wallet Match','Do you two have the same taste in chains?','#ffafca','Check compatibility','100 minus the gap between the two Ethereum shares, in percentage points. Just for fun.'],
  paper:['Paper Hands','Replay a sale. What if you’d held on?','#8de7c2','Calculate','Units × the change in price. Uses your inputs only. Fees and taxes are excluded.']
@@ -87,7 +87,7 @@ function render(result,label,pets=[]){
 function showPet(address,counts,demo){
  pet=walletPet(address,counts);
  paintDNA(ctx,pet,demo);
- const description=pet.name+' the '+pet.type+' · Level '+pet.level+' · '+pet.title+' · '+pet.affinity+' affinity';
+ const description=pet.name+' the '+pet.type+' · Starting form · '+pet.affinity+' affinity';
  canvas.setAttribute('aria-label',(demo?'Example · ':'')+description);
  if(!demo){
   $('#pet-actions').hidden=false;

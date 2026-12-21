@@ -9,8 +9,9 @@ assert.deepEqual(base,walletPet(address.toLowerCase(),[0n,0n]));
 assert.throws(()=>walletPet('bad',[1n,1n]));
 assert.throws(()=>walletPet(address,[-1n,1n]));
 assert.notEqual(walletPet('0x'+'f'.repeat(40),[0n,0n]).seed,base.seed);
-for(const [count,level] of [[0,1],[1,2],[9,2],[10,3],[49,3],[50,4],[199,4],[200,5],[999,5],[1000,6]]){
- const p=walletPet(address,[BigInt(count),0n]);
+for(const [count,level] of [[0,1],[9,1],[10,2],[49,2],[50,3],[199,3],[200,4],[499,4],[500,5],[999,5],[1000,6]]){
+ const p=walletPet(address,[BigInt(count),0n],count);
+ assert.equal(p.type==="Whale",count>=1000);
  assert.equal(p.level,level);
  assert.equal(p.seed,base.seed);
  assert.equal(p.affinity,count?'Ethereum':'Dual');
@@ -26,7 +27,10 @@ for(let i=0;i<512;i++){
  const p=walletPet('0x'+i.toString(16).padStart(40,'0'),[0n,0n]);
  species.add(p.type);
 }
-assert.equal(species.size,8);
+assert.equal(species.size,7);
+assert.ok(!species.has('Whale'));
+assert.notEqual(walletPet(address,[100000n,10000n]).type,'Whale');
+species.add('Whale');
 const silhouettes=new Set();
 for(const type of species){
  for(const seed of [0,256,512,0xffffffff]){
