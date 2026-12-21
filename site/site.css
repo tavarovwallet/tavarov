@@ -70,3 +70,5 @@
 
 .donate-intro{padding-top:75px;padding-bottom:75px;display:flex;align-items:center;justify-content:space-between;gap:30px}.donate-intro h2{font-size:42px}.donate-intro p:not(.eyebrow){color:var(--muted);font-size:16px;margin-top:18px}.donate-intro .button{flex-shrink:0}@media(max-width:760px){.donate-intro{padding-top:55px;padding-bottom:55px;flex-direction:column;text-align:center}.donate-intro h2{font-size:35px}}
 .legal-id{display:block;margin-top:4px;font-size:.92em;opacity:.75}
+.wallet-panel .battle-invite{display:inline-flex;align-items:center;gap:9px;margin-top:8px;min-height:44px;color:#c4afff;font-size:14px;font-weight:600;text-decoration:none;border-radius:5px}
+.wallet-panel .battle-invite:hover,.wallet-panel .battle-invite:focus-visible{color:#fff;text-decoration:underline;text-underline-offset:4px}
