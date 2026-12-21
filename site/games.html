@@ -5,11 +5,11 @@
 <meta name="referrer" content="no-referrer">
 <title>Games · NoN Wallet</title>
 <meta name="description" content="Challenge a wallet, compare chain habits or replay a sale. No wallet connection or signature.">
-<link rel="stylesheet" href="games.css">
+<link rel="stylesheet" href="games.css?v=dna1">
 <header><a href="/wallet">N<span>(•)</span>N Wallet</a><b>Games</b><a href="/">Tavarov ↗</a></header>
 <main>
 <nav aria-label="Games">
-<a href="#battle">Wallet Battle</a><a href="#match">Wallet Match</a><a href="#paper">Paper Hands</a><a href="roast.html">Roast ↗</a>
+<a href="#dna">Wallet DNA</a><a href="#battle">Wallet Battle</a><a href="#match">Wallet Match</a><a href="#paper">Paper Hands</a><a href="roast.html">Roast ↗</a>
 </nav>
 <div class="layout">
 <article>
@@ -19,6 +19,10 @@
 <button id="play"></button>
 <button type="button" id="challenge">Create a challenge link</button>
 </form>
+<div id="pet-actions" hidden>
+ <div class="actions"><button id="duel">Battle a friend</button><button id="pair">Compare DNA</button></div>
+ <a id="post-pet" target="_blank" rel="noopener noreferrer">Post on X ↗</a>
+</div>
 <div id="share" hidden><label>Challenge link<input readonly id="url"></label><button id="copy">Copy link</button></div>
 <p id="message" role="status"></p>
 <small id="privacy"></small>
@@ -26,9 +30,9 @@
 </article>
 <section aria-label="Game result">
 <canvas width="1080" height="1350" role="img" aria-live="polite"></canvas>
-<div class="actions"><button id="demo">Next example</button><button id="save">Save PNG ↓</button></div>
+<div class="actions"><button id="demo">Next example</button><button id="avatar" hidden>Avatar ↓</button><button id="save">Save PNG ↓</button></div>
 </section>
 </div>
 </main>
-<script src="games.js"></script>
+<script src="dna.js?v=2"></script><script src="games.js?v=dna1"></script>
 </html>
