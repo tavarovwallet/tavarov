@@ -1,0 +1,1 @@
+Hewan piksel: setiap dompet punya hewan sendiri yang tumbuh bersama pembayaran Anda. Layar tagihan menunjukkan apakah BNB cukup untuk biaya jaringan. Kasir mengonfirmasi penjualan hanya setelah tagihan diverifikasi di jaringan.

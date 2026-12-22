@@ -1,0 +1,1 @@
+Wallet pets: every wallet gets its own pixel pet that grows with your payments. Payments: the invoice screen shows whether you have enough BNB for the network fee. The till confirms a sale only after the invoice is verified on the network.
