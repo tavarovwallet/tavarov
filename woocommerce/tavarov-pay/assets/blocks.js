@@ -20,8 +20,59 @@
 			el( 'span', null, title )
 		);
 	};
-	var Content = function () {
-		return description ? el( 'p', null, description ) : null;
+	var choices = data.choices || {};
+	var coins = Object.keys( choices );
+	var names = data.networks || {};
+	var i18n = data.i18n || {};
+	var useState = window.wp.element.useState;
+	var useEffect = window.wp.element.useEffect;
+
+	function field( id, label, value, options, onChange ) {
+		return el(
+			'p',
+			{ style: { margin: '0 0 12px' } },
+			el( 'label', { htmlFor: id, style: { display: 'block', marginBottom: '4px' } }, label ),
+			el(
+				'select',
+				{
+					id: id,
+					value: value,
+					onChange: function ( e ) { onChange( e.target.value ); },
+					style: { width: '100%', padding: '12px', fontSize: '16px', border: '1px solid currentColor', borderRadius: '4px', background: 'transparent', color: 'inherit' }
+				},
+				options.map( function ( o ) { return el( 'option', { key: o[ 0 ], value: o[ 0 ], style: { color: '#000' } }, o[ 1 ] ); } )
+			)
+		);
+	}
+
+	var Content = function ( props ) {
+		var c = useState( coins[ 0 ] || '' );
+		var coin = c[ 0 ];
+		var list = choices[ coin ] || [];
+		var n = useState( list[ 0 ] || '' );
+		// Changing the coin can remove the chosen network (no USDT on Base).
+		var network = list.indexOf( n[ 0 ] ) >= 0 ? n[ 0 ] : ( list[ 0 ] || '' );
+		var setup = props.eventRegistration && props.eventRegistration.onPaymentSetup;
+		var types = props.emitResponse && props.emitResponse.responseTypes;
+
+		useEffect( function () {
+			if ( ! setup ) { return; }
+			return setup( function () {
+				return {
+					type: types ? types.SUCCESS : 'success',
+					meta: { paymentMethodData: { tavarov_pay_coin: coin, tavarov_pay_network: network } }
+				};
+			} );
+		}, [ setup, coin, network ] );
+
+		return el(
+			'div',
+			null,
+			description ? el( 'p', null, description ) : null,
+			coins.length ? field( 'tavarov-pay-coin', i18n.coin || 'Coin', coin, coins.map( function ( x ) { return [ x, x ]; } ), c[ 1 ] ) : null,
+			coins.length ? field( 'tavarov-pay-network', i18n.network || 'Network', network, list.map( function ( x ) { return [ x, names[ x ] || x ]; } ), n[ 1 ] ) : null,
+			data.hint ? el( 'p', { style: { fontSize: '0.875em', margin: 0 } }, decode( data.hint ) ) : null
+		);
 	};
 
 	registry.registerPaymentMethod( {

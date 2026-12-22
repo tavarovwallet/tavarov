@@ -56,11 +56,19 @@ final class Tavarov_Pay_Blocks extends AbstractPaymentMethodType {
 	 * @return array
 	 */
 	public function get_payment_method_data() {
+		$gw = Tavarov_Pay_Gateway::get();
 		return array(
 			'title'       => $this->get_setting( 'title', __( 'USDT or USDC (crypto)', 'tavarov-pay' ) ),
 			'description' => $this->get_setting( 'description', '' ),
 			'icon'        => TAVAROV_PAY_URL . 'assets/icon.svg',
 			'supports'    => array( 'products' ),
+			'choices'     => $gw ? $gw->choices() : array(),
+			'networks'    => Tavarov_Pay_Gateway::NETWORK_LABELS,
+			'hint'        => Tavarov_Pay_Gateway::choice_hint() . ( $gw && $gw->is_available() ? ' ' . $gw->rate_note() : '' ),
+			'i18n'        => array(
+				'coin'    => __( 'Coin', 'tavarov-pay' ),
+				'network' => __( 'Network', 'tavarov-pay' ),
+			),
 		);
 	}
 }

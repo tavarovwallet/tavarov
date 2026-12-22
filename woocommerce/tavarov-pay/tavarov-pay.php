@@ -3,7 +3,7 @@
  * Plugin Name:       Tavarov Pay – Crypto Payments for WooCommerce (USDT, USDC)
  * Plugin URI:        https://tavarov.com/woocommerce
  * Description:       Accept USDT and USDC on BNB Chain, Ethereum, Base, X Layer, Solana or Aptos in WooCommerce. Customers pay from any wallet, the money goes straight to your own wallet, no custodian in between.
- * Version:           1.3.1
+ * Version:           1.4.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Tavarov
@@ -13,14 +13,14 @@
  * Text Domain:       tavarov-pay
  * Requires Plugins:  woocommerce
  * WC requires at least: 7.6
- * WC tested up to:   11.1
+ * WC tested up to:   11.4
  *
  * @package TavarovPay
  */
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'TAVAROV_PAY_VERSION', '1.3.1' );
+define( 'TAVAROV_PAY_VERSION', '1.4.0' );
 define( 'TAVAROV_PAY_FILE', __FILE__ );
 define( 'TAVAROV_PAY_DIR', plugin_dir_path( __FILE__ ) );
 define( 'TAVAROV_PAY_URL', plugin_dir_url( __FILE__ ) );
@@ -64,7 +64,12 @@ function tavarov_pay_init() {
 	add_filter( 'woocommerce_order_actions', array( 'Tavarov_Pay_Gateway', 'order_actions' ), 10, 2 );
 	add_action( 'woocommerce_order_action_tavarov_pay_check', array( 'Tavarov_Pay_Gateway', 'order_action_check' ) );
 
-	add_action( 'woocommerce_blocks_loaded', 'tavarov_pay_register_blocks' );
+	// WooCommerce may have loaded its blocks before this plugin: then the action has already run.
+	if ( did_action( 'woocommerce_blocks_loaded' ) ) {
+		tavarov_pay_register_blocks();
+	} else {
+		add_action( 'woocommerce_blocks_loaded', 'tavarov_pay_register_blocks' );
+	}
 }
 
 /**

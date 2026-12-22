@@ -30,6 +30,10 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 	const META_ATTEMPT  = '_tavarov_pay_attempt';
 	const META_STATUS   = '_tavarov_pay_status';
 	const META_NETWORK  = '_tavarov_pay_network';
+	/** Order total in the store currency when the invoice was created, e.g. "20 EUR". */
+	const META_TOTAL    = '_tavarov_pay_total';
+	/** Every invoice created for the order: id => details. The customer may switch networks. */
+	const META_INVOICES = '_tavarov_pay_invoices';
 
 	/** Networks the API accepts, and what it calls them in invoices. */
 	const NETWORKS = array(
@@ -41,6 +45,19 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 		'aptos'    => 'aptos',
 	);
 
+	/** Network names for people. */
+	const NETWORK_LABELS = array(
+		'bnb'      => 'BNB Chain',
+		'ethereum' => 'Ethereum',
+		'base'     => 'Base',
+		'xlayer'   => 'X Layer',
+		'solana'   => 'Solana',
+		'aptos'    => 'Aptos',
+	);
+
+	/** Invoices per order that are still re-checked. */
+	const INVOICES_MAX = 12;
+
 	/** Re-checks after the invoice is created, in seconds. */
 	const CHECKS = array( 180, 900, 3600 );
 
@@ -51,14 +68,15 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 	 */
 	public function __construct() {
 		$this->id                 = 'tavarov_pay';
-		$this->has_fields         = false;
+		$this->has_fields         = true;
 		$this->method_title       = __( 'Tavarov Pay (USDT / USDC)', 'tavarov-pay' );
-		$this->method_description = __( 'Accept USDT and USDC on BNB Chain, Ethereum, Base, X Layer or Solana. The customer pays from any wallet and the money goes straight to your wallet — Tavarov Pay never holds it. Fee: 1% per payment.', 'tavarov-pay' );
+		$this->method_description = __( 'Accept USDT and USDC on BNB Chain, Ethereum, Base, X Layer, Solana or Aptos. The customer chooses the coin and the network, pays from any wallet and the money goes straight to your wallet — Tavarov Pay never holds it. Fee: 1% per payment.', 'tavarov-pay' );
 		$this->icon               = apply_filters( 'tavarov_pay_icon', TAVAROV_PAY_URL . 'assets/icon.svg' );
 		$this->supports           = array( 'products' );
 
 		$this->init_form_fields();
 		$this->init_settings();
+		$this->adopt_old_settings();
 
 		$this->title       = $this->get_option( 'title' );
 		$this->description = $this->get_option( 'description' );
@@ -119,19 +137,24 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 				'description' => __( 'Optional but recommended. In the cabinet, set the webhook URL shown above and paste the whsec_… secret here: payments are then confirmed within seconds.', 'tavarov-pay' ),
 				'default'     => '',
 			),
-			'network'        => array(
-				'title'       => __( 'Network', 'tavarov-pay' ),
-				'type'        => 'select',
-				'description' => __( 'Where the customer pays. BNB Chain, Base, X Layer, Solana and Aptos cost a fraction of a cent per payment; Ethereum network fees are noticeably higher. Base has USDC only. On X Layer USDT is USDT0 and the customer pays gas in OKB from MetaMask, OKX Wallet or another EVM wallet. On Aptos the customer pays from Petra, OKX Wallet, Bitget Wallet or another Aptos wallet and needs a little APT for gas. Test keys (tp_test_) always use the BNB test network.', 'tavarov-pay' ),
+			'networks'       => array(
+				'title'       => __( 'Networks', 'tavarov-pay' ),
+				'type'        => 'multiselect',
+				'class'       => 'wc-enhanced-select',
+				'description' => __( 'The customer chooses one of these at checkout. BNB Chain, Ethereum, Base and X Layer all pay to the wallet that created the API key. Solana and Aptos need your address below. Network fees are paid by the customer: a fraction of a cent everywhere except Ethereum, where they are noticeably higher. Test keys (tp_test_) always use the BNB test network.', 'tavarov-pay' ),
+				'options'     => self::NETWORK_LABELS,
+				'default'     => array( 'bnb', 'ethereum', 'base', 'xlayer' ),
+			),
+			'coins'          => array(
+				'title'       => __( 'Coins', 'tavarov-pay' ),
+				'type'        => 'multiselect',
+				'class'       => 'wc-enhanced-select',
+				'description' => __( 'The customer chooses one of these at checkout. Base has USDC only. On X Layer USDT is USDT0.', 'tavarov-pay' ),
 				'options'     => array(
-					'bnb'      => 'BNB Chain',
-					'ethereum' => 'Ethereum',
-					'base'     => 'Base',
-					'xlayer'   => 'X Layer',
-					'solana'   => 'Solana',
-					'aptos'    => 'Aptos',
+					'USDT' => 'USDT',
+					'USDC' => 'USDC',
 				),
-				'default'     => 'bnb',
+				'default'     => array( 'USDT', 'USDC' ),
 			),
 			'solana_address' => array(
 				'title'       => __( 'Your Solana address', 'tavarov-pay' ),
@@ -144,15 +167,6 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 				'type'        => 'text',
 				'description' => __( 'Only for the Aptos network: the wallet address (0x and 64 characters, from Petra, OKX Wallet or Bitget Wallet) that receives the money.', 'tavarov-pay' ),
 				'default'     => '',
-			),
-			'currency'       => array(
-				'title'   => __( 'Charge in', 'tavarov-pay' ),
-				'type'    => 'select',
-				'options' => array(
-					'USDT' => 'USDT',
-					'USDC' => 'USDC',
-				),
-				'default' => 'USDT',
 			),
 			'expires'        => array(
 				'title'             => __( 'Invoice lifetime, minutes', 'tavarov-pay' ),
@@ -255,23 +269,92 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 	}
 
 	/**
-	 * Network and currency actually used for a new invoice.
-	 *
-	 * @return array [ network key, currency ]
+	 * Shops updated from 1.3 and older had one network and one coin. Keep exactly
+	 * that until the owner chooses more in the settings.
 	 */
-	private function payment_route() {
-		$network  = (string) $this->get_option( 'network', 'bnb' );
-		if ( ! isset( self::NETWORKS[ $network ] ) ) {
-			$network = 'bnb';
+	private function adopt_old_settings() {
+		if ( ! is_array( $this->settings ) || isset( $this->settings['networks'] ) || ! isset( $this->settings['network'] ) ) {
+			return;
 		}
-		$currency = 'USDC' === $this->get_option( 'currency' ) ? 'USDC' : 'USDT';
+		$network = (string) $this->settings['network'];
+		$network = isset( self::NETWORKS[ $network ] ) ? $network : 'bnb';
+		$coin    = 'base' === $network || 'USDC' === ( $this->settings['currency'] ?? '' ) ? 'USDC' : 'USDT';
+
+		$this->settings['networks'] = array( $network );
+		$this->settings['coins']    = array( $coin );
+	}
+
+	/**
+	 * What the customer can choose: coin => list of network keys.
+	 * A network without a usable address is left out.
+	 *
+	 * @return array
+	 */
+	public function choices() {
 		if ( $this->api()->is_test() ) {
-			return array( 'bnb', 'USDT' ); // The test network only has test USDT.
+			return array( 'USDT' => array( 'bnb' ) ); // The test network only has test USDT.
 		}
-		if ( 'base' === $network ) {
-			$currency = 'USDC'; // There is no USDT on Base.
+		$networks = array_intersect( array_keys( self::NETWORKS ), (array) $this->get_option( 'networks' ) );
+		$out      = array();
+		foreach ( array_intersect( array( 'USDT', 'USDC' ), (array) $this->get_option( 'coins' ) ) as $coin ) {
+			foreach ( $networks as $network ) {
+				if ( ( 'base' === $network && 'USDC' !== $coin ) // There is no USDT on Base.
+					|| ! $this->network_address_ok( $network ) ) {
+					continue;
+				}
+				$out[ $coin ][] = $network;
+			}
 		}
-		return array( $network, $currency );
+		return $out;
+	}
+
+	/**
+	 * Solana and Aptos need the shop's own address; the other networks use the key's wallet.
+	 *
+	 * @param string $network Network key.
+	 * @return bool
+	 */
+	private function network_address_ok( $network ) {
+		if ( 'solana' === $network ) {
+			return self::solana_address_looks_valid( (string) $this->get_option( 'solana_address' ) );
+		}
+		if ( 'aptos' === $network ) {
+			return self::aptos_address_looks_valid( (string) $this->get_option( 'aptos_address' ) );
+		}
+		return true;
+	}
+
+	/**
+	 * The coin and network for a new invoice, as the customer chose them.
+	 *
+	 * @param string $network Posted network, '' when the checkout did not send it.
+	 * @param string $coin    Posted coin, '' when the checkout did not send it.
+	 * @return array|null [ network key, coin ], or null when the pair is not offered.
+	 */
+	private function payment_route( $network = '', $coin = '' ) {
+		foreach ( $this->choices() as $c => $networks ) {
+			if ( '' !== $coin && $coin !== $c ) {
+				continue;
+			}
+			if ( '' === $network ) {
+				return array( $networks[0], $c );
+			}
+			if ( in_array( $network, $networks, true ) ) {
+				return array( $network, $c );
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * A posted checkout field. WooCommerce has already checked the checkout nonce.
+	 *
+	 * @param string $name Field name.
+	 * @return string
+	 */
+	private static function posted( $name ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		return isset( $_POST[ $name ] ) && is_string( $_POST[ $name ] ) ? sanitize_text_field( wp_unslash( $_POST[ $name ] ) ) : '';
 	}
 
 	/**
@@ -287,20 +370,37 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 		echo esc_html__( '1. Open wallet.tavarov.com/dev and sign in with your wallet. 2. Create a key and paste it below. 3. Set the webhook URL above and paste the secret below.', 'tavarov-pay' );
 		echo '</p></div>';
 
-		if ( ! self::store_currency_supported() ) {
-			echo '<div class="notice notice-error inline"><p>' . esc_html(
-				sprintf(
-					/* translators: %s: store currency code, e.g. EUR */
-					__( 'Your store currency is %s. Tavarov Pay charges in US dollar stablecoins, so it is offered at checkout only when the store currency is USD.', 'tavarov-pay' ),
-					get_woocommerce_currency()
-				)
-			) . '</p></div>';
+		$currency = get_woocommerce_currency();
+		if ( Tavarov_Pay_API::key_looks_valid( $this->get_option( 'api_key' ) ) && ! self::is_dollar( $currency ) ) {
+			$rate = $this->rate( $currency );
+			if ( $rate > 0 ) {
+				echo '<div class="notice notice-info inline"><p>' . esc_html(
+					sprintf(
+						/* translators: 1: store currency code, e.g. EUR, 2: rate */
+						__( 'Your store currency is %1$s. Order totals are converted to US dollars at the daily rate, now 1 %1$s = %2$s USD, and rounded up to a cent.', 'tavarov-pay' ),
+						$currency,
+						self::plain_number( $rate )
+					)
+				) . '</p></div>';
+			} else {
+				echo '<div class="notice notice-error inline"><p>' . esc_html(
+					sprintf(
+						/* translators: %s: store currency code, e.g. EUR */
+						__( 'There is no exchange rate for your store currency (%s) right now, so Tavarov Pay is not offered at checkout.', 'tavarov-pay' ),
+						$currency
+					)
+				) . '</p></div>';
+			}
 		}
-		if ( 'solana' === $this->get_option( 'network' ) && ! self::solana_address_looks_valid( (string) $this->get_option( 'solana_address' ) ) ) {
-			echo '<div class="notice notice-error inline"><p>' . esc_html__( 'Network is Solana, but your Solana address is not set. Checkout will not work until you add it.', 'tavarov-pay' ) . '</p></div>';
+		$chosen = (array) $this->get_option( 'networks' );
+		if ( in_array( 'solana', $chosen, true ) && ! $this->network_address_ok( 'solana' ) ) {
+			echo '<div class="notice notice-error inline"><p>' . esc_html__( 'Solana is selected, but your Solana address is not set. Customers will not see Solana until you add it.', 'tavarov-pay' ) . '</p></div>';
 		}
-		if ( 'aptos' === $this->get_option( 'network' ) && ! self::aptos_address_looks_valid( (string) $this->get_option( 'aptos_address' ) ) ) {
-			echo '<div class="notice notice-error inline"><p>' . esc_html__( 'Network is Aptos, but your Aptos address is not set. Checkout will not work until you add it.', 'tavarov-pay' ) . '</p></div>';
+		if ( in_array( 'aptos', $chosen, true ) && ! $this->network_address_ok( 'aptos' ) ) {
+			echo '<div class="notice notice-error inline"><p>' . esc_html__( 'Aptos is selected, but your Aptos address is not set. Customers will not see Aptos until you add it.', 'tavarov-pay' ) . '</p></div>';
+		}
+		if ( ! $this->choices() ) {
+			echo '<div class="notice notice-error inline"><p>' . esc_html__( 'Choose at least one network and one coin that work together. Until then the method is not offered at checkout.', 'tavarov-pay' ) . '</p></div>';
 		}
 		$key = (string) $this->get_option( 'api_key' );
 		if ( 0 === strpos( $key, 'tp_test_' ) ) {
@@ -315,11 +415,95 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 	/* ===================== availability ===================== */
 
 	/**
+	 * Currencies charged 1:1 in stablecoins, without a rate.
+	 *
+	 * @param string $currency Currency code.
 	 * @return bool
 	 */
-	public static function store_currency_supported() {
-		$ok = apply_filters( 'tavarov_pay_supported_currencies', array( 'USD' ) );
-		return in_array( get_woocommerce_currency(), (array) $ok, true );
+	public static function is_dollar( $currency ) {
+		return in_array( $currency, (array) apply_filters( 'tavarov_pay_supported_currencies', array( 'USD' ) ), true );
+	}
+
+	/**
+	 * US dollars for one unit of a currency. Kept for an hour; when the API does
+	 * not answer, the last known daily rate is used for up to a day.
+	 *
+	 * @param string $currency Currency code.
+	 * @return float 0 when there is no rate.
+	 */
+	public function rate( $currency ) {
+		if ( self::is_dollar( $currency ) ) {
+			return 1.0;
+		}
+		if ( ! preg_match( '/^[A-Z]{3}$/', (string) $currency ) ) {
+			return 0.0;
+		}
+		$name = 'tavarov_pay_rate_' . strtolower( $currency );
+		$kept = get_transient( $name );
+		$kept = is_array( $kept ) && isset( $kept['usd'], $kept['at'], $kept['next'] ) ? $kept : array( 'usd' => 0, 'at' => 0, 'next' => 0 );
+		if ( $kept['next'] <= time() ) {
+			$res = $this->api()->get_rate( $currency );
+			$usd = is_array( $res ) && ( $res['currency'] ?? '' ) === $currency && is_numeric( $res['usd'] ?? null ) ? (float) $res['usd'] : 0;
+			if ( $usd > 0 && is_finite( $usd ) ) {
+				$kept = array( 'usd' => $usd, 'at' => time(), 'next' => time() + HOUR_IN_SECONDS );
+			} else {
+				$this->log( 'No rate for ' . $currency . ( is_wp_error( $res ) ? ': ' . $res->get_error_message() : '' ) );
+				$kept['next'] = time() + 2 * MINUTE_IN_SECONDS; // Do not slow the checkout down on every page.
+				if ( $kept['at'] < time() - DAY_IN_SECONDS ) {
+					$kept['usd'] = 0;
+				}
+			}
+			set_transient( $name, $kept, 2 * DAY_IN_SECONDS );
+		}
+		return (float) apply_filters( 'tavarov_pay_exchange_rate', (float) $kept['usd'], $currency );
+	}
+
+	/**
+	 * Invoice amount for a total in the store currency. Converted sums are rounded up to a cent.
+	 *
+	 * @param mixed  $total    Total.
+	 * @param string $currency Its currency.
+	 * @return string Amount, or '' when it cannot be calculated.
+	 */
+	public function amount_in_dollars( $total, $currency ) {
+		if ( self::is_dollar( $currency ) ) {
+			return self::format_amount( $total );
+		}
+		$rate = $this->rate( $currency );
+		if ( $rate <= 0 ) {
+			return '';
+		}
+		$cents = ceil( round( (float) $total * $rate * 100, 4 ) );
+		return $cents > 0 ? self::format_amount( $cents / 100 ) : '';
+	}
+
+	/**
+	 * @param float $n Number.
+	 * @return string
+	 */
+	private static function plain_number( $n ) {
+		return rtrim( rtrim( number_format( $n, $n < 0.01 ? 8 : 4, '.', '' ), '0' ), '.' );
+	}
+
+	/**
+	 * Currency being paid: the order's on the "pay for order" page, otherwise the store's.
+	 *
+	 * @return string
+	 */
+	private static function current_currency() {
+		$order = self::order_being_paid();
+		return $order ? $order->get_currency() : get_woocommerce_currency();
+	}
+
+	/**
+	 * @return WC_Order|null
+	 */
+	private static function order_being_paid() {
+		if ( function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url( 'order-pay' ) ) {
+			$order = wc_get_order( absint( get_query_var( 'order-pay' ) ) );
+			return $order ? $order : null;
+		}
+		return null;
 	}
 
 	/**
@@ -328,17 +512,88 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 	 * @return bool
 	 */
 	public function is_available() {
-		list( $network ) = $this->payment_route();
-		if ( 'solana' === $network && ! self::solana_address_looks_valid( (string) $this->get_option( 'solana_address' ) ) ) {
-			return false;
-		}
-		if ( 'aptos' === $network && ! self::aptos_address_looks_valid( (string) $this->get_option( 'aptos_address' ) ) ) {
-			return false;
-		}
 		return ( ! $this->api()->is_test() || current_user_can( 'manage_woocommerce' ) )
 			&& parent::is_available()
 			&& Tavarov_Pay_API::key_looks_valid( $this->get_option( 'api_key' ) )
-			&& self::store_currency_supported();
+			&& $this->choices()
+			&& $this->rate( self::current_currency() ) > 0;
+	}
+
+	/**
+	 * "1 EUR = 1.0842 USD" for the checkout, empty for dollar stores.
+	 *
+	 * @return string
+	 */
+	public function rate_note() {
+		$currency = self::current_currency();
+		if ( self::is_dollar( $currency ) ) {
+			return '';
+		}
+		$rate = $this->rate( $currency );
+		return $rate > 0 ? sprintf(
+			/* translators: 1: store currency code, e.g. EUR, 2: rate */
+			__( 'The total is converted to US dollars: 1 %1$s = %2$s USD.', 'tavarov-pay' ),
+			$currency,
+			self::plain_number( $rate )
+		) : '';
+	}
+
+	/**
+	 * The icon in the classic checkout. Themes do not limit its size, so it is set here.
+	 *
+	 * @return string
+	 */
+	public function get_icon() {
+		$icon = $this->icon ? '<img src="' . esc_url( WC_HTTPS::force_https_url( $this->icon ) ) . '" alt="" width="24" height="24" style="width:24px;height:24px;max-height:24px;border-radius:6px;vertical-align:middle" />' : '';
+		return apply_filters( 'woocommerce_gateway_icon', $icon, $this->id );
+	}
+
+	/**
+	 * Classic checkout and the "pay for order" page: choose the coin and the network.
+	 */
+	public function payment_fields() {
+		if ( $this->description ) {
+			echo wp_kses_post( wpautop( wptexturize( $this->description ) ) );
+		}
+		$choices = $this->choices();
+		if ( ! $choices ) {
+			return;
+		}
+		$order   = self::order_being_paid();
+		$coin    = $order ? (string) $order->get_meta( self::META_CURRENCY ) : '';
+		$network = $order ? (string) $order->get_meta( self::META_NETWORK ) : '';
+		$route   = $this->payment_route( $network, $coin );
+		if ( ! $route ) {
+			$route = $this->payment_route();
+		}
+		list( $network, $coin ) = $route;
+		$all = array_values( array_intersect( array_keys( self::NETWORKS ), array_merge( ...array_values( $choices ) ) ) );
+
+		echo '<fieldset class="tavarov-pay-choice" style="border:0;padding:0;margin:0" data-choices="' . esc_attr( wp_json_encode( $choices ) ) . '">';
+		echo '<p class="form-row form-row-wide"><label for="tavarov_pay_coin">' . esc_html__( 'Coin', 'tavarov-pay' ) . '</label>';
+		echo '<select name="tavarov_pay_coin" id="tavarov_pay_coin" class="input-text" style="width:100%">';
+		foreach ( array_keys( $choices ) as $c ) {
+			echo '<option value="' . esc_attr( $c ) . '"' . selected( $coin, $c, false ) . '>' . esc_html( $c ) . '</option>';
+		}
+		echo '</select></p>';
+		echo '<p class="form-row form-row-wide"><label for="tavarov_pay_network">' . esc_html__( 'Network', 'tavarov-pay' ) . '</label>';
+		echo '<select name="tavarov_pay_network" id="tavarov_pay_network" class="input-text" style="width:100%">';
+		foreach ( $all as $n ) {
+			$off = ! in_array( $n, $choices[ $coin ], true );
+			echo '<option value="' . esc_attr( $n ) . '"' . selected( $network, $n, false ) . ( $off ? ' hidden disabled' : '' ) . '>' . esc_html( self::NETWORK_LABELS[ $n ] ) . '</option>';
+		}
+		echo '</select></p>';
+		echo '<p class="tavarov-pay-hint"><small>' . esc_html( self::choice_hint() . ' ' . $this->rate_note() ) . '</small></p>';
+		echo '</fieldset>';
+
+		wp_enqueue_script( 'tavarov-pay-checkout', TAVAROV_PAY_URL . 'assets/checkout.js', array(), TAVAROV_PAY_VERSION, true );
+	}
+
+	/**
+	 * @return string
+	 */
+	public static function choice_hint() {
+		return __( 'Choose the network where your coins are.', 'tavarov-pay' );
 	}
 
 	/**
@@ -376,35 +631,42 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 			wc_add_notice( __( 'A previous payment is under review. Please contact the store before paying again.', 'tavarov-pay' ), 'error' );
 			return array( 'result' => 'failure' );
 		}
-		$api                   = $this->api();
-		list( $network, $currency ) = $this->payment_route();
-		if ( 'solana' === $network && ! self::solana_address_looks_valid( (string) $this->get_option( 'solana_address' ) ) ) {
-			$this->log( 'Order ' . $order->get_id() . ': network is Solana but no Solana address is set.' );
-			wc_add_notice( __( 'Could not start the crypto payment right now. Please try again in a minute or choose another payment method.', 'tavarov-pay' ), 'error' );
+		$api   = $this->api();
+		$route = $this->payment_route( self::posted( 'tavarov_pay_network' ), self::posted( 'tavarov_pay_coin' ) );
+		if ( ! $route ) {
+			wc_add_notice( __( 'This coin is not available on this network. Please choose another network.', 'tavarov-pay' ), 'error' );
 			return array( 'result' => 'failure' );
 		}
-		if ( 'aptos' === $network && ! self::aptos_address_looks_valid( (string) $this->get_option( 'aptos_address' ) ) ) {
-			$this->log( 'Order ' . $order->get_id() . ': network is Aptos but no Aptos address is set.' );
-			wc_add_notice( __( 'Could not start the crypto payment right now. Please try again in a minute or choose another payment method.', 'tavarov-pay' ), 'error' );
-			return array( 'result' => 'failure' );
-		}
-		$amount = self::format_amount( $order->get_total() );
+		list( $network, $currency ) = $route;
 
-		// Same order, same sum, invoice still open: send the customer back to it.
-		$reuse = $this->reusable_invoice( $order, $amount, $currency, $network );
+		// The customer may have paid an earlier invoice, on this or another network. Look before asking for money again.
+		$known = $this->sync_order( $order );
 		if ( $order->is_paid() ) {
 			return array( 'result' => 'success', 'redirect' => $this->get_return_url( $order ) );
 		}
-		if ( is_wp_error( $reuse ) ) {
-			$this->log( 'Check failed at checkout for order ' . $order->get_id() . ': ' . $reuse->get_error_message() );
+		if ( is_wp_error( $known ) ) {
+			$this->log( 'Check failed at checkout for order ' . $order->get_id() . ': ' . $known->get_error_message() );
 			wc_add_notice( __( 'Could not check your previous crypto payment right now. If you have already paid, wait a minute and check your order before retrying.', 'tavarov-pay' ), 'error' );
 			return array( 'result' => 'failure' );
 		}
+
+		// Same coin, network and sum, invoice still open: send the customer back to it.
+		$total = self::order_total( $order );
+		$reuse = $this->reusable_invoice( $order, $known, $total, $currency, $network );
 		if ( $reuse ) {
+			$this->use_invoice( $order, $reuse );
+			$order->save();
 			return array(
 				'result'   => 'success',
-				'redirect' => $reuse,
+				'redirect' => (string) $order->get_meta( self::META_URL ),
 			);
+		}
+
+		$amount = $this->amount_in_dollars( $order->get_total(), $order->get_currency() );
+		if ( '' === $amount ) {
+			$this->log( 'Order ' . $order->get_id() . ': no exchange rate for ' . $order->get_currency() );
+			wc_add_notice( __( 'Could not start the crypto payment right now. Please try again in a minute or choose another payment method.', 'tavarov-pay' ), 'error' );
+			return array( 'result' => 'failure' );
 		}
 
 		$attempt = (int) $order->get_meta( self::META_ATTEMPT );
@@ -429,20 +691,33 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 		if ( $previous !== $invoice['id'] && Tavarov_Pay_API::id_looks_valid( $previous ) ) {
 			$order->add_meta_data( '_tavarov_previous_invoice', $previous, false );
 		}
+		$records                   = $this->invoices( $order );
+		$records[ $invoice['id'] ] = array(
+			'url'      => $invoice['payment_url'],
+			'amount'   => $amount,
+			'currency' => $currency,
+			'network'  => $network,
+			'total'    => $total,
+			'test'     => $api->is_test() ? 'yes' : 'no',
+		);
+		$order->update_meta_data( self::META_INVOICES, array_slice( $records, -self::INVOICES_MAX, null, true ) );
 		$order->update_meta_data( self::META_INVOICE, $invoice['id'] );
 		$order->update_meta_data( self::META_URL, $invoice['payment_url'] );
 		$order->update_meta_data( self::META_AMOUNT, $amount );
 		$order->update_meta_data( self::META_CURRENCY, $currency );
 		$order->update_meta_data( self::META_NETWORK, $network );
+		$order->update_meta_data( self::META_TOTAL, $total );
 		$order->update_meta_data( self::META_TEST, $api->is_test() ? 'yes' : 'no' );
 		$order->update_meta_data( self::META_ATTEMPT, $attempt );
 		$order->delete_meta_data( self::META_STATUS );
 		$order->add_order_note(
 			sprintf(
-				/* translators: 1: amount, 2: USDT/USDC, 3: invoice id, 4: "(test)" or empty */
-				__( 'Tavarov Pay invoice created: %1$s %2$s, invoice %3$s %4$s', 'tavarov-pay' ),
+				/* translators: 1: amount, 2: USDT/USDC, 3: network name, 4: order total, 5: invoice id, 6: "(test)" or empty */
+				__( 'Tavarov Pay invoice created: %1$s %2$s on %3$s for %4$s, invoice %5$s %6$s', 'tavarov-pay' ),
 				$amount,
 				$currency,
+				self::NETWORK_LABELS[ $network ],
+				$total,
 				$invoice['id'],
 				$api->is_test() ? __( '(test network)', 'tavarov-pay' ) : ''
 			)
@@ -533,45 +808,187 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 	}
 
 	/**
-	 * An invoice already created for this order that the customer can still pay.
+	 * Order total with its currency, to notice that the order was edited.
+	 *
+	 * @param WC_Order $order Order.
+	 * @return string
+	 */
+	private static function order_total( $order ) {
+		return self::format_amount( $order->get_total() ) . ' ' . $order->get_currency();
+	}
+
+	/**
+	 * Every invoice created for the order, oldest first: id => details.
+	 *
+	 * @param WC_Order $order Order.
+	 * @return array
+	 */
+	private function invoices( $order ) {
+		$list = $order->get_meta( self::META_INVOICES );
+		$list = is_array( $list ) ? $list : array();
+		$id   = (string) $order->get_meta( self::META_INVOICE );
+		if ( Tavarov_Pay_API::id_looks_valid( $id ) && ! isset( $list[ $id ] ) ) {
+			// Created by version 1.3 or older: dollars only, so the total was the amount.
+			$network     = (string) $order->get_meta( self::META_NETWORK );
+			$list[ $id ] = array(
+				'url'      => (string) $order->get_meta( self::META_URL ),
+				'amount'   => (string) $order->get_meta( self::META_AMOUNT ),
+				'currency' => (string) $order->get_meta( self::META_CURRENCY ),
+				'network'  => '' === $network ? 'bnb' : $network,
+				'total'    => (string) $order->get_meta( self::META_AMOUNT ) . ' ' . $order->get_currency(),
+				'test'     => (string) $order->get_meta( self::META_TEST ),
+			);
+		}
+		return $list;
+	}
+
+	/**
+	 * Make one of the order's invoices the current one.
+	 *
+	 * @param WC_Order $order Order.
+	 * @param string   $id    Invoice id.
+	 */
+	private function use_invoice( $order, $id ) {
+		$list = $this->invoices( $order );
+		$was  = (string) $order->get_meta( self::META_INVOICE );
+		if ( $was === $id || ! isset( $list[ $id ] ) ) {
+			return;
+		}
+		$rec = $list[ $id ];
+		if ( Tavarov_Pay_API::id_looks_valid( $was ) ) {
+			$order->add_meta_data( '_tavarov_previous_invoice', $was, false );
+		}
+		$order->update_meta_data( self::META_INVOICES, $list );
+		$order->update_meta_data( self::META_INVOICE, $id );
+		$order->update_meta_data( self::META_URL, $rec['url'] );
+		$order->update_meta_data( self::META_AMOUNT, $rec['amount'] );
+		$order->update_meta_data( self::META_CURRENCY, $rec['currency'] );
+		$order->update_meta_data( self::META_NETWORK, $rec['network'] );
+		$order->update_meta_data( self::META_TOTAL, $rec['total'] );
+		$order->update_meta_data( self::META_TEST, $rec['test'] );
+		$order->delete_meta_data( self::META_STATUS );
+	}
+
+	/**
+	 * Ask the API about every invoice of the order and apply what it says.
+	 * A payment on any of them for the current total pays the order.
+	 *
+	 * @param WC_Order $order Order.
+	 * @return array|WP_Error Invoices from the API by id; WP_Error if one of them could not be checked.
+	 */
+	private function sync_order( $order ) {
+		$got   = array();
+		$error = null;
+		$list  = $this->invoices( $order );
+		foreach ( array_reverse( array_keys( $list ) ) as $id ) {
+			$inv = $this->api()->get_invoice( $id );
+			if ( is_wp_error( $inv ) ) {
+				if ( 'tavarov_pay_not_found' !== $inv->get_error_code() ) {
+					$error = $inv;
+				}
+				continue;
+			}
+			if ( ! is_array( $inv ) || ! empty( $inv['stale'] ) || ( $inv['id'] ?? '' ) !== $id ) {
+				$error = new WP_Error( 'tavarov_pay_unverified_invoice', __( 'The payment network did not confirm the current invoice status.', 'tavarov-pay' ) );
+				continue;
+			}
+			$got[ $id ] = $inv;
+		}
+
+		$current = (string) $order->get_meta( self::META_INVOICE );
+		foreach ( array( 'paid', 'underpaid', 'wrong_currency' ) as $status ) {
+			foreach ( $got as $id => $inv ) {
+				if ( ( $inv['status'] ?? '' ) !== $status ) {
+					continue;
+				}
+				if ( 'paid' !== $status ) {
+					// Wrong sum on an earlier link: put the order on hold once, then let the current invoice decide.
+					$seen = '_tavarov_seen_' . $id;
+					if ( $id === $current || $order->is_paid() || $order->get_meta( $seen ) ) {
+						continue;
+					}
+					$order->update_meta_data( $seen, 'yes' );
+					$this->use_invoice( $order, $id );
+					$this->apply_invoice( $order, $inv );
+					$current = $id;
+					break 2;
+				}
+				if ( ! $order->is_paid() && ( $id === $current || $list[ $id ]['total'] === self::order_total( $order ) ) ) {
+					$this->use_invoice( $order, $id );
+					$this->apply_invoice( $order, $inv );
+					$current = $id;
+				} else {
+					$this->note_extra_payment( $order, $inv ); // Paid twice, or the order was edited after this invoice.
+				}
+			}
+		}
+		if ( isset( $got[ $current ] ) ) {
+			$this->apply_invoice( $order, $got[ $current ] );
+		}
+		if ( $order->is_paid() ) {
+			return $got;
+		}
+		if ( ! $error ) {
+			foreach ( $got as $inv ) {
+				if ( 'paid' === ( $inv['status'] ?? '' ) ) {
+					return new WP_Error( 'tavarov_pay_review', __( 'Payment needs manual review.', 'tavarov-pay' ) );
+				}
+			}
+		}
+		return $error ? $error : $got;
+	}
+
+	/**
+	 * Money came on an invoice that must not complete the order by itself: the
+	 * order is already paid, or its total changed. Tell the shop once.
+	 *
+	 * @param WC_Order $order Order.
+	 * @param array    $inv   Paid invoice from the API.
+	 */
+	private function note_extra_payment( $order, $inv ) {
+		$id  = (string) $inv['id'];
+		$key = '_tavarov_review_' . $id;
+		if ( $id === $order->get_meta( self::META_INVOICE ) || true !== ( $inv['livemode'] ?? null ) || $order->get_meta( $key ) ) {
+			return;
+		}
+		$order->update_meta_data( $key, 'yes' );
+		if ( ! $order->is_paid() ) {
+			$order->update_meta_data( '_tavarov_payment_review', 'yes' );
+		}
+		$order->add_order_note(
+			sprintf(
+				/* translators: %s: invoice id */
+				__( 'Payment on a previous Tavarov Pay link (%s). Reconcile manually before fulfillment.', 'tavarov-pay' ),
+				$id
+			)
+		);
+		$order->save();
+	}
+
+	/**
+	 * An open invoice of this order for the same coin, network and total.
 	 *
 	 * @param WC_Order $order    Order.
-	 * @param string   $amount   Current amount.
-	 * @param string   $currency Current currency.
-	 * @param string   $network  Current network.
-	 * @return string|null|WP_Error Payment URL, no invoice to reuse, or an unsuccessful verification.
+	 * @param array    $got      Invoices as the API reports them now.
+	 * @param string   $total    Order total with currency.
+	 * @param string   $currency Coin.
+	 * @param string   $network  Network.
+	 * @return string Invoice id or ''.
 	 */
-	private function reusable_invoice( $order, $amount, $currency, $network = 'bnb' ) {
-		$id   = (string) $order->get_meta( self::META_INVOICE );
-		$was  = (string) $order->get_meta( self::META_NETWORK );
-		if ( ! Tavarov_Pay_API::id_looks_valid( $id )
-			|| ! self::same_amount( $order->get_meta( self::META_AMOUNT ), $amount )
-			|| $order->get_meta( self::META_CURRENCY ) !== $currency
-			|| ( '' === $was ? 'bnb' : $was ) !== $network ) {
-			return null;
-		}
-		$inv = $this->api()->get_invoice( $id );
-		if ( is_wp_error( $inv ) ) {
-			if ( 'tavarov_pay_not_found' === $inv->get_error_code() ) {
-				return null;
+	private function reusable_invoice( $order, $got, $total, $currency, $network ) {
+		foreach ( array_reverse( $this->invoices( $order ), true ) as $id => $rec ) {
+			$inv = $got[ $id ] ?? null;
+			if ( ! $inv || $rec['total'] !== $total || $rec['currency'] !== $currency || $rec['network'] !== $network
+				|| 'pending' !== ( $inv['status'] ?? '' ) || (int) ( $inv['expires_at'] ?? 0 ) <= time() + 120 ) {
+				continue;
 			}
-			return $inv;
+			if ( in_array( $network, array( 'solana', 'aptos' ), true )
+				&& ( $inv[ $network . '_address' ] ?? '' ) !== trim( (string) $this->get_option( $network . '_address' ) ) ) {
+				continue; // The shop changed its address.
+			}
+			return $id;
 		}
-		if ( ! is_array( $inv ) || ! empty( $inv['stale'] ) ) {
-			return new WP_Error( 'tavarov_pay_unverified_invoice', __( 'The payment network did not confirm the current invoice status.', 'tavarov-pay' ) );
-		}
-		$this->apply_invoice( $order, $inv );
-		if ( 'paid' === ( $inv['status'] ?? '' ) && ! $order->is_paid() ) {
-			return new WP_Error( 'tavarov_pay_review', __( 'Payment needs manual review.', 'tavarov-pay' ) );
-		}
-		if ( in_array( $network, array( 'solana', 'aptos' ), true )
-			&& ( $inv[ $network . '_address' ] ?? '' ) !== trim( (string) $this->get_option( $network . '_address' ) ) ) {
-			return null;
-		}
-		if ( isset( $inv['status'] ) && 'pending' === $inv['status'] && isset( $inv['expires_at'] ) && (int) $inv['expires_at'] > time() + 120 ) {
-			return (string) $order->get_meta( self::META_URL );
-		}
-		return null;
+		return '';
 	}
 
 	/* ===================== confirming payment ===================== */
@@ -602,7 +1019,7 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 				return false;
 			}
 			if ( ! self::same_amount( $inv['amount'] ?? null, $order->get_meta( self::META_AMOUNT ) )
-				|| ! self::same_amount( $inv['amount'] ?? null, self::format_amount( $order->get_total() ) )
+				|| $this->invoices( $order )[ $inv['id'] ]['total'] !== self::order_total( $order )
 				|| ( $inv['currency'] ?? null ) !== $order->get_meta( self::META_CURRENCY ) ) {
 				$this->note_once( $order, 'mismatch', __( 'Tavarov Pay reports the invoice as paid, but its amount or currency does not match this order. The order was NOT marked paid — please check it manually.', 'tavarov-pay' ) );
 				return false;
@@ -670,19 +1087,15 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 		if ( ! $order || $order->get_payment_method() !== $this->id ) {
 			return false;
 		}
-		$id = (string) $order->get_meta( self::META_INVOICE );
-		if ( ! Tavarov_Pay_API::id_looks_valid( $id ) ) {
-			return false;
+		$res = $this->sync_order( $order );
+		if ( $order->is_paid() ) {
+			return true;
 		}
-		$inv = $this->api()->get_invoice( $id );
-		if ( is_wp_error( $inv ) ) {
-			$this->log( 'Check failed for order ' . $order->get_id() . ': ' . $inv->get_error_message() );
-			return $inv;
+		if ( is_wp_error( $res ) && 'tavarov_pay_review' !== $res->get_error_code() ) {
+			$this->log( 'Check failed for order ' . $order->get_id() . ': ' . $res->get_error_message() );
+			return $res;
 		}
-		if ( ! empty( $inv['stale'] ) ) {
-			return new WP_Error( 'tavarov_pay_unverified_invoice', __( 'The payment network did not confirm the current invoice status.', 'tavarov-pay' ) );
-		}
-		return $this->apply_invoice( $order, $inv );
+		return false;
 	}
 
 	/**
@@ -731,14 +1144,14 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 			if ( is_wp_error( $old ) || ! empty( $old['stale'] ) || ( $old['id'] ?? '' ) !== $id ) {
 				wp_send_json( array( 'error' => 'recheck later' ), 503 );
 			}
-			$key = '_tavarov_review_' . $id;
-			if ( 'paid' === ( $old['status'] ?? '' ) && true === ( $old['livemode'] ?? null ) && ! $order->get_meta( $key ) ) {
-				$order->update_meta_data( $key, 'yes' );
-				if ( ! $order->is_paid() ) {
-					$order->update_meta_data( '_tavarov_payment_review', 'yes' );
-				}
-				$order->add_order_note( sprintf( __( 'Payment on a previous Tavarov Pay link (%s). Reconcile manually before fulfillment.', 'tavarov-pay' ), $id ) );
-				$order->save();
+			$records = $gw->invoices( $order );
+			if ( ! $order->is_paid() && isset( $records[ $id ] ) && $records[ $id ]['total'] === self::order_total( $order ) ) {
+				// The customer went back and paid on the network chosen first.
+				$gw->use_invoice( $order, $id );
+				wp_send_json( array( 'ok' => true, 'paid' => (bool) $gw->apply_invoice( $order, $old ) ), 200 );
+			}
+			if ( 'paid' === ( $old['status'] ?? '' ) ) {
+				$gw->note_extra_payment( $order, $old );
 			}
 			wp_send_json( array( 'ok' => true, 'review' => true ), 200 );
 		}
@@ -813,6 +1226,9 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 		echo '<p class="tavarov-pay-status">' . esc_html__( 'We have not seen the payment yet. If you have just paid, it usually shows up within a minute — refresh this page.', 'tavarov-pay' );
 		if ( $url ) {
 			echo ' <a href="' . esc_url( $url ) . '">' . esc_html__( 'Open the payment page', 'tavarov-pay' ) . '</a>';
+		}
+		if ( $order->needs_payment() ) {
+			echo ' <a href="' . esc_url( $order->get_checkout_payment_url() ) . '">' . esc_html__( 'Choose another network', 'tavarov-pay' ) . '</a>';
 		}
 		echo '</p>';
 	}

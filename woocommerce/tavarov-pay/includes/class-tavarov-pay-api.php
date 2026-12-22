@@ -84,6 +84,16 @@ class Tavarov_Pay_API {
 	}
 
 	/**
+	 * US dollars for one unit of a store currency.
+	 *
+	 * @param string $currency ISO code, e.g. EUR.
+	 * @return array|WP_Error
+	 */
+	public function get_rate( $currency ) {
+		return $this->request( 'GET', '/rate/' . rawurlencode( $currency ), null, 6 );
+	}
+
+	/**
 	 * @param string $id Invoice id.
 	 * @return bool
 	 */
@@ -96,16 +106,17 @@ class Tavarov_Pay_API {
 	 *
 	 * @param string     $method HTTP method.
 	 * @param string     $path   Path after /api/v1.
-	 * @param array|null $body   JSON body.
+	 * @param array|null $body    JSON body.
+	 * @param int        $timeout Seconds to wait.
 	 * @return array|WP_Error
 	 */
-	private function request( $method, $path, $body = null ) {
+	private function request( $method, $path, $body = null, $timeout = 20 ) {
 		if ( ! self::key_looks_valid( $this->key ) ) {
 			return new WP_Error( 'tavarov_pay_no_key', __( 'Tavarov Pay API key is missing or malformed.', 'tavarov-pay' ) );
 		}
 		$args = array(
 			'method'      => $method,
-			'timeout'     => 20,
+			'timeout'     => $timeout,
 			'redirection' => 0,
 			'headers'     => array(
 				'Authorization' => 'Bearer ' . $this->key,

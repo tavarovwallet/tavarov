@@ -2,9 +2,9 @@
 Contributors: tavarov
 Tags: crypto payments, usdt, usdc, stablecoin, payment gateway
 Requires at least: 6.2
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.3.1
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -14,7 +14,7 @@ Non-custodial USDT and USDC payments on BNB Chain, Ethereum, Base, X Layer, Sola
 
 Tavarov Pay adds a "USDT or USDC" payment method to WooCommerce checkout.
 
-At checkout the customer is sent to a Tavarov Pay payment page with a QR code and "pay with wallet" buttons. They pay from any wallet — MetaMask, Trust Wallet, OKX, Phantom, Petra, NoN Wallet and others. You choose the network in the settings: BNB Chain, Ethereum, Base, X Layer, Solana or Aptos. On BNB Chain, Ethereum, Base and X Layer the payment goes through a small public contract, on Aptos through a public Move module; on Solana it is one transaction the customer signs. Either way **99% lands in your wallet in the same transaction, 1% is the Tavarov Pay fee.** Nobody holds your money, there are no payouts to wait for and no chargebacks.
+At checkout the customer is sent to a Tavarov Pay payment page with a QR code and "pay with wallet" buttons. They pay from any wallet — MetaMask, Trust Wallet, OKX, Phantom, Petra, NoN Wallet and others. The customer chooses the coin (USDT or USDC) and the network at checkout, from the ones you allow in the settings: BNB Chain, Ethereum, Base, X Layer, Solana and Aptos. On BNB Chain, Ethereum, Base and X Layer the payment goes through a small public contract, on Aptos through a public Move module; on Solana it is one transaction the customer signs. Either way **99% lands in your wallet in the same transaction, 1% is the Tavarov Pay fee.** Nobody holds your money, there are no payouts to wait for and no chargebacks.
 
 Your order is marked paid automatically:
 
@@ -26,6 +26,8 @@ In every case the plugin asks the Tavarov Pay API itself before marking an order
 
 **Features**
 
+* The customer chooses USDT or USDC and the network. If they go back and choose another network, a payment on either link counts for the order.
+* Prices in euros, pounds, yen and other currencies: the order total is converted to US dollars at the daily rate and rounded up to a cent. The rate is shown at checkout.
 * USDT or USDC on BNB Chain, Ethereum, X Layer, Solana or Aptos; USDC on Base. Network fees are a fraction of a cent on BNB Chain, Base, X Layer, Solana and Aptos and noticeably higher on Ethereum.
 * X Layer (OKX's network): USDT is USDT0, USDC is Circle's; the customer pays gas in OKB from MetaMask, OKX Wallet or another EVM wallet.
 * Aptos: native USDT (Tether) and USDC (Circle); the customer pays gas in APT from Petra, OKX Wallet or Bitget Wallet, on a computer or a phone.
@@ -37,7 +39,7 @@ In every case the plugin asks the Tavarov Pay API itself before marking an order
 
 **Requirements**
 
-* Store currency: US dollar (USD). Prices are charged 1:1 in USD stablecoins.
+* Store currency: US dollar (charged 1:1), or another currency that has a daily exchange rate.
 * A wallet that will receive the money: any EVM wallet for BNB Chain, Ethereum, Base and X Layer; for Solana or Aptos, also a Solana or Aptos wallet address (set in the plugin settings). Test keys work on the BNB test network only, so try Aptos with a live key and a small amount.
 * A free API key from the developer cabinet: https://wallet.tavarov.com/dev
 
@@ -46,12 +48,13 @@ The Aptos module is public on the Aptos Explorer: https://explorer.aptoslabs.com
 
 == External services ==
 
-This plugin relies on the **Tavarov Pay API** (https://wallet.tavarov.com/api/v1), operated by Tavarov, to create payment pages and to check whether they were paid. Without it the payment method does not work.
+This plugin relies on the **Tavarov Pay API** (https://wallet.tavarov.com/api/v1), operated by Tavarov, to create payment pages, to check whether they were paid and, for stores not in US dollars, to get the daily exchange rate. Without it the payment method does not work.
 
 What is sent, and when:
 
 * **When a customer places an order with this method:** order amount, currency (USDT/USDC), the network and, for Solana or Aptos, your Solana or Aptos address, an order reference (order ID plus a short hash of your site address), the text "Order #N", your site title, the invoice lifetime, the language WordPress uses on the checkout page (two letters, e.g. "en"), the "order received" page address, the WooCommerce order ID and your site's host name. Your API key is sent in the Authorization header. **No customer name, email, address or phone number is sent.**
 * **When checking a payment** (webhook, return page, background check, or the "Check payment" order action): the invoice ID and your API key.
+* **When the store currency is not US dollars:** the currency code (e.g. EUR) and your API key, about once an hour, to get the exchange rate.
 * **With every request:** a User-Agent header with the plugin version and your site address, so a failing shop can be identified in the API logs.
 * The customer's browser opens the payment page at https://wallet.tavarov.com/pay, which reads the chosen network through public RPC nodes to show the payment status.
 
@@ -76,7 +79,15 @@ Nobody. Each payment is one transaction: 99% to your wallet, 1% fee. There is no
 
 = My store is not in USD. =
 
-Tavarov Pay charges in US dollar stablecoins, so the method is offered only when the store currency is USD. Developers can extend the list with the `tavarov_pay_supported_currencies` filter if their prices are already in dollars.
+The order total is converted to US dollars at the daily rate and rounded up to a cent; the customer sees the rate at checkout. The amount is fixed when the payment page opens. If there is no rate for your currency, the method is not offered. Developers can set their own rate with the `tavarov_pay_exchange_rate` filter.
+
+= I updated from 1.3 and customers still see one network. =
+
+The update keeps your previous choice. Open WooCommerce → Settings → Payments → Tavarov Pay and add networks and coins.
+
+= The customer paid twice, on two networks. =
+
+The order is paid once, and a note on the order tells you about the second payment so you can return it.
 
 = What if the customer pays less? =
 
@@ -96,6 +107,13 @@ No. Payments are in USDT and USDC only.
 2. On Solana the customer scans a Solana Pay code or pays in Phantom or Solflare.
 
 == Changelog ==
+
+= 1.4.0 =
+* Fixed: the payment method did not appear in the Checkout block.
+* The customer chooses the coin (USDT or USDC) and the network at checkout. You choose which ones to offer.
+* Stores in euros and other currencies: totals are converted to US dollars at the daily rate.
+* A payment on an earlier link for the same order and total now completes the order, so switching networks is safe.
+* Normal icon size in the classic checkout.
 
 = 1.3.1 =
 * Restrict test checkout to store managers and require a confirmed live invoice for fulfillment.

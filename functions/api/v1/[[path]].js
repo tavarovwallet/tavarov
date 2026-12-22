@@ -32,6 +32,7 @@ import * as store from '../_payment-store.js';
 import { messageHash, recoverAddress, keccak256 } from '../_crypto.js';
 import { promoteByHash, migrateDonIndex, promoteSolDonations } from '../donate.js';
 import { overLimit } from '../_limit.js';
+import { fxRate } from '../_fx.js';
 import { readBoundedBody } from '../_bounded-body.js';
 import { recordInvoiceStat, recordChainPaid, recordVerified } from '../_admin-events.js';
 import { syncAdminInvoice } from '../_admin-history.js';
@@ -1333,13 +1334,23 @@ export async function handle(request, env, waitUntil){
       return json(receiptView(rec), 200, cors);
     }
 
-    if (parts[0] === 'invoices' || parts[0] === 'me'){
+    if (parts[0] === 'invoices' || parts[0] === 'me' || parts[0] === 'rate'){
       const who = await byApiKey(request, env);
       if (!who) return fail(401, 'bad_key', 'Missing or wrong API key. Send it as: Authorization: Bearer tp_live_…');
       if (parts[0] === 'me' && method === 'GET')
         return json({ merchant: who.w, livemode: who.mode === 'live', network: who.net,
                       currencies: Object.keys(NETS[who.net].tokens),
                       networks: liveNetworks(who.mode, env) });
+      /* Курс валюты магазина к доллару: по нему плагин считает сумму счёта.
+         Нет ответа — ошибка, а не догадка. */
+      if (parts[0] === 'rate' && parts[1] && !parts[2] && method === 'GET'){
+        const cur = String(parts[1]).toUpperCase();
+        if (!/^[A-Z]{3}$/.test(cur)) return fail(400, 'bad_currency', 'Three-letter currency code, like EUR.');
+        if (await overLimit(request, env, 'v1rate', 120, 600)) return fail(429, 'rate_limited', 'Too many requests. Try again later.');
+        const usd = cur === 'USD' ? 1 : await fxRate(cur);
+        if (!usd) return fail(503, 'no_rate', 'No exchange rate for ' + cur + ' right now.');
+        return json({ currency: cur, usd: String(usd) });
+      }
       if (parts[0] === 'invoices' && !parts[1] && method === 'POST'){
         /* Каждый счёт — три записи в KV, а их в сутки около тысячи на всех.
            Без счётчика один ключ (или украденный ключ) мог сжечь их за минуты,

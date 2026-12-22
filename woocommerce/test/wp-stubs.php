@@ -69,15 +69,11 @@ class WC_Payment_Gateway {
 	public $id; public $has_fields; public $method_title; public $method_description; public $icon;
 	public $supports = array(); public $form_fields = array(); public $settings = array();
 	public $title; public $description; public $enabled = 'no';
-	public function init_settings() {
-		$saved = get_option( 'woocommerce_' . $this->id . '_settings', array() );
-		$this->settings = is_array( $saved ) ? $saved : array();
-		foreach ( $this->form_fields as $k => $f ) {
-			if ( ! array_key_exists( $k, $this->settings ) ) { $this->settings[ $k ] = $f['default'] ?? ''; }
-		}
-		$this->enabled = $this->settings['enabled'] ?? 'no';
+	public function init_settings() { // Like WooCommerce: saved settings as they are, defaults only when nothing is saved.
+		$this->settings = $GLOBALS['__options'][ 'woocommerce_' . $this->id . '_settings' ] ?? null;
+		if ( ! is_array( $this->settings ) ) { $this->settings = array_map( function ( $f ) { return $f['default'] ?? ''; }, $this->form_fields ); }
 	}
-	public function get_option( $k, $d = null ) { return array_key_exists( $k, $this->settings ) ? $this->settings[ $k ] : $d; }
+	public function get_option( $k, $d = null ) { return $this->settings[ $k ] ?? ( $d ?? ( $this->form_fields[ $k ]['default'] ?? '' ) ); }
 	public function get_form_fields() { return $this->form_fields; }
 	public function get_method_title() { return $this->method_title; }
 	public function get_method_description() { return $this->method_description; }
@@ -90,6 +86,7 @@ class WC_Order {
 	private $id; private $total; private $meta = array(); public $notes = array(); private $paid = false; private $status = 'pending';
 	public function __construct( $id = 1, $total = '0' ) { $this->id = $id; $this->total = $total; $GLOBALS['__orders'][ $id ] = $this; }
 	public function get_id() { return $this->id; }
+	public function get_currency() { return 'USD'; }
 	public function get_total() { return $this->total; }
 	public function get_order_number() { return (string) $this->id; }
 	public function get_meta( $k ) { return $this->meta[ $k ] ?? ''; }
@@ -105,3 +102,10 @@ class WC_Order {
 }
 function wc_get_order( $id ) { return $GLOBALS['__orders'][ $id ] ?? null; }
 function wc_get_orders( $q ) { return array(); }
+
+if ( ! defined( 'HOUR_IN_SECONDS' ) ) { define( 'MINUTE_IN_SECONDS', 60 ); define( 'HOUR_IN_SECONDS', 3600 ); define( 'DAY_IN_SECONDS', 86400 ); }
+function get_transient( $k ) { return $GLOBALS['__tr'][ $k ] ?? false; }
+function set_transient( $k, $v, $t = 0 ) { $GLOBALS['__tr'][ $k ] = $v; return true; }
+function sanitize_text_field( $s ) { return trim( (string) $s ); }
+function wp_unslash( $s ) { return $s; }
+function did_action( $a ) { return 0; }
