@@ -35,6 +35,11 @@
     if (x2 === 0n) return true;
     return pow(x2, (P - 1n) / 2n) === 1n;      // критерий Эйлера: квадрат ли
   }
+  // Full 64-digit form only (AIP-40). Padding a shorter one could turn a
+  // badly copied address into somebody else's. EVM addresses are refused too.
+  function aptosAddress(s){
+    return /^0x[0-9a-fA-F]{64}$/.test(s)&&BigInt(s)>0xffn?s.toLowerCase():null;
+  }
   const $ = id => document.getElementById(id);
   const words = {
     en:['Accept crypto','payments.','Share a payment link and get USDT or USDC directly in your wallet.','Amount','Network','Your wallet address','Create payment link','No registration required','Enter a positive amount with up to % decimals.','Check the recipient address for this network.','Payment link','Copy link','Copied','New payment link','Expires in','Expired','Select and copy the link manually.','Currency'],
@@ -62,7 +67,7 @@
     token.style.background=usd?'#2775ca':'#26a17b';
     $('chain').textContent=$('network').selectedOptions[0].text;
     document.querySelector('.instant .field>svg').style.display=net==='bnb'?'':'none';
-    $('address').placeholder=net==='solana'?'Solana':'0x…';
+    $('address').placeholder=net==='solana'?'Solana':net==='aptos'?'Aptos · 0x…':'0x…';
     $('warning').hidden=true;
   }
   function localize(){
@@ -169,12 +174,14 @@
   $('entry').onsubmit=e=>{
     e.preventDefault();
     sync();
-    const net=$('network').value, m=$('address').value.trim(), c=$('money').value;
+    let m=$('address').value.trim();
+    const net=$('network').value, c=$('money').value;
     const a=$('amount').value.trim().replace(',','.');
     const decimals=net==='bnb'?18:6;
     if(!/^\d{1,12}(\.\d{1,18})?$/.test(a)||Number(a)<=0||(a.split('.')[1]||'').replace(/0+$/,'').length>decimals)
       return fail('amount',w[8].replace('%',decimals));
-    const valid=net==='solana'?isAddress(m)&&!/^1+$/.test(m)&&isOnCurve(b58dec(m,32)):
+    if(net==='aptos') m=aptosAddress(m)||'';
+    const valid=net==='aptos'?!!m:net==='solana'?isAddress(m)&&!/^1+$/.test(m)&&isOnCurve(b58dec(m,32)):
       /^0x[0-9a-fA-F]{40}$/.test(m)&&!/^0x0{40}$/.test(m);
     if(!valid) return fail('address',w[9]);
     const s=Math.floor(Date.now()/1000);
@@ -238,10 +245,10 @@
   try{
     const v=JSON.parse(sessionStorage.getItem(storageKey));
     if(v&&v.t===v.s+900&&v.t+3600>Date.now()/1000&&v.s<=Date.now()/1000&&
-      ['bnb','eth','base','solana'].includes(v.net)&&/^0x[a-f0-9]{64}$/.test(v.h)&&
+      ['bnb','eth','base','solana','xlayer','aptos'].includes(v.net)&&/^0x[a-f0-9]{64}$/.test(v.h)&&
       /^[a-f0-9]{32}$/.test(v.flow)&&['USDT','USDC'].includes(v.c)&&
       (v.net!=='base'||v.c==='USDC')&&/^\d{1,12}(\.\d{1,18})?$/.test(v.a)&&Number(v.a)>0&&
-      (v.net==='solana'?isAddress(v.m):/^0x[a-fA-F0-9]{40}$/.test(v.m))){
+      (v.net==='solana'?isAddress(v.m):v.net==='aptos'?aptosAddress(v.m)===v.m:/^0x[a-fA-F0-9]{40}$/.test(v.m))){
       $('network').value=v.net;
       $('money').value=v.c;
       $('address').value=v.m;

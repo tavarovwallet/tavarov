@@ -156,11 +156,11 @@ await page.waitForTimeout(400);
 await page.evaluate(() => { document.getElementById('kassaAmount').value = '0.1'; document.getElementById('kassaItem').value = 'steam key'; document.getElementById('kassaCurrency').value = 'USDT'; });
 await page.evaluate(() => createTicket()).catch(e => {});
 await page.waitForTimeout(1500);
-const till = await page.evaluate(() => ({ link: (document.getElementById('ticketPayLink') || {}).textContent || '', web: (document.getElementById('ticketWebLink') || {}).textContent || '', fee: ticketInfo && ticketInfo.feeBps }));
+const till = await page.evaluate(() => ({ link: (document.getElementById('ticketPayLink') || {}).textContent || '', web: (document.getElementById('ticketWebLink') || {}).textContent || '', code: ticketInfo && ticketInfo.code }));
 const tp = (till.link.match(/[?#]p=([A-Za-z0-9_-]+)/) || [])[1];
 const tj = tp ? JSON.parse(Buffer.from(tp, 'base64url').toString()) : {};
 R.ok('11. till QR: the payment page, merchant = this wallet\'s Aptos address, net aptos', tj.m === ME && tj.net === 'aptos' && tj.a === '0.1' && tj.c === 'USDT', till.link.slice(0, 120) + ' ' + JSON.stringify(tj).slice(0, 120));
-R.ok('11. till waits for 99% (fee 1%)', till.fee === 100, String(till.fee));
+R.ok('11. till checks the invoice on Aptos', till.code === 'aptos', String(till.code));
 
 await browser.close();
 const pass = R.done(errors.filter(x => !/requestfailed|ERR_|Failed to load resource|net::/.test(x)));
