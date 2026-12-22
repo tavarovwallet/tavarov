@@ -20,6 +20,8 @@ try {
         $id=(int)$_POST['start'];
         $until=(int)($_POST['until']??0);
         if ($until<time() || $until>time()+900 || $id<1) tavarovpay_stop(403);
+        $net=(string)($_POST['net']??'');
+        if (!in_array($net,tavarovpay_enabled($p),true)) tavarovpay_stop(403);
     } else {
         $raw=file_get_contents('php://input',false,null,0,65537);
         if (strlen($raw)>65536) tavarovpay_stop(413);
@@ -44,14 +46,21 @@ try {
     if ($start && !hash_equals(hash_hmac('sha256',"start|$id|$cents|$until",$p['apiKey']),(string)($_POST['tp_token']??''))) tavarovpay_stop(403);
     if (!$start && $row['status']==='Paid' && Capsule::table('tblaccounts')->where('invoiceid',$id)
         ->where('gateway','tavarovpay')->where('transid',$inv['payment']['tx']??'invalid')->exists()) tavarovpay_stop(200);
+    // The customer opened links on two networks and paid both. Never credit
+    // silently and never lose it: leave a record for the billing team.
+    if (!$start && $row['status']==='Paid' && ($inv['status']??'')==='paid') {
+        logTransaction('tavarovpay',['invoice'=>$id,'reference'=>$hash,'tx'=>$inv['payment']['tx']??''],'Second payment, refund or credit manually');
+        tavarovpay_stop(200);
+    }
     $currency=Capsule::table('tblclients')->join('tblcurrencies','tblclients.currency','=','tblcurrencies.id')
         ->where('tblclients.id',$row['userid'])->value('tblcurrencies.code');
     if (!$cents || $currency!=='USD' || $row['status']!=='Unpaid') tavarovpay_stop(409);
     $amount=number_format($cents/100,2,'.','');
     if ($start) {
-        $inv=tavarovpay_api($p,'',[
-            'amount'=>$amount,'currency'=>$p['asset'],'network'=>'bnb',
-            'order_id'=>tavarovpay_order($p,$id,$cents),'description'=>'Invoice #'.$id,
+        $address=in_array($net,['solana','aptos'],true) ? [$net.'_address'=>trim($p[$net.'_address'])] : [];
+        $inv=tavarovpay_api($p,'',$address+[
+            'amount'=>$amount,'currency'=>tavarovpay_asset($p,$net),'network'=>$net,
+            'order_id'=>tavarovpay_order($p,$id,$cents,$net),'description'=>'Invoice #'.$id,
             'success_url'=>rtrim($p['systemurl'],'/').'/viewinvoice.php?id='.$id
         ]);
         if (!tavarovpay_matches($p,$inv,$id,$cents,false)) tavarovpay_stop(409);

@@ -1,0 +1,13 @@
+{
+  "schema": "1.0",
+  "type": "whmcs-gateways",
+  "name": "tavarovpay",
+  "category": "payments",
+  "description": {
+    "name": "Tavarov Pay",
+    "tagline": "USDT and USDC straight to your own wallet"
+  },
+  "logo": { "filename": "logo.png" },
+  "support": { "homepage": "https://tavarov.com/pay", "email": "hi@tavarov.com" },
+  "authors": [ { "name": "Tavarov", "homepage": "https://tavarov.com" } ]
+}

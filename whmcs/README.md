@@ -1,7 +1,10 @@
 # Tavarov Pay for WHMCS · staging preview
 
 A third-party hosted gateway for one-time USD invoices. Configure one token
-(USDT or USDC) on BNB Smart Chain. The gateway requests one token unit per USD.
+(USDT or USDC) and the networks to offer: BNB Smart Chain, Ethereum, Base (USDC
+only), X Layer, Solana and Aptos. With several networks the customer picks one
+on the invoice. Solana and Aptos need your address on that network. The gateway
+requests one token unit per USD.
 There is no currency conversion, automatic renewal capture or automated refund.
 Other currencies are hidden. The WHMCS service fee entry assumes 1%, rounded to
 USD cents. Check the actual transfer separately before reconciling.
@@ -30,10 +33,13 @@ USD cents. Check the actual transfer separately before reconciling.
 Keep the API key, asset, installation URL and currency stable while invoices
 are outstanding. The callback verifies a signature, re-reads the invoice with
 the server key and checks the current WHMCS balance before adding a payment.
-Late, partial, overpaid, refunded or mismatched payments require review.
+If a customer pays twice on two networks, the second
+payment is written to the gateway log and is not credited. Late, partial, overpaid, refunded or mismatched payments require review.
 Check pending orders after webhook failures or changes to invoices. Reconcile
 manually before accepting another payment. The browser redirect never credits an order.
 
 To roll back, stop offering the gateway on new invoices, reconcile outstanding
 payments, then disable the module and remove its two PHP files. Preserve transaction
-records. Run php whmcs/test/gateway.php from the repository for offline checks.
+records. Run php whmcs/test/gateway.php and
+php whmcs/test/callback.php from the repository for offline checks. The second
+one uses a fake WHMCS and does not replace a test on a real installation.
