@@ -1,0 +1,11 @@
+{{ header }}
+<div id="tavarov-pay-result" class="container">
+  <div id="content">
+    <h1>{{ heading_title }}</h1>
+    <p><strong>{{ order_text }}</strong></p>
+    <p>{{ state_text }}</p>
+    {% if waiting %}<p><a href="{{ refresh }}" class="btn btn-default btn-light">{{ button_refresh }}</a></p>{% endif %}
+    {% if form %}<hr><p>{{ text_again }}</p>{{ form }}{% endif %}
+  </div>
+</div>
+{{ footer }}

@@ -162,6 +162,7 @@ functions/api/      server side: "has this been paid?", "what is the till
                     (solpay.js, _sol.js) and a narrow Solana RPC fallback
 solana/             a dependency-free Solana Pay library (see its README)
 woocommerce/        the Tavarov Pay plugin for WooCommerce (GPL)
+shops/              Tavarov Pay modules for PrestaShop 8–9 and OpenCart 3–4 (MIT)
 site/               the tavarov.com website
 creator/            creator.tavarov.com, the creator dashboard (donations on all four networks)
 android-app/        NoN Wallet for Android: a Capacitor shell around www/, built with Gradle only

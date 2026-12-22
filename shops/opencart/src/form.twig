@@ -1,0 +1,37 @@
+<div class="tavarov-pay" data-tavarov-choices="{{ choices|e('html_attr') }}">
+  {% if test %}<div class="alert alert-warning">{{ text_test }}</div>{% endif %}
+  <p>{{ text_wallets }}</p>
+  <div class="form-group mb-3">
+    <label for="tavarov-pay-coin" class="form-label">{{ entry_coin }}</label>
+    <select name="tavarov_pay_coin" id="tavarov-pay-coin" class="form-control form-select">
+      {% for c in coins %}<option value="{{ c }}"{% if c == coin %} selected{% endif %}>{{ c }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="form-group mb-3">
+    <label for="tavarov-pay-network" class="form-label">{{ entry_network }}</label>
+    <select name="tavarov_pay_network" id="tavarov-pay-network" class="form-control form-select">
+      {% for n in networks %}<option value="{{ n.id }}"{% if n.id == network %} selected{% endif %}{% if n.off %} hidden disabled{% endif %}>{{ n.label }}</option>{% endfor %}
+    </select>
+  </div>
+  <p><small>{{ text_choose }} {{ rate_note }}</small></p>
+  <div id="tavarov-pay-error" class="alert alert-danger" style="display:none"></div>
+  <div class="text-right text-end"><button type="button" id="button-confirm" class="btn btn-primary">{{ button_pay }}</button></div>
+</div>
+<script><!--
+@@JS@@
+(function () {
+  var button = document.getElementById('button-confirm'), box = button.closest('.tavarov-pay'), error = document.getElementById('tavarov-pay-error');
+  function fail(text) { error.textContent = text; error.style.display = 'block'; button.disabled = false; }
+  button.addEventListener('click', function () {
+    button.disabled = true;
+    error.style.display = 'none';
+    var body = new URLSearchParams();
+    body.append('tavarov_pay_coin', box.querySelector('[name=tavarov_pay_coin]').value);
+    body.append('tavarov_pay_network', box.querySelector('[name=tavarov_pay_network]').value);
+    fetch({{ confirm|json_encode|raw }}, { method: 'POST', body: body, credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (j.redirect) { location = j.redirect; } else { fail(j.error || {{ error_start|json_encode|raw }}); } })
+      .catch(function () { fail({{ error_start|json_encode|raw }}); });
+  });
+})();
+//--></script>
