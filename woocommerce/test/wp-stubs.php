@@ -38,10 +38,18 @@ function wp_json_encode( $v ) { return json_encode( $v ); }
 function sanitize_key( $k ) { return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $k ) ); }
 function current_user_can( $c ) { return true; }
 function is_wp_error( $v ) { return $v instanceof WP_Error; }
-function wp_remote_request( $url, $args ) { $GLOBALS['__requests'][] = array( $url, $args ); return new WP_Error( 'offline', 'no network in tests' ); }
-function wp_remote_retrieve_response_code( $r ) { return 0; }
-function wp_remote_retrieve_body( $r ) { return ''; }
-function as_schedule_single_action( ...$a ) { return 1; }
+/* A test can set $GLOBALS['__answer'] = function ( $url, $args ) { return array( status, body ) or a WP_Error; }. */
+function wp_remote_request( $url, $args ) {
+	$GLOBALS['__requests'][] = array( $url, $args );
+	return isset( $GLOBALS['__answer'] ) ? $GLOBALS['__answer']( $url, $args ) : new WP_Error( 'offline', 'no network in tests' );
+}
+function wp_remote_retrieve_response_code( $r ) { return is_array( $r ) ? $r[0] : 0; }
+function wp_remote_retrieve_body( $r ) { return is_array( $r ) ? json_encode( $r[1] ) : ''; }
+function register_activation_hook( ...$a ) { return true; }
+function update_option( $k, $v ) { $GLOBALS['__options'][ $k ] = $v; return true; }
+function delete_transient( $k ) { unset( $GLOBALS['__tr'][ $k ] ); return true; }
+function wp_enqueue_script( ...$a ) { return true; }
+function as_schedule_single_action( ...$a ) { $GLOBALS['__scheduled'][] = $a; return 1; }
 
 class WP_Error {
 	private $code; private $msg; private $data;
@@ -78,6 +86,16 @@ class WC_Payment_Gateway {
 	public function get_method_title() { return $this->method_title; }
 	public function get_method_description() { return $this->method_description; }
 	public function generate_settings_html( $f, $echo = true ) { echo '<tr><td>settings</td></tr>'; }
+	public function process_admin_options() { // Posted values go through validate_*_field like in WooCommerce.
+		$this->init_settings();
+		foreach ( $this->form_fields as $k => $f ) {
+			$v = $GLOBALS['__post'][ $k ] ?? ( 'checkbox' === $f['type'] ? 'no' : '' );
+			$this->settings[ $k ] = method_exists( $this, "validate_{$k}_field" ) ? $this->{"validate_{$k}_field"}( $k, $v ) : $v;
+		}
+		$GLOBALS['__options'][ 'woocommerce_' . $this->id . '_settings' ] = $this->settings;
+		$this->enabled = $this->settings['enabled'];
+		return true;
+	}
 	public function is_available() { return 'yes' === $this->enabled; }
 	public function get_return_url( $order = null ) { return 'https://shop.example/checkout/order-received/' . ( $order ? $order->get_id() : '' ) . '/'; }
 }

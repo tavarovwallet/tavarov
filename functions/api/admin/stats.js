@@ -1,6 +1,7 @@
 import { statsStart } from '../_admin-events.js';
 import { readSiteTraffic } from '../_admin-traffic.js';
 import { readInvoiceHistory } from '../_admin-history.js';
+import { shops as readShops } from '../_payment-store.js';
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: {
@@ -77,7 +78,7 @@ export async function onRequestGet({ request, env }) {
   const now = Math.floor(Date.now() / 1000);
   const since = now - days * 86400;
   const liveSince = Math.max(start, since);
-  const [counts, funnel, merchants, traffic, history] = await Promise.all([
+  const [counts, funnel, merchants, traffic, history, shops] = await Promise.all([
     env.ADMIN_STATS.prepare(`SELECT CASE
         WHEN id GLOB 'paid_chain:aptos:*' THEN 'paid_aptos'
         WHEN id GLOB 'paid_chain:solana:*' THEN 'paid_solana'
@@ -89,7 +90,8 @@ export async function onRequestGet({ request, env }) {
     env.ADMIN_STATS.prepare(funnelQuery).bind(start, start, liveSince, liveSince, liveSince, liveSince).first(),
     env.ADMIN_STATS.prepare(merchantsQuery).bind(liveSince).all(),
     readSiteTraffic(env, days),
-    readInvoiceHistory(env.ADMIN_STATS, since, page, now)
+    readInvoiceHistory(env.ADMIN_STATS, since, page, now),
+    readShops(env, since).catch(() => null)
   ]);
-  return json({ start, counts: Object.fromEntries(counts.results.map(row => [row.kind, row.count])), funnel, merchants: merchants.results, traffic, history });
+  return json({ start, counts: Object.fromEntries(counts.results.map(row => [row.kind, row.count])), funnel, merchants: merchants.results, traffic, history, shops });
 }

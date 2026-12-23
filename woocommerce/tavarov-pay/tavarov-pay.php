@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name:       Tavarov Pay – Crypto Payments for WooCommerce (USDT, USDC)
+ * Plugin Name:       Tavarov Pay – USDT & USDC Payments for WooCommerce
  * Plugin URI:        https://tavarov.com/woocommerce
- * Description:       Accept USDT and USDC on BNB Chain, Ethereum, Base, X Layer, Solana or Aptos in WooCommerce. Customers pay from any wallet, the money goes straight to your own wallet, no custodian in between.
- * Version:           1.4.0
+ * Description:       Accept USDT and USDC in WooCommerce: paste your wallet address and start. Customers pay from any wallet on BNB Chain, Ethereum, Base, X Layer, Solana or Aptos, and the money goes straight to yours.
+ * Version:           1.5.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Tavarov
@@ -20,7 +20,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'TAVAROV_PAY_VERSION', '1.4.0' );
+define( 'TAVAROV_PAY_VERSION', '1.5.0' );
 define( 'TAVAROV_PAY_FILE', __FILE__ );
 define( 'TAVAROV_PAY_DIR', plugin_dir_path( __FILE__ ) );
 define( 'TAVAROV_PAY_URL', plugin_dir_url( __FILE__ ) );
@@ -51,6 +51,7 @@ function tavarov_pay_init() {
 	}
 
 	require_once TAVAROV_PAY_DIR . 'includes/class-tavarov-pay-api.php';
+	require_once TAVAROV_PAY_DIR . 'includes/class-tavarov-pay-shop.php';
 	require_once TAVAROV_PAY_DIR . 'includes/class-tavarov-pay-gateway.php';
 
 	add_filter( 'woocommerce_payment_gateways', 'tavarov_pay_add_gateway' );
@@ -60,6 +61,10 @@ function tavarov_pay_init() {
 	add_action( 'woocommerce_api_tavarov_pay', array( 'Tavarov_Pay_Gateway', 'handle_webhook' ) );
 	// Background re-checks, in case neither the webhook nor the customer came back.
 	add_action( 'tavarov_pay_check_order', array( 'Tavarov_Pay_Gateway', 'scheduled_check' ) );
+	// Another try to connect the shop, when Tavarov Pay did not answer while the settings were saved.
+	add_action( 'tavarov_pay_connect', array( 'Tavarov_Pay_Gateway', 'scheduled_connect' ) );
+	// "What next" after the plugin is activated.
+	add_action( 'admin_notices', 'tavarov_pay_notice_welcome' );
 	// Manual "check payment" action on the order screen.
 	add_filter( 'woocommerce_order_actions', array( 'Tavarov_Pay_Gateway', 'order_actions' ), 10, 2 );
 	add_action( 'woocommerce_order_action_tavarov_pay_check', array( 'Tavarov_Pay_Gateway', 'order_action_check' ) );
@@ -109,6 +114,33 @@ function tavarov_pay_register_blocks() {
 			$registry->register( new Tavarov_Pay_Blocks() );
 		}
 	);
+}
+
+register_activation_hook( TAVAROV_PAY_FILE, 'tavarov_pay_activated' );
+
+/**
+ * Remember to show the "what next" notice once.
+ */
+function tavarov_pay_activated() {
+	set_transient( 'tavarov_pay_welcome', 1, HOUR_IN_SECONDS );
+}
+
+/**
+ * One line on the Plugins screen right after activation: where to paste the address.
+ */
+function tavarov_pay_notice_welcome() {
+	$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+	if ( ! $screen || 'plugins' !== $screen->id || ! current_user_can( 'manage_woocommerce' ) || ! get_transient( 'tavarov_pay_welcome' ) ) {
+		return;
+	}
+	delete_transient( 'tavarov_pay_welcome' );
+	$gw = Tavarov_Pay_Gateway::get();
+	if ( ! $gw || $gw->is_connected() ) {
+		return;
+	}
+	echo '<div class="notice notice-info is-dismissible"><p>' .
+		esc_html__( 'Tavarov Pay: paste your wallet address and your store accepts USDT and USDC.', 'tavarov-pay' ) .
+		' <a href="' . esc_url( admin_url( 'admin.php?page=wc-settings&tab=checkout&section=tavarov_pay' ) ) . '">' . esc_html__( 'Open the settings', 'tavarov-pay' ) . '</a></p></div>';
 }
 
 /**

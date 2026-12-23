@@ -12,7 +12,8 @@ const schema = [
   'CREATE TABLE IF NOT EXISTS pay_cursor (network TEXT PRIMARY KEY, height INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS pay_donations (recipient TEXT, h TEXT, stamp INTEGER, meta TEXT, PRIMARY KEY(recipient,h))',
   'CREATE INDEX IF NOT EXISTS pay_feed ON pay_donations(recipient,stamp)',
-  'CREATE INDEX IF NOT EXISTS pay_cleanup ON pay_donations(stamp)'
+  'CREATE INDEX IF NOT EXISTS pay_cleanup ON pay_donations(stamp)',
+  'CREATE TABLE IF NOT EXISTS pay_shops (id TEXT PRIMARY KEY, app TEXT, host TEXT, created INTEGER NOT NULL)'
 ];
 export async function database(env){
   const db = env.PAYMENTS_DB || env.ADMIN_STATS;
@@ -89,6 +90,17 @@ export async function remember(env,account,h,created){
   const db = await database(env);
   await db.prepare('INSERT OR IGNORE INTO pay_recent(account,h,created) VALUES(?,?,?)')
     .bind(account,h,created).run();
+}
+// Shops connected by wallet address, for the owner's dashboard. No keys here.
+export async function rememberShop(env,id,app,host,created){
+  await (await database(env)).prepare('INSERT OR IGNORE INTO pay_shops(id,app,host,created) VALUES(?,?,?,?)')
+    .bind(id,app,host,created).run();
+}
+export async function shops(env,since){
+  const db = await database(env);
+  const total = await db.prepare('SELECT count(*) AS n FROM pay_shops WHERE created>=?').bind(since).first();
+  const rows = await db.prepare('SELECT app,host,created FROM pay_shops WHERE created>=? ORDER BY created DESC LIMIT 30').bind(since).all();
+  return { total: total ? total.n : 0, entries: rows.results };
 }
 export async function recent(env,account){
   const db = await database(env);

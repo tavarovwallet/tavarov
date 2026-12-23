@@ -52,6 +52,18 @@ function renderHistory(history) {
   historyPage.textContent = page + ' из ' + pages;
 }
 
+/* Магазины, которые подключились по адресу кошелька (без кабинета). */
+function renderShops(shops) {
+  const list = document.getElementById('shops');
+  list.replaceChildren();
+  document.getElementById('shops-total').textContent = shops ? integers.format(shops.total) : '—';
+  for (const shop of shops?.entries || []) {
+    const row = document.createElement('li');
+    row.textContent = (shop.host || 'адрес сайта не указан') + ' · ' + shop.app + ' · ' + dateTime.format(shop.created * 1000);
+    list.append(row);
+  }
+}
+
 async function refresh() {
   currentRequest?.abort();
   currentRequest = new AbortController();
@@ -72,7 +84,7 @@ async function refresh() {
       statusLine.textContent = response.status === 403 ? 'Нужен доступ владельца.' : 'Источник данных пока недоступен.';
       return;
     }
-    const { start, counts, funnel, merchants, traffic, history } = await response.json();
+    const { start, counts, funnel, merchants, traffic, history, shops } = await response.json();
     if (signal.aborted) return;
     const values = { ...counts, ...funnel };
     for (const name of names) document.getElementById(name).textContent = integers.format(values[name] ?? 0);
@@ -93,6 +105,7 @@ async function refresh() {
       merchantList.append(row);
     }
     renderHistory(history);
+    renderShops(shops);
     if (traffic) {
       siteVisits.textContent = integers.format(traffic.visits);
       if (traffic.capturedAt) {

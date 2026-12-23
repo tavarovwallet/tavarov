@@ -75,7 +75,7 @@ footer a{color:var(--label-2); font-size:15px; margin-right:20px}
 
 <main class="wrap">
   <h1>Privacy policy</h1>
-  <div class="date"><span>Updated</span>: 16.11.2026 · Tavarov Pay · NoN Wallet</div>
+  <div class="date"><span>Updated</span>: 23.12.2026 · Tavarov Pay · NoN Wallet</div>
 
   <div class="box">
     <p><b>At a glance.</b> Your wallet keys are created and stored on your device. Payment pages, invoices and the API process the transaction information and hosting logs described below. The marketing website uses Cloudflare Web Analytics; the wallet and checkout do not include that analytics script.</p>
@@ -89,7 +89,7 @@ footer a{color:var(--label-2); font-size:15px; margin-right:20px}
   <p>On the tips page (wallet.tavarov.com/d/name) a viewer can leave the creator a nickname and a short message. We keep it under the invoice number and show it to the creator only after a payment to that very creator arrives on the blockchain under that number; unpaid messages are erased after two hours, paid ones after 180 days. Stored with the message are the amount, the currency and the payer address — the same things that are already public on the blockchain. Nothing else about the viewer is kept. The message is not private: the creator sees it and may later show it on stream. A creator can also put a greeting and a fundraising goal on their page — we keep them until the creator changes them, and anyone who opens the page can see them.</p>
 
   <h2>What we keep, part three: shops using the API</h2>
-  <p>A shop that connects payments to its website signs in to the developer dashboard by signing with its wallet. We keep: its wallet address; fingerprints of its API keys (not the key itself — only the shop sees it, once); its webhook address and the secret we sign webhooks with; the invoices it created through the API — amount, currency, order number, description, its own metadata and, once paid, the payer address from the blockchain. Invoices are kept for 90 days, a dashboard sign-in lasts 12 hours. Beyond the payer address, which is public anyway, we know nothing about the customer.</p>
+  <p>A shop that connects payments to its website signs in to the developer dashboard by signing with its wallet, or sends us its wallet address from the plugin settings. We keep: its wallet addresses; the site it connected from and the name of the plugin; fingerprints of its API keys (not the key itself — only the shop sees it, once); its webhook address and the secret we sign webhooks with; the invoices it created through the API — amount, currency, order number, description, its own metadata and, once paid, the payer address from the blockchain. Invoices are kept for 90 days, a dashboard sign-in lasts 12 hours. Beyond the payer address, which is public anyway, we know nothing about the customer.</p>
 
   <p>For internal statistics, we record whether an invoice was created or confirmed, its internal reference, whether it was live or test, and a pseudonymous seller identifier. These counters do not store the customer’s address or the payment amount. The private operations dashboard displays the invoice amount, currency, network and status from our invoice records.</p>
 

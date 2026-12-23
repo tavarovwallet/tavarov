@@ -64,6 +64,13 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 	const WEBHOOK_BODY_MAX = 16384;
 
 	/**
+	 * The reason was already shown above the settings in this request.
+	 *
+	 * @var bool
+	 */
+	private static $told = false;
+
+	/**
 	 * Constructor.
 	 */
 	public function __construct() {
@@ -109,21 +116,36 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 				'title'   => __( 'Enable', 'tavarov-pay' ),
 				'type'    => 'checkbox',
 				'label'   => __( 'Accept USDT / USDC with Tavarov Pay', 'tavarov-pay' ),
-				'default' => 'no',
+				'default' => 'yes', // Nothing is offered at checkout until the shop is connected.
 			),
-			'title'          => array(
-				'title'       => __( 'Title', 'tavarov-pay' ),
+			'connect_with'   => array(
+				'title'       => __( 'Connect with', 'tavarov-pay' ),
+				'type'        => 'select',
+				'description' => __( 'The address is all it takes. A key is for developers: test payments and the cabinet at wallet.tavarov.com/dev.', 'tavarov-pay' ),
+				'options'     => array(
+					'address' => __( 'My wallet address, no account needed', 'tavarov-pay' ),
+					'key'     => __( 'API key from the developer cabinet', 'tavarov-pay' ),
+				),
+				'default'     => 'address',
+			),
+			'evm_address'    => array(
+				'title'       => __( 'Your wallet address (0x…)', 'tavarov-pay' ),
 				'type'        => 'text',
-				'description' => __( 'What the customer sees at checkout.', 'tavarov-pay' ),
-				'default'     => __( 'USDT or USDC (crypto)', 'tavarov-pay' ),
-				'desc_tip'    => true,
+				'placeholder' => '0x…',
+				'description' => __( 'Receives payments on BNB Chain, Ethereum, Base and X Layer. Copy it from your own wallet: MetaMask, Trust Wallet, OKX Wallet, NoN Wallet. Do not use a deposit address of an exchange, it may not credit these payments.', 'tavarov-pay' ) . ' <a href="https://tavarov.com/terms.html" target="_blank" rel="noopener">' . __( 'Terms of use', 'tavarov-pay' ) . '</a>',
+				'default'     => '',
 			),
-			'description'    => array(
-				'title'       => __( 'Description', 'tavarov-pay' ),
-				'type'        => 'textarea',
-				'description' => __( 'Shown under the title at checkout.', 'tavarov-pay' ),
-				'default'     => __( 'Pay in USDT or USDC from any crypto wallet: MetaMask, Trust Wallet, Phantom, NoN Wallet and others.', 'tavarov-pay' ),
-				'desc_tip'    => true,
+			'solana_address' => array(
+				'title'       => __( 'Your Solana address', 'tavarov-pay' ),
+				'type'        => 'text',
+				'description' => __( 'Only for payments on Solana: the address from Phantom, Solflare, NoN Wallet or another wallet of your own.', 'tavarov-pay' ),
+				'default'     => '',
+			),
+			'aptos_address'  => array(
+				'title'       => __( 'Your Aptos address', 'tavarov-pay' ),
+				'type'        => 'text',
+				'description' => __( 'Only for payments on Aptos: 0x and 64 characters, from Petra, OKX Wallet or Bitget Wallet.', 'tavarov-pay' ),
+				'default'     => '',
 			),
 			'api_key'        => array(
 				'title'       => __( 'API key', 'tavarov-pay' ),
@@ -141,9 +163,9 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 				'title'       => __( 'Networks', 'tavarov-pay' ),
 				'type'        => 'multiselect',
 				'class'       => 'wc-enhanced-select',
-				'description' => __( 'The customer chooses one of these at checkout. BNB Chain, Ethereum, Base and X Layer all pay to the wallet that created the API key. Solana and Aptos need your address below. Network fees are paid by the customer: a fraction of a cent everywhere except Ethereum, where they are noticeably higher. Test keys (tp_test_) always use the BNB test network.', 'tavarov-pay' ),
+				'description' => __( 'The customer chooses one of these at checkout. Networks without your address are not shown. The customer pays the network fee: a fraction of a cent everywhere except Ethereum, where it is noticeably higher.', 'tavarov-pay' ),
 				'options'     => self::NETWORK_LABELS,
-				'default'     => array( 'bnb', 'ethereum', 'base', 'xlayer' ),
+				'default'     => array_keys( self::NETWORK_LABELS ),
 			),
 			'coins'          => array(
 				'title'       => __( 'Coins', 'tavarov-pay' ),
@@ -156,17 +178,19 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 				),
 				'default'     => array( 'USDT', 'USDC' ),
 			),
-			'solana_address' => array(
-				'title'       => __( 'Your Solana address', 'tavarov-pay' ),
+			'title'          => array(
+				'title'       => __( 'Title', 'tavarov-pay' ),
 				'type'        => 'text',
-				'description' => __( 'Only for the Solana network: the wallet address (base58) that receives the money. Your API key is tied to your EVM wallet, so the Solana address is set here.', 'tavarov-pay' ),
-				'default'     => '',
+				'description' => __( 'What the customer sees at checkout.', 'tavarov-pay' ),
+				'default'     => __( 'USDT or USDC (crypto)', 'tavarov-pay' ),
+				'desc_tip'    => true,
 			),
-			'aptos_address'  => array(
-				'title'       => __( 'Your Aptos address', 'tavarov-pay' ),
-				'type'        => 'text',
-				'description' => __( 'Only for the Aptos network: the wallet address (0x and 64 characters, from Petra, OKX Wallet or Bitget Wallet) that receives the money.', 'tavarov-pay' ),
-				'default'     => '',
+			'description'    => array(
+				'title'       => __( 'Description', 'tavarov-pay' ),
+				'type'        => 'textarea',
+				'description' => __( 'Shown under the title at checkout.', 'tavarov-pay' ),
+				'default'     => __( 'Pay in USDT or USDC from any crypto wallet: MetaMask, Trust Wallet, Phantom, NoN Wallet and others.', 'tavarov-pay' ),
+				'desc_tip'    => true,
 			),
 			'expires'        => array(
 				'title'             => __( 'Invoice lifetime, minutes', 'tavarov-pay' ),
@@ -185,6 +209,39 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 				'default'     => 'no',
 			),
 		);
+	}
+
+	/**
+	 * @param string $key   Field key.
+	 * @param string $value Posted value.
+	 * @return string
+	 */
+	public function validate_connect_with_field( $key, $value ) {
+		return 'key' === $value ? 'key' : 'address';
+	}
+
+	/**
+	 * Shape only. Typos and contract addresses are caught by the API when the shop connects.
+	 *
+	 * @param string $key   Field key.
+	 * @param string $value Posted value.
+	 * @return string
+	 */
+	public function validate_evm_address_field( $key, $value ) {
+		$value = trim( (string) $value );
+		if ( '' !== $value && ! self::evm_address_looks_valid( $value ) ) {
+			WC_Admin_Settings::add_error( __( 'This does not look like a wallet address for BNB Chain, Ethereum, Base and X Layer (0x and 40 characters).', 'tavarov-pay' ) );
+			return (string) $this->get_option( 'evm_address' );
+		}
+		return $value;
+	}
+
+	/**
+	 * @param string $v Address.
+	 * @return bool
+	 */
+	public static function evm_address_looks_valid( $v ) {
+		return (bool) preg_match( '/^0x[0-9a-fA-F]{40}$/', trim( (string) $v ) );
 	}
 
 	/**
@@ -269,10 +326,14 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 	}
 
 	/**
-	 * Shops updated from 1.3 and older had one network and one coin. Keep exactly
-	 * that until the owner chooses more in the settings.
+	 * Shops updated from 1.4 and older have an API key: they stay on it until the
+	 * owner chooses the address. Shops from 1.3 and older had one network and one
+	 * coin: keep exactly that until the owner chooses more in the settings.
 	 */
 	private function adopt_old_settings() {
+		if ( is_array( $this->settings ) && ! isset( $this->settings['connect_with'] ) ) {
+			$this->settings['connect_with'] = Tavarov_Pay_API::key_looks_valid( $this->settings['api_key'] ?? '' ) ? 'key' : 'address';
+		}
 		if ( ! is_array( $this->settings ) || isset( $this->settings['networks'] ) || ! isset( $this->settings['network'] ) ) {
 			return;
 		}
@@ -282,6 +343,195 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 
 		$this->settings['networks'] = array( $network );
 		$this->settings['coins']    = array( $coin );
+	}
+
+	/* ===================== connection ===================== */
+
+	/**
+	 * Whether the shop uses an API key from the cabinet instead of an address.
+	 *
+	 * @return bool
+	 */
+	private function by_key() {
+		return 'key' === $this->get_option( 'connect_with' );
+	}
+
+	/**
+	 * The shop's addresses from the settings: evm, solana, aptos.
+	 *
+	 * @return array
+	 */
+	private function addresses() {
+		return Tavarov_Pay_Shop::addresses( $this->get_option( 'evm_address' ), $this->get_option( 'solana_address' ), $this->get_option( 'aptos_address' ) );
+	}
+
+	/**
+	 * Id of the connection in use, '' with an API key. It must have been made for
+	 * exactly the addresses in the settings: money never goes to an address the
+	 * owner has already replaced.
+	 *
+	 * @return string
+	 */
+	private function shop_id() {
+		$shop = $this->by_key() ? null : Tavarov_Pay_Shop::find( $this->addresses() );
+		return $shop ? (string) $shop['id'] : '';
+	}
+
+	/**
+	 * @return string
+	 */
+	private function key() {
+		if ( $this->by_key() ) {
+			return (string) $this->get_option( 'api_key' );
+		}
+		$shop = Tavarov_Pay_Shop::find( $this->addresses() );
+		return $shop ? (string) $shop['key'] : '';
+	}
+
+	/**
+	 * @return bool
+	 */
+	public function is_connected() {
+		return Tavarov_Pay_API::key_looks_valid( $this->key() );
+	}
+
+	/**
+	 * WooCommerce opens the settings instead of just switching the method on.
+	 *
+	 * @return bool
+	 */
+	public function needs_setup() {
+		return ! $this->is_connected();
+	}
+
+	/**
+	 * Save the settings, then connect the shop if its addresses are new.
+	 *
+	 * @return bool
+	 */
+	public function process_admin_options() {
+		$saved = parent::process_admin_options();
+		$res   = $this->connect();
+		if ( is_wp_error( $res ) ) {
+			WC_Admin_Settings::add_error( self::connect_message( $res ) );
+			self::$told = true;
+			if ( self::is_temporary( $res ) ) {
+				self::schedule_connect( 1 );
+			}
+		}
+		return $saved;
+	}
+
+	/**
+	 * Connect the shop for the addresses in the settings.
+	 *
+	 * @return array|WP_Error|null The connection, or null when there is nothing to connect.
+	 */
+	private function connect() {
+		$to = $this->addresses();
+		if ( $this->by_key() || '' === implode( '', $to ) ) {
+			delete_transient( 'tavarov_pay_connect_error' );
+			return null;
+		}
+		$have = Tavarov_Pay_Shop::find( $to );
+		$hook = self::webhook_url();
+		if ( $have && $have['webhook'] === $hook ) {
+			return $have;
+		}
+		$res = Tavarov_Pay_Shop::connect( $to, $this->get_option( 'evm_address' ), $hook );
+		if ( ! is_wp_error( $res ) ) {
+			delete_transient( 'tavarov_pay_connect_error' );
+			$this->log( 'Connected as ' . $res['id'] );
+			return $res;
+		}
+		$this->log( 'Not connected: ' . $res->get_error_message() );
+		if ( $have ) {
+			return $have; // The site moved. The addresses are the same, and payments are confirmed by re-checks.
+		}
+		set_transient( 'tavarov_pay_connect_error', self::connect_message( $res ), DAY_IN_SECONDS );
+		return $res;
+	}
+
+	/**
+	 * What to tell the owner when the shop could not be connected.
+	 *
+	 * @param WP_Error $e Error.
+	 * @return string
+	 */
+	private static function connect_message( $e ) {
+		$texts = array(
+			'tavarov_pay_bad_checksum'       => __( 'There is a typo in the 0x… address: its capital letters do not add up. Copy it from your wallet again.', 'tavarov-pay' ),
+			'tavarov_pay_bad_address'        => __( 'Nobody owns this 0x… address, money sent to it would be lost. Copy the address from your wallet.', 'tavarov-pay' ),
+			'tavarov_pay_contract_address'   => __( 'The 0x… address is a smart contract (a coin or a contract wallet), not a regular wallet. Payments sent to it could be lost. Use a regular wallet address.', 'tavarov-pay' ),
+			'tavarov_pay_bad_solana_address' => __( 'The Solana address is not a wallet address. Copy it from your wallet again.', 'tavarov-pay' ),
+			'tavarov_pay_bad_aptos_address'  => __( 'The Aptos address is not a wallet address. Copy it from your wallet again.', 'tavarov-pay' ),
+		);
+		if ( isset( $texts[ $e->get_error_code() ] ) ) {
+			return $texts[ $e->get_error_code() ];
+		}
+		return self::is_temporary( $e )
+			? __( 'Tavarov Pay did not answer, so the shop is not connected yet. The plugin will try again by itself in a few minutes.', 'tavarov-pay' )
+			: $e->get_error_message();
+	}
+
+	/**
+	 * Whether another try later makes sense.
+	 *
+	 * @param WP_Error $e Error.
+	 * @return bool
+	 */
+	private static function is_temporary( $e ) {
+		$data   = $e->get_error_data();
+		$status = is_array( $data ) ? (int) ( $data['status'] ?? 0 ) : 0;
+		return 0 === $status || 429 === $status || $status >= 500;
+	}
+
+	/**
+	 * @param int $try Number of the next try.
+	 */
+	private static function schedule_connect( $try ) {
+		$delays = array( 1 => 300, 2 => 1800, 3 => 7200, 4 => 43200 );
+		if ( ! isset( $delays[ $try ] ) ) {
+			return;
+		}
+		$when = time() + $delays[ $try ];
+		if ( function_exists( 'as_schedule_single_action' ) ) {
+			as_schedule_single_action( $when, 'tavarov_pay_connect', array( 'try' => $try ), 'tavarov-pay' );
+		} else {
+			wp_schedule_single_event( $when, 'tavarov_pay_connect', array( $try ) );
+		}
+	}
+
+	/**
+	 * Another try after Tavarov Pay did not answer.
+	 *
+	 * @param int $try Number of this try.
+	 */
+	public static function scheduled_connect( $try = 1 ) {
+		$gw = self::get();
+		if ( ! $gw || $gw->is_connected() ) {
+			return;
+		}
+		$res = $gw->connect();
+		if ( is_wp_error( $res ) && self::is_temporary( $res ) ) {
+			self::schedule_connect( (int) $try + 1 );
+		}
+	}
+
+	/**
+	 * Secrets a webhook may be signed with. Empty: accept without a signature,
+	 * the body only says which invoice to ask the API about.
+	 *
+	 * @return string[]
+	 */
+	private function webhook_secrets() {
+		$own = (string) $this->get_option( 'webhook_secret' );
+		if ( $this->by_key() && '' === $own ) {
+			return array();
+		}
+		$all   = array_column( Tavarov_Pay_Shop::all(), 'secret' );
+		$all[] = $own;
+		return array_values( array_filter( $all ) );
 	}
 
 	/**
@@ -309,7 +559,8 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 	}
 
 	/**
-	 * Solana and Aptos need the shop's own address; the other networks use the key's wallet.
+	 * A network needs an address to pay to. With an API key, everything except
+	 * Solana and Aptos is paid to the wallet the key belongs to.
 	 *
 	 * @param string $network Network key.
 	 * @return bool
@@ -321,7 +572,7 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 		if ( 'aptos' === $network ) {
 			return self::aptos_address_looks_valid( (string) $this->get_option( 'aptos_address' ) );
 		}
-		return true;
+		return $this->by_key() || self::evm_address_looks_valid( (string) $this->get_option( 'evm_address' ) );
 	}
 
 	/**
@@ -361,17 +612,12 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 	 * Settings screen: a short status block above the fields.
 	 */
 	public function admin_options() {
-		$hook = self::webhook_url();
 		echo '<h2>' . esc_html( $this->get_method_title() ) . '</h2>';
 		echo wp_kses_post( wpautop( $this->get_method_description() ) );
-
-		echo '<div class="notice notice-info inline"><p>';
-		echo esc_html__( 'Webhook URL for the cabinet:', 'tavarov-pay' ) . ' <code>' . esc_html( $hook ) . '</code><br>';
-		echo esc_html__( '1. Open wallet.tavarov.com/dev and sign in with your wallet. 2. Create a key and paste it below. 3. Set the webhook URL above and paste the secret below.', 'tavarov-pay' );
-		echo '</p></div>';
+		$this->connection_status();
 
 		$currency = get_woocommerce_currency();
-		if ( Tavarov_Pay_API::key_looks_valid( $this->get_option( 'api_key' ) ) && ! self::is_dollar( $currency ) ) {
+		if ( $this->is_connected() && ! self::is_dollar( $currency ) ) {
 			$rate = $this->rate( $currency );
 			if ( $rate > 0 ) {
 				echo '<div class="notice notice-info inline"><p>' . esc_html(
@@ -392,24 +638,64 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 				) . '</p></div>';
 			}
 		}
-		$chosen = (array) $this->get_option( 'networks' );
-		if ( in_array( 'solana', $chosen, true ) && ! $this->network_address_ok( 'solana' ) ) {
-			echo '<div class="notice notice-error inline"><p>' . esc_html__( 'Solana is selected, but your Solana address is not set. Customers will not see Solana until you add it.', 'tavarov-pay' ) . '</p></div>';
-		}
-		if ( in_array( 'aptos', $chosen, true ) && ! $this->network_address_ok( 'aptos' ) ) {
-			echo '<div class="notice notice-error inline"><p>' . esc_html__( 'Aptos is selected, but your Aptos address is not set. Customers will not see Aptos until you add it.', 'tavarov-pay' ) . '</p></div>';
-		}
-		if ( ! $this->choices() ) {
+		if ( $this->is_connected() && ! $this->choices() ) {
 			echo '<div class="notice notice-error inline"><p>' . esc_html__( 'Choose at least one network and one coin that work together. Until then the method is not offered at checkout.', 'tavarov-pay' ) . '</p></div>';
 		}
-		$key = (string) $this->get_option( 'api_key' );
-		if ( 0 === strpos( $key, 'tp_test_' ) ) {
-			echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'Test mode: a tp_test_ key is set. Payments use test dollars on the BNB test network — switch to a tp_live_ key before selling.', 'tavarov-pay' ) . '</p></div>';
+		if ( $this->api()->is_test() ) {
+			echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'Test mode: a tp_test_ key is set. Payments use test dollars on the BNB test network. Switch to a tp_live_ key before selling.', 'tavarov-pay' ) . '</p></div>';
 		}
 
 		echo '<table class="form-table">';
 		$this->generate_settings_html( $this->get_form_fields(), true );
 		echo '</table>';
+		wp_enqueue_script( 'tavarov-pay-admin', TAVAROV_PAY_URL . 'assets/admin.js', array(), TAVAROV_PAY_VERSION, true );
+	}
+
+	/**
+	 * Connected or not, and where the money goes.
+	 */
+	private function connection_status() {
+		if ( $this->by_key() ) {
+			echo '<div class="notice notice-info inline"><p>';
+			echo esc_html__( 'Webhook URL for the cabinet:', 'tavarov-pay' ) . ' <code>' . esc_html( self::webhook_url() ) . '</code><br>';
+			echo esc_html__( '1. Open wallet.tavarov.com/dev and sign in with your wallet. 2. Create a key and paste it below. 3. Set the webhook URL above and paste the secret below.', 'tavarov-pay' );
+			echo '</p></div>';
+			return;
+		}
+		$to = array_filter(
+			array(
+				'BNB Chain, Ethereum, Base, X Layer' => trim( (string) $this->get_option( 'evm_address' ) ),
+				'Solana'                             => trim( (string) $this->get_option( 'solana_address' ) ),
+				'Aptos'                              => trim( (string) $this->get_option( 'aptos_address' ) ),
+			)
+		);
+		if ( ! $to ) {
+			echo '<div class="notice notice-info inline"><p>' . esc_html__( 'Paste your wallet address below and save. That is the whole setup: no account and no API key.', 'tavarov-pay' ) . '</p></div>';
+			return;
+		}
+		if ( ! $this->is_connected() ) {
+			$why = self::$told ? '' : get_transient( 'tavarov_pay_connect_error' );
+			if ( ! self::$told && ( ! is_string( $why ) || '' === $why ) ) {
+				$why = __( 'Save the settings again.', 'tavarov-pay' );
+			}
+			echo '<div class="notice notice-error inline"><p>' . esc_html__( 'Not connected, customers do not see this method yet.', 'tavarov-pay' ) . ' ' . esc_html( $why ) . '</p></div>';
+			return;
+		}
+		echo '<div class="notice notice-success inline"><p>' . esc_html__( 'Connected. Money goes straight to these addresses, compare them with your wallet:', 'tavarov-pay' );
+		foreach ( $to as $where => $address ) {
+			echo '<br>' . esc_html( $where ) . ': <code>' . esc_html( $address ) . '</code>';
+		}
+		foreach ( $this->choices() as $coin => $networks ) {
+			echo '<br>' . esc_html(
+				sprintf(
+					/* translators: 1: USDT or USDC, 2: list of networks */
+					__( 'At checkout, %1$s on: %2$s', 'tavarov-pay' ),
+					$coin,
+					implode( ', ', array_intersect_key( self::NETWORK_LABELS, array_flip( $networks ) ) )
+				)
+			);
+		}
+		echo '</p></div>';
 	}
 
 	/* ===================== availability ===================== */
@@ -514,7 +800,7 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 	public function is_available() {
 		return ( ! $this->api()->is_test() || current_user_can( 'manage_woocommerce' ) )
 			&& parent::is_available()
-			&& Tavarov_Pay_API::key_looks_valid( $this->get_option( 'api_key' ) )
+			&& $this->is_connected()
 			&& $this->choices()
 			&& $this->rate( self::current_currency() ) > 0;
 	}
@@ -597,10 +883,28 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 	}
 
 	/**
+	 * API client with the key in use now.
+	 *
 	 * @return Tavarov_Pay_API
 	 */
 	public function api() {
-		return new Tavarov_Pay_API( $this->get_option( 'api_key' ) );
+		return new Tavarov_Pay_API( $this->key() );
+	}
+
+	/**
+	 * API client with the key an invoice was created with: only that key can read it.
+	 *
+	 * @param array $rec Invoice details kept on the order.
+	 * @return Tavarov_Pay_API
+	 */
+	private function api_for( array $rec ) {
+		$id  = (string) ( $rec['shop'] ?? '' );
+		$own = (string) $this->get_option( 'api_key' );
+		if ( '' === $id ) { // An API key, or an order from version 1.4 and older.
+			return Tavarov_Pay_API::key_looks_valid( $own ) ? new Tavarov_Pay_API( $own ) : $this->api();
+		}
+		$shop = Tavarov_Pay_Shop::get( $id );
+		return $shop ? new Tavarov_Pay_API( $shop['key'] ) : $this->api();
 	}
 
 	/**
@@ -699,6 +1003,7 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 			'network'  => $network,
 			'total'    => $total,
 			'test'     => $api->is_test() ? 'yes' : 'no',
+			'shop'     => $this->shop_id(),
 		);
 		$order->update_meta_data( self::META_INVOICES, array_slice( $records, -self::INVOICES_MAX, null, true ) );
 		$order->update_meta_data( self::META_INVOICE, $invoice['id'] );
@@ -804,7 +1109,24 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 			&& self::same_amount( $inv['amount'], $amount )
 			&& $inv['currency'] === $currency
 			// The API names the network in the invoice; it must be the one we asked for.
-			&& ( 'bnb' === $network || ( isset( $inv['network'] ) && self::NETWORKS[ $network ] === $inv['network'] ) );
+			&& ( 'bnb' === $network || ( isset( $inv['network'] ) && self::NETWORKS[ $network ] === $inv['network'] ) )
+			&& $this->pays_the_shop( $inv, $network );
+	}
+
+	/**
+	 * The invoice must pay to the address in the settings. With an API key, the
+	 * EVM address is the key's wallet, which only the API knows.
+	 *
+	 * @param array  $inv     Invoice from the API.
+	 * @param string $network Network asked.
+	 * @return bool
+	 */
+	private function pays_the_shop( $inv, $network ) {
+		$to = $this->addresses();
+		if ( 'solana' === $network || 'aptos' === $network ) {
+			return '' !== $to[ $network ] && ( $inv[ $network . '_address' ] ?? '' ) === $to[ $network ];
+		}
+		return $this->by_key() || strtolower( (string) ( $inv['merchant'] ?? '' ) ) === $to['evm'];
 	}
 
 	/**
@@ -881,7 +1203,7 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 		$error = null;
 		$list  = $this->invoices( $order );
 		foreach ( array_reverse( array_keys( $list ) ) as $id ) {
-			$inv = $this->api()->get_invoice( $id );
+			$inv = $this->api_for( $list[ $id ] )->get_invoice( $id );
 			if ( is_wp_error( $inv ) ) {
 				if ( 'tavarov_pay_not_found' !== $inv->get_error_code() ) {
 					$error = $inv;
@@ -982,9 +1304,8 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 				|| 'pending' !== ( $inv['status'] ?? '' ) || (int) ( $inv['expires_at'] ?? 0 ) <= time() + 120 ) {
 				continue;
 			}
-			if ( in_array( $network, array( 'solana', 'aptos' ), true )
-				&& ( $inv[ $network . '_address' ] ?? '' ) !== trim( (string) $this->get_option( $network . '_address' ) ) ) {
-				continue; // The shop changed its address.
+			if ( (string) ( $rec['shop'] ?? '' ) !== $this->shop_id() || ! $this->pays_the_shop( $inv, $network ) ) {
+				continue; // The shop changed its address or key.
 			}
 			return $id;
 		}
@@ -1114,9 +1435,15 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 		if ( false === $raw || strlen( $raw ) > self::WEBHOOK_BODY_MAX ) {
 			wp_send_json( array( 'error' => 'invalid webhook body size' ), 413 );
 		}
-		$secret = (string) $gw->get_option( 'webhook_secret' );
-		$sig    = isset( $_SERVER['HTTP_TAVAROV_SIGNATURE'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_TAVAROV_SIGNATURE'] ) ) : '';
-		if ( '' !== $secret && ! Tavarov_Pay_API::verify_signature( $raw, $sig, $secret ) ) {
+		$secrets = $gw->webhook_secrets();
+		$sig     = isset( $_SERVER['HTTP_TAVAROV_SIGNATURE'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_TAVAROV_SIGNATURE'] ) ) : '';
+		$signed  = array_filter(
+			$secrets,
+			static function ( $secret ) use ( $raw, $sig ) {
+				return Tavarov_Pay_API::verify_signature( $raw, $sig, $secret );
+			}
+		);
+		if ( $secrets && ! $signed ) {
 			$gw->log( 'Webhook with a bad signature rejected' );
 			wp_send_json( array( 'error' => 'bad signature' ), 401 );
 		}
@@ -1140,11 +1467,11 @@ class Tavarov_Pay_Gateway extends WC_Payment_Gateway {
 			wp_send_json( array( 'ok' => true, 'ignored' => true ), 200 );
 		}
 		if ( $order->get_meta( self::META_INVOICE ) !== $id ) {
-			$old = $gw->api()->get_invoice( $id );
+			$records = $gw->invoices( $order );
+			$old     = $gw->api_for( $records[ $id ] ?? array() )->get_invoice( $id );
 			if ( is_wp_error( $old ) || ! empty( $old['stale'] ) || ( $old['id'] ?? '' ) !== $id ) {
 				wp_send_json( array( 'error' => 'recheck later' ), 503 );
 			}
-			$records = $gw->invoices( $order );
 			if ( ! $order->is_paid() && isset( $records[ $id ] ) && $records[ $id ]['total'] === self::order_total( $order ) ) {
 				// The customer went back and paid on the network chosen first.
 				$gw->use_invoice( $order, $id );

@@ -245,7 +245,27 @@ footer{text-align:center; color:var(--label-3); font-size:13.5px; margin-top:26p
     <li><span class="ru">Всё работает — замените тестовый ключ на боевой <code>tp_live_…</code>. Больше ничего менять не нужно.</span><span class="en">Once it all works, swap the test key for a live one, <code>tp_live_…</code>. Nothing else changes.</span></li>
   </ol>
   <p class="muted"><span class="ru">Адрес API:</span><span class="en">Base URL:</span> <code>https://wallet.tavarov.com/api/v1</code>. <span class="ru">Ключ передаётся заголовком</span><span class="en">Send your key in the header</span> <code>Authorization: Bearer tp_live_…</code>. <span class="ru">Запросы и ответы — JSON.</span><span class="en">Requests and responses are JSON.</span></p>
-  <p class="muted"><span class="ru">Магазин на WordPress? Готовый <a href="https://tavarov.com/woocommerce">плагин для WooCommerce</a> делает всё это сам: вставьте ключ и секрет вебхука — и всё.</span><span class="en">On WordPress? The ready-made <a href="https://tavarov.com/en/woocommerce">WooCommerce plugin</a> does all of this for you: paste the key and the webhook secret, and you are done.</span></p>
+  <p class="muted"><span class="ru">Магазин на WordPress? Готовый <a href="https://tavarov.com/woocommerce">плагин для WooCommerce</a> делает всё это сам: вставьте адрес своего кошелька — и всё.</span><span class="en">On WordPress? The ready-made <a href="https://tavarov.com/en/woocommerce">WooCommerce plugin</a> does all of this for you: paste your wallet address, and you are done.</span></p>
+
+  <h3 id="connect"><span class="ru">Ключ без кабинета</span><span class="en">A key without the cabinet</span></h3>
+  <p><span class="ru">Один запрос с адресом вашего кошелька — и в ответе боевой ключ с секретом вебхука. Без подписи и регистрации.</span><span class="en">One request with your wallet address returns a live key and a webhook secret. No signature, no account.</span></p>
+  <div class="endpoint"><span class="method m-post">POST</span>/api/v1/connect</div>
+  <div class="codebox"><pre>curl https://wallet.tavarov.com/api/v1/connect \
+  -H "Content-Type: application/json" \
+  -d '{
+    "address": "0xYOUR_WALLET",
+    "webhook_url": "https://your-shop.com/tavarov-webhook"
+  }'
+
+{
+  "object": "shop",
+  "id": "sh_5b1f…",
+  "address": "0xYOUR_WALLET",
+  "networks": { "bnb": ["USDT", "USDC"], "ethereum": ["USDT", "USDC"], … },
+  "api_key": "tp_live_…",             <span class="c">// shown once, keep it on your server</span>
+  "webhook": { "url": "https://your-shop.com/tavarov-webhook", "secret": "whsec_…" }
+}</pre></div>
+  <p class="muted"><span class="ru">Для Solana и Aptos добавьте <code>solana_address</code> и <code>aptos_address</code>; <code>address</code> тогда необязателен. Такой ключ выставляет счета только на присланные адреса и видит только свои счета; в кабинет они не попадают. Сменить адрес у готового ключа нельзя — подключитесь ещё раз. Адрес с опечаткой, адрес монеты или контракта сервер не примет.</span><span class="en">For Solana and Aptos add <code>solana_address</code> and <code>aptos_address</code>; <code>address</code> is optional then. Such a key takes payments only to the addresses you sent and sees only its own invoices; they are not listed in the cabinet. The addresses of a key cannot be changed: connect again to get a new one. Addresses with a typo and addresses of coins or contracts are refused.</span></p>
 </div>
 
 <!-- ===================== Счета ===================== -->

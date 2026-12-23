@@ -292,9 +292,15 @@ const kInv  = h => 'v1:inv:' + h;
 const kAcct = w => 'v1:acct:' + w.toLowerCase();
 const kKey  = hash => 'v1:key:' + hash;
 const kSess = hash => 'v1:sess:' + hash;
+const kShop = id => 'v1:shop:' + id;
 const kRecent = (w, mode) => 'v1:recent:' + w.toLowerCase() + ':' + mode;
 const kOrder  = (w, mode, oh) => 'v1:ord:' + w.toLowerCase() + ':' + mode + ':' + oh;
 const K_QUEUE = 'v1:q';
+/* Чей это заказ. Магазин, подключённый по адресу (connectShop), живёт
+   отдельно от кабинета того же кошелька: адрес может вписать кто угодно, и
+   чужое подключение не должно занять номера заказов, лимиты или список
+   счетов настоящего владельца. */
+const scopeOf = who => who.shop ? 'shop:' + who.shop : who.w;
 
 /* ===================== кто спрашивает ===================== */
 
@@ -304,7 +310,13 @@ async function byApiKey(request, env){
   if (!m) return null;
   const hash = await sha256hex(m[1]);
   const rec = await kvGet(env, kKey(hash));
-  if (!rec || rec.mode !== m[2] || !okAddr(rec.w)) return null;
+  if (!rec || rec.mode !== m[2]) return null;
+  if (rec.shop){
+    const shop = await kvGet(env, kShop(rec.shop));
+    if (!shop || !shop.key || shop.key.hash !== hash) return null;
+    return { w: shop.w || ZERO, sm: shop.sm || null, am: shop.am || null, mode: rec.mode, net: MODE_NET[rec.mode], hash, shop: rec.shop };
+  }
+  if (!okAddr(rec.w)) return null;
   /* Ключ, который уже заменён более новым, не принимаем, даже если его
      запись почему-то осталась (две выдачи ключа разом, запоздавшая копия
      KV): иначе такой ключ жил бы вечно и отозвать его было бы нельзя. */
@@ -399,7 +411,7 @@ function publicInvoice(rec, origin){
     status: statusOf(rec),
     livemode: rec.mode === 'live',
     network: rec.net,
-    merchant: rec.w,
+    merchant: rec.w === ZERO ? null : rec.w,
     solana_address: rec.sm || undefined,
     aptos_address: rec.am || undefined,
     amount: rec.a,
@@ -679,7 +691,7 @@ async function deliver(env, rec, origin){
     if (retry) await store.schedule(env,'shopify',rec.h,retry);
   }
   if (rec.tg) res = await notifyPaid(env, rec);
-  else res = await sendWebhook(await kvGet(env, kAcct(rec.w)), paidEvent(rec, origin));
+  else res = await sendWebhook(await kvGet(env, rec.shop ? kShop(rec.shop) : kAcct(rec.w)), paidEvent(rec, origin));
   const wh = rec.wh || { n: 0 };
   if (res.none){ rec.wh = { none: true, n: wh.n || 0 }; return null; }
   wh.n = (wh.n || 0) + 1;
@@ -721,7 +733,7 @@ async function refresh(env, rec, origin, opts){
     if (chain.st) await syncAdminInvoice(env, rec);
   }
   if (chain.st === 'paid'){
-    if (rec.o) await store.markPaid(env,kOrder(rec.w,rec.mode,await sha256hex(rec.o)),rec.h);
+    if (rec.o) await store.markPaid(env,kOrder(scopeOf(rec),rec.mode,await sha256hex(rec.o)),rec.h);
     if (rec.mode === 'live') await recordVerified(env,rec.net,rec.h,{...rec.pay,paid:true});
     await recordInvoiceStat(env, rec, 'paid');
   }
@@ -796,14 +808,23 @@ async function createInvoice(request, env, who, origin){
      Solana; связать их за продавца мы не можем, поэтому он называет его сам. */
   let sm = null;
   if (isSolNet(net)){
-    sm = String(b.solana_address || '').trim();
+    sm = String(b.solana_address || who.sm || '').trim();
     if (!isSolWallet(sm)) return fail(400, 'bad_solana_address', 'solana_address: your Solana wallet address (base58) is required for network "solana".');
   }
   /* Aptos: так же — адрес кошелька Aptos продавца в запросе. */
   let am = null;
   if (isAptNet(net)){
-    if (!isAptAddress(b.aptos_address)) return fail(400, 'bad_aptos_address', 'aptos_address: your Aptos wallet address (0x…) is required for network "aptos".');
-    am = aptNorm(b.aptos_address);
+    const given = b.aptos_address || who.am;
+    if (!isAptAddress(given)) return fail(400, 'bad_aptos_address', 'aptos_address: your Aptos wallet address (0x…) is required for network "aptos".');
+    am = aptNorm(given);
+  }
+  /* Ключ магазина, подключённого по адресу, выставляет счета только на свои
+     адреса: украденным ключом чужой адрес в счёт не подставить. */
+  if (who.shop){
+    if ((sm && sm !== who.sm) || (am && am !== who.am))
+      return fail(400, 'address_mismatch', 'This key only takes payments to the addresses the shop was connected with. Connect the shop again to change them.');
+    if (!sm && !am && who.w === ZERO)
+      return fail(400, 'no_address', 'This shop was connected without an EVM address, so it cannot take payments on ' + (b.network || 'bnb') + '. Connect it again with a 0x… address.');
   }
   const cfg = isSolNet(net)
     ? { net, mode: who.mode, tokens: Object.fromEntries(Object.entries(SOLNETS[net].tokens).map(([k, v]) => [k, { a: v.mint, d: v.d }])) }
@@ -839,7 +860,7 @@ async function createInvoice(request, env, who, origin){
      отдаём тот же счёт, а не второй. */
   let orderKey = null, reservation = null;
   if (o){
-    orderKey = kOrder(who.w, who.mode, await sha256hex(o));
+    orderKey = kOrder(scopeOf(who), who.mode, await sha256hex(o));
     reservation = await store.orderRecord(env,orderKey);
     const prevH = reservation?.h || await env.TILL.get(orderKey);
     if (reservation?.paid) return fail(409,'order_paid','This order_id is already paid.',{ invoice:prevH });
@@ -864,6 +885,7 @@ async function createInvoice(request, env, who, origin){
                 o, i, n, r, md, l, ct: now, t: now + ttl, st: 'pending' };
   if (sm) rec.sm = sm;
   if (am) rec.am = am;
+  if (who.shop) rec.shop = who.shop;
   await kvPut(env, kInv(rec.h), rec, INV_TTL);
   // Write the candidate before the atomic claim. Never expose a losing URL.
   if (orderKey && !await store.claimOrder(env,orderKey,reservation?.h,rec.h,now+INV_TTL)){
@@ -878,7 +900,7 @@ async function createInvoice(request, env, who, origin){
     return json(publicInvoice(existing,origin),200,{'tavarov-idempotent-replay':'true'});
   }
   if (sm || am) await store.schedule(env,'scan',rec.h,now,{expires:rec.t});
-  try{ await store.remember(env,await sha256hex(kRecent(who.w,who.mode)),rec.h,rec.ct); }
+  try{ await store.remember(env,await sha256hex(kRecent(scopeOf(who),who.mode)),rec.h,rec.ct); }
   catch{ console.error('Invoice history update failed'); }
   await syncAdminInvoice(env, rec);
   await recordInvoiceStat(env, rec, 'invoice');
@@ -888,7 +910,8 @@ async function createInvoice(request, env, who, origin){
 async function getInvoice(env, who, id, origin, waitUntil){
   if (!okHash(id)) return fail(404, 'not_found', 'No such invoice.');
   const rec = await kvGet(env, kInv(id));
-  if (!rec || rec.w !== who.w || rec.mode !== who.mode) return fail(404, 'not_found', 'No such invoice.');
+  const mine = rec && rec.mode === who.mode && (who.shop ? rec.shop === who.shop : rec.w === who.w);
+  if (!mine) return fail(404, 'not_found', 'No such invoice.');
   try{
     const { retryAt } = await refresh(env, rec, origin, { noDeliver: true });
     if (retryAt) waitUntil(enqueue(env, rec.h, retryAt));
@@ -1130,6 +1153,127 @@ export async function checkTgInvoice(env, h, chat){
   return { rec: got.rec, st: statusOf(got.rec) };
 }
 
+/* ===================== магазин по адресу кошелька ===================== */
+
+/* POST /connect (23.12.2026): магазин подключается без кабинета — присылает
+   адрес, на который хочет получать деньги, и сразу получает ключ и секрет
+   вебхука.
+
+   ПОЧЕМУ БЕЗ ПОДПИСИ МОЖНО. Подпись доказывала, что кошелёк его. Но деньги
+   и так уходят только на этот адрес: вписав чужой, человек собирал бы деньги
+   хозяину адреса. Опасно было бы другое — получить через чужой адрес власть
+   над чужим кабинетом: ключ, вебхук, список счетов. Поэтому подключение по
+   адресу НЕ касается кабинета этого кошелька (v1:acct): у магазина своя
+   запись, свой ключ, свой вебхук и видит он только свои счета (scopeOf).
+
+   АДРЕСА НЕ МЕНЯЮТСЯ. Сменить адрес у готового подключения нельзя, даже с
+   ключом: иначе украденный ключ переводил бы выручку магазина на вора. Новый
+   адрес — новое подключение и новый ключ.
+
+   ЧТО ПРОВЕРЯЕМ. Опечатку (контрольная сумма в заглавных буквах), «нулевые»
+   адреса, адреса монет и наших контрактов, и что по адресу не лежит чужой
+   контракт: отправленное туда не вернуть. */
+const DEAD = ['0x000000000000000000000000000000000000dead', '0xdeaddeaddeaddeaddeaddeaddeaddeaddeaddead',
+              '0xffffffffffffffffffffffffffffffffffffffff', '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'];
+const EVM_LIVE = Object.keys(NETS).filter(n => NETS[n].mode === 'live');
+function knownContract(a){
+  return EVM_LIVE.some(n => [NETS[n].pay].concat(Object.values(NETS[n].tokens).map(t => t.a))
+    .some(x => x && x.toLowerCase() === a));
+}
+/* Что лежит по адресу в сети. null — узлы не ответили: это не повод отказать,
+   адреса монет и наших контрактов уже проверены по списку. */
+async function codeAt(urls, address){
+  for (const url of urls.slice(0, 2)){
+    try{
+      const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_getCode', params: [address, 'latest'] }),
+        signal: AbortSignal.timeout(4000) });
+      const d = await r.json();
+      if (typeof d.result === 'string' && /^0x([0-9a-f]{2})*$/i.test(d.result)) return d.result.toLowerCase();
+    } catch(e){ /* следующий узел */ }
+  }
+  return null;
+}
+/* Обычный кошелёк — пусто. Кошелёк с делегированием (EIP-7702) несёт ровно
+   0xef0100 и адрес: ключ у человека, получать можно. */
+const isWalletCode = code => code === null || code === '0x' || /^0xef0100[0-9a-f]{40}$/.test(code);
+
+function shopNetworks(who, env){
+  const all = liveNetworks('live', env), out = {};
+  for (const n of Object.keys(all))
+    if (n === 'solana' ? who.sm : n === 'aptos' ? who.am : who.w !== ZERO) out[n] = all[n];
+  return out;
+}
+
+async function connectShop(request, env){
+  const rb = await readBody(request);
+  if (rb.tooBig) return fail(413, 'too_large', 'Request body is larger than 8 KB.');
+  if (rb.bad) return fail(400, 'bad_json', 'Body must be a JSON object.');
+  const b = rb.body, str = v => typeof v === 'string' ? v.trim() : v === undefined || v === null ? '' : null;
+  const evm = str(b.address), sol = str(b.solana_address), apt = str(b.aptos_address);
+  if (!evm && !sol && !apt)
+    return fail(400, evm === null || sol === null || apt === null ? 'bad_address' : 'no_address',
+      'Send at least one wallet address: address (0x…), solana_address or aptos_address.');
+
+  let w = null, sm = null, am = null;
+  if (evm){
+    if (!okAddr(evm)) return fail(400, 'bad_address', 'address: an EVM wallet address is 0x and 40 characters.');
+    w = evm.toLowerCase();
+    const mixed = evm.slice(2) !== evm.slice(2).toLowerCase() && evm.slice(2) !== evm.slice(2).toUpperCase();
+    if (mixed && checksumAddress(w) !== '0x' + evm.slice(2))
+      return fail(400, 'bad_checksum', 'address: there is a typo in this address, its checksum does not match. Copy it from your wallet again.');
+    if (BigInt(w) < 0x10000n || DEAD.includes(w)) return fail(400, 'bad_address', 'address: nobody owns this address, money sent to it is lost.');
+    if (knownContract(w)) return fail(400, 'contract_address', 'address: this is the address of a coin or a payment contract, not of a wallet. Money sent to it is lost.');
+  }
+  if (sol){
+    if (!isSolWallet(sol) || Object.values(SOLNETS.solana.tokens).some(x => x.mint === sol))
+      return fail(400, 'bad_solana_address', 'solana_address: this is not a Solana wallet address.');
+    sm = sol;
+  }
+  if (apt){
+    if (!isAptAddress(apt)) return fail(400, 'bad_aptos_address', 'aptos_address: an Aptos wallet address is 0x and 64 characters.');
+    am = aptNorm(apt);
+    if ([APTNETS.aptos.module, APTNETS.aptos.treasury].concat(Object.values(APTNETS.aptos.tokens).map(x => x.meta)).some(x => x && aptNorm(x) === am))
+      return fail(400, 'bad_aptos_address', 'aptos_address: this is the address of a coin or of the payment module, not of a wallet.');
+  }
+  const app = cleanText(b.app, 40);
+  if (app === null) return fail(400, 'bad_app', 'app: up to 40 characters, one line.');
+
+  /* Вебхук необязателен: сайт без https или на локальной машине всё равно
+     подключаем — оплату он узнает, спросив нас сам. */
+  const hook = b.webhook_url === undefined || b.webhook_url === null || b.webhook_url === '' ? '' : okWebhookUrl(b.webhook_url);
+
+  /* Ограничитель — после проверки полей: опечатка в адресе попыткой не
+     считается. Каждое подключение — две записи в KV. */
+  if (await overLimit(request, env, 'v1connect', 20, 3600))
+    return fail(429, 'rate_limited', 'Too many shops connected from this server. Try again in an hour.');
+
+  if (w){
+    const codes = await Promise.all(EVM_LIVE.map(n => codeAt(netConfig(n, env).rpcs, w)));
+    const bad = EVM_LIVE.filter((n, i) => !isWalletCode(codes[i]));
+    if (bad.length) return fail(400, 'contract_address',
+      'address: this is a smart contract, not a regular wallet. Payments on other networks sent to it could be lost. Use a regular wallet address.', { networks: bad });
+  }
+
+  const id = 'sh_' + [...crypto.getRandomValues(new Uint8Array(12))].map(x => x.toString(16).padStart(2, '0')).join('');
+  const key = 'tp_live_' + randomToken(32), hash = await sha256hex(key), ct = sec();
+  const shop = { id, w, sm, am, mode: 'live', ct, app: app || null,
+                 key: { hash, tail: key.slice(-4), ct },
+                 webhook: hook ? { url: hook, secret: 'whsec_' + randomToken(32), ct } : null };
+  await kvPut(env, kShop(id), shop);
+  await kvPut(env, kKey(hash), { shop: id, mode: 'live', ct });
+  /* Для сводки хозяина сервиса: какой сайт подключился и чем. */
+  let host = '';
+  try{ host = new URL(hook || str(b.site) || '').hostname.toLowerCase().slice(0, 200); } catch(e){}
+  try{ await store.rememberShop(env, id, app || 'api', host, ct); }
+  catch(e){ console.error('Shop list update failed'); }
+  return json({ object: 'shop', id, livemode: true, api_key: key,
+                address: w ? checksumAddress(w) : null, solana_address: sm, aptos_address: am,
+                networks: shopNetworks({ w: w || ZERO, sm, am }, env),
+                webhook: shop.webhook ? { url: hook, secret: shop.webhook.secret } : null,
+                created_at: ct }, 201);
+}
+
 /* ===================== кабинет ===================== */
 
 async function login(request, env){
@@ -1307,6 +1451,7 @@ export async function handle(request, env, waitUntil){
       return await runCron(env, origin, url.searchParams.get('phase') || '');
     }
     if (parts[0] === 'dev') return await devRoute(parts.slice(1), request, env, origin, wait);
+    if (parts[0] === 'connect' && !parts[1] && method === 'POST') return await connectShop(request, env);
     /* Кабинет партнёра: кого привёл и сколько заработал. Всё это и так
        открыто в сети — здесь только собрано вместе. */
     if (parts[0] === 'partners' && okAddr(parts[1]) && !parts[2] && method === 'GET'){
@@ -1338,9 +1483,10 @@ export async function handle(request, env, waitUntil){
       const who = await byApiKey(request, env);
       if (!who) return fail(401, 'bad_key', 'Missing or wrong API key. Send it as: Authorization: Bearer tp_live_…');
       if (parts[0] === 'me' && method === 'GET')
-        return json({ merchant: who.w, livemode: who.mode === 'live', network: who.net,
+        return json({ merchant: who.w === ZERO ? null : who.w, livemode: who.mode === 'live', network: who.net,
                       currencies: Object.keys(NETS[who.net].tokens),
-                      networks: liveNetworks(who.mode, env) });
+                      networks: who.shop ? shopNetworks(who, env) : liveNetworks(who.mode, env),
+                      shop: who.shop, solana_address: who.sm || undefined, aptos_address: who.am || undefined });
       /* Курс валюты магазина к доллару: по нему плагин считает сумму счёта.
          Нет ответа — ошибка, а не догадка. */
       if (parts[0] === 'rate' && parts[1] && !parts[2] && method === 'GET'){
@@ -1356,7 +1502,7 @@ export async function handle(request, env, waitUntil){
            Без счётчика один ключ (или украденный ключ) мог сжечь их за минуты,
            и встали бы касса, донаты и вебхуки у всех (аудит 7.10.2026). */
         if (await overLimit(request, env, 'v1inv', 120, 600) ||
-            await overLimit(request, env, 'v1invacc', 300, 3600, who.mode + ':' + who.w))
+            await overLimit(request, env, 'v1invacc', 300, 3600, who.mode + ':' + scopeOf(who)))
           return fail(429, 'rate_limited', 'Too many invoices. Try again later.');
         return await createInvoice(request, env, who, origin);
       }

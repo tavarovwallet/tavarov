@@ -19,12 +19,16 @@ async function merchantId(env, address) {
   return Array.from(new Uint8Array(data), b => b.toString(16).padStart(2, '0')).join('');
 }
 
+/* Кому платят. У магазина, подключённого только с адресом Solana или Aptos,
+   адреса EVM нет (в счёте — нули): без этого все они слились бы в одного. */
+const payee = invoice => (/^0x0{40}$/.test(invoice.w || '0x' + '0'.repeat(40)) ? invoice.sm || invoice.am : invoice.w) || '';
+
 export async function recordInvoiceStat(env, invoice, stage) {
   if (!env.ADMIN_STATS || !env.ADMIN_STATS_SALT || statsStart(env) === null) return;
   if (invoice.mode !== 'live' && invoice.mode !== 'test') return;
   if (invoice.ct < statsStart(env)) return;
   try {
-    const merchant = await merchantId(env, invoice.w);
+    const merchant = await merchantId(env, payee(invoice));
     const kind = stage + '_' + invoice.mode;
     await writeStat(env, kind, kind + ':' + invoice.h, merchant, stage === 'invoice' ? invoice.ct : undefined);
   } catch {

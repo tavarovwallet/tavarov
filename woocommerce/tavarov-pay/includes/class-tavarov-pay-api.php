@@ -61,6 +61,16 @@ class Tavarov_Pay_API {
 	}
 
 	/**
+	 * Connect a shop by its wallet address. Needs no key: the answer brings one.
+	 *
+	 * @param array $body Addresses, webhook URL, site.
+	 * @return array|WP_Error
+	 */
+	public static function connect( array $body ) {
+		return self::send( 'POST', '/connect', $body );
+	}
+
+	/**
 	 * Create an invoice.
 	 *
 	 * @param array $body Request fields (amount, currency, order_id, …).
@@ -102,7 +112,7 @@ class Tavarov_Pay_API {
 	}
 
 	/**
-	 * Send a request and decode the JSON answer.
+	 * Send a request with the shop's key.
 	 *
 	 * @param string     $method HTTP method.
 	 * @param string     $path   Path after /api/v1.
@@ -112,19 +122,35 @@ class Tavarov_Pay_API {
 	 */
 	private function request( $method, $path, $body = null, $timeout = 20 ) {
 		if ( ! self::key_looks_valid( $this->key ) ) {
-			return new WP_Error( 'tavarov_pay_no_key', __( 'Tavarov Pay API key is missing or malformed.', 'tavarov-pay' ) );
+			return new WP_Error( 'tavarov_pay_no_key', __( 'The shop is not connected to Tavarov Pay yet.', 'tavarov-pay' ) );
 		}
+		return self::send( $method, $path, $body, $timeout, $this->key );
+	}
+
+	/**
+	 * Send a request and decode the JSON answer.
+	 *
+	 * @param string     $method HTTP method.
+	 * @param string     $path   Path after /api/v1.
+	 * @param array|null $body    JSON body.
+	 * @param int        $timeout Seconds to wait.
+	 * @param string     $key     API key, '' for requests that need none.
+	 * @return array|WP_Error
+	 */
+	private static function send( $method, $path, $body = null, $timeout = 20, $key = '' ) {
 		$args = array(
 			'method'      => $method,
 			'timeout'     => $timeout,
 			'redirection' => 0,
 			'headers'     => array(
-				'Authorization' => 'Bearer ' . $this->key,
-				'Content-Type'  => 'application/json',
-				'Accept'        => 'application/json',
-				'User-Agent'    => 'TavarovPay-WooCommerce/' . TAVAROV_PAY_VERSION . '; ' . home_url( '/' ),
+				'Content-Type' => 'application/json',
+				'Accept'       => 'application/json',
+				'User-Agent'   => 'TavarovPay-WooCommerce/' . TAVAROV_PAY_VERSION . '; ' . home_url( '/' ),
 			),
 		);
+		if ( '' !== $key ) {
+			$args['headers']['Authorization'] = 'Bearer ' . $key;
+		}
 		if ( null !== $body ) {
 			$args['body'] = wp_json_encode( $body );
 		}

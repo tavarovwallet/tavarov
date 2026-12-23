@@ -36,10 +36,12 @@ check( 'тестовый ключ — всегда тестовая сеть BNB
 $g = gw( array( 'enabled' => 'yes', 'api_key' => $LIVE, 'networks' => array( 'solana' ), 'solana_address' => $SOL ) );
 $b = call( $g, 'invoice_request', $o, '19.99', 'USDT', 0, 'solana' );
 check( 'Solana: network и адрес Solana уходят в API', 'solana' === ( $b['network'] ?? '' ) && $SOL === ( $b['solana_address'] ?? '' ) );
-$inv = array( 'id' => 'inv_' . str_repeat( 'a', 24 ), 'payment_url' => 'https://wallet.tavarov.com/pay#p=x', 'amount' => '19.99', 'currency' => 'USDT', 'network' => 'solana' );
+$inv = array( 'id' => 'inv_' . str_repeat( 'a', 24 ), 'payment_url' => 'https://wallet.tavarov.com/pay#p=x', 'amount' => '19.99', 'currency' => 'USDT', 'network' => 'solana', 'solana_address' => $SOL );
 $idok = Tavarov_Pay_API::id_looks_valid( $inv['id'] );
 if ( ! $idok ) { $inv['id'] = '0x' . str_repeat( 'ab', 32 ); }
 check( 'ответ API в той же сети — принят', true === call( $g, 'invoice_is_sane', $inv, '19.99', 'USDT', 'solana' ) );
+$inv1 = $inv; $inv1['solana_address'] = 'So11111111111111111111111111111111111111112';
+check( 'ответ API на другой адрес Solana — не принят', false === call( $g, 'invoice_is_sane', $inv1, '19.99', 'USDT', 'solana' ) );
 $inv2 = $inv; $inv2['network'] = 'bnb';
 check( 'ответ API в другой сети — не принят', false === call( $g, 'invoice_is_sane', $inv2, '19.99', 'USDT', 'solana' ) );
 $inv3 = $inv; unset( $inv3['network'] );
@@ -96,7 +98,7 @@ $g = gw( array( 'enabled' => 'yes', 'api_key' => $LIVE, 'networks' => array( 'so
 $r = $g->process_payment( 7 );
 check( 'Solana без адреса — оплата не начинается, понятная ошибка', 'failure' === $r['result'] && ! $g->choices() );
 ob_start(); $g->admin_options(); $h = ob_get_clean();
-check( 'в настройках — предупреждение «нет адреса Solana»', false !== strpos( $h, 'Solana address is not set' ) );
+check( 'в настройках — предупреждение, что платить нечем', false !== strpos( $h, 'not offered at checkout' ) );
 check( 'проверка адреса Solana', Tavarov_Pay_Gateway::solana_address_looks_valid( $SOL ) && ! Tavarov_Pay_Gateway::solana_address_looks_valid( '0x' . str_repeat( '1', 40 ) ) && ! Tavarov_Pay_Gateway::solana_address_looks_valid( 'O0Il' . str_repeat( 'a', 30 ) ) );
 
 /* Aptos (17.12.2026). */
@@ -112,7 +114,7 @@ $GLOBALS['__log'] = array();
 $r = $g->process_payment( 7 );
 check( 'Aptos без адреса — оплата не начинается', 'failure' === $r['result'] && ! $g->choices() );
 ob_start(); $g->admin_options(); $h = ob_get_clean();
-check( 'в настройках — предупреждение «нет адреса Aptos»', false !== strpos( $h, 'Aptos address is not set' ) );
+check( 'в настройках — предупреждение, что платить нечем', false !== strpos( $h, 'not offered at checkout' ) );
 check( 'проверка адреса Aptos: 64 знака да, адрес EVM и Solana — нет', Tavarov_Pay_Gateway::aptos_address_looks_valid( $APT ) && ! Tavarov_Pay_Gateway::aptos_address_looks_valid( '0x' . str_repeat( '1', 40 ) ) && ! Tavarov_Pay_Gateway::aptos_address_looks_valid( $SOL ) );
 check( 'ссылка на обозреватель Aptos', Tavarov_Pay_Gateway::explorer_link( 'aptos', '0x' . str_repeat( 'AB', 32 ), false ) === 'https://explorer.aptoslabs.com/txn/0x' . str_repeat( 'ab', 32 ) . '?network=mainnet' );
 $ff = ( new Tavarov_Pay_Gateway() )->form_fields;
