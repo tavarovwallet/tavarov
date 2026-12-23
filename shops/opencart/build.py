@@ -1,9 +1,10 @@
 """Собирает расширение для OpenCart 4 и 3 из общих файлов: python3 build.py → dist/."""
-import json, os, shutil, zipfile
+import json, os, re, shutil, zipfile
 H = os.path.dirname(os.path.abspath(__file__)); S = H+'/src/'; D = H+'/dist/'
 rd = lambda p: open(p, encoding='utf8').read()
 HEAD = "<?php\n/**\n * @author    Tavarov\n * @copyright 2026 Tavarov\n * @license   https://opensource.org/licenses/MIT MIT License\n */\n"
 JS = rd(H+'/../core/checkout.js')
+VERSION = re.search(r"const VERSION = '([\d.]+)'", rd(S+'tavarov_pay_opencart.php')).group(1)
 
 def catalog(v4):
     lib = "DIR_EXTENSION . 'tavarov_pay/system/library/tavarov_pay_opencart.php'" if v4 else "DIR_SYSTEM . 'library/tavarov_pay/tavarov_pay_opencart.php'"
@@ -188,7 +189,11 @@ def admin(v4):
     {
         $tp = $this->tp();
         $errors = $this->store($tp);
-        $json = $errors ? array('error' => implode(' ', $errors)) : array('success' => $this->language->get('text_success'));
+        $json = array('error' => implode(' ', $errors));
+        if (!$errors) { // The page is opened again to show whether the shop is connected.
+            $this->session->data['success'] = $this->language->get('text_success');
+            $json = array('redirect' => $this->url->link('extension/tavarov_pay/payment/tavarov_pay', 'user_token=' . $this->session->data['user_token'], true));
+        }
         $this->response->addHeader('Content-Type: application/json');
         $this->response->setOutput(json_encode($json));
     }
@@ -223,9 +228,9 @@ def admin(v4):
         $errors = array();{head}
         $this->document->setTitle($this->language->get('heading_title'));
         $data = $tp->adminData();
-        foreach (array('heading_title', 'text_edit', 'text_enabled', 'text_disabled', 'text_all_zones', 'text_steps', 'text_step1', 'text_step2', 'text_step3', 'text_safe', 'text_invoices', 'text_saved_value', 'button_save', 'button_check',
-            'entry_key', 'entry_secret', 'entry_networks', 'entry_coins', 'entry_solana', 'entry_aptos', 'entry_expires', 'entry_order_status', 'entry_geo_zone', 'entry_status', 'entry_sort_order',
-            'help_key', 'help_secret', 'help_networks', 'help_coins', 'column_order', 'column_total', 'column_invoice', 'column_network', 'column_created') as $k) {{
+        foreach (array('heading_title', 'text_edit', 'text_enabled', 'text_disabled', 'text_all_zones', 'text_steps', 'text_step1', 'text_step2', 'text_step3', 'text_safe', 'text_invoices', 'text_saved_value', 'text_by_address', 'text_by_key', 'text_terms', 'button_save', 'button_check',
+            'entry_connect', 'entry_evm', 'entry_key', 'entry_secret', 'entry_networks', 'entry_coins', 'entry_solana', 'entry_aptos', 'entry_expires', 'entry_order_status', 'entry_geo_zone', 'entry_status', 'entry_sort_order',
+            'help_connect', 'help_evm', 'help_solana', 'help_aptos', 'help_key', 'help_secret', 'help_networks', 'help_coins', 'column_order', 'column_total', 'column_invoice', 'column_network', 'column_created') as $k) {{
             $data[$k] = $this->language->get($k);
         }}
         $token = 'user_token=' . $this->session->data['user_token'];
@@ -270,7 +275,7 @@ def files(v4):
     if v4:
         c, a, sysd, cv, av = 'catalog/', 'admin/', 'system/library/', 'catalog/view/template/payment/', 'admin/view/template/payment/'
         cc, cm, ac, cl, al = 'catalog/controller/payment/', 'catalog/model/payment/', 'admin/controller/payment/', 'catalog/language/%s/payment/', 'admin/language/%s/payment/'
-        f['install.json'] = json.dumps({'name': 'Tavarov Pay: USDT and USDC', 'description': 'USDT and USDC payments straight to your wallet. The customer chooses the coin and the network.', 'version': '1.0.0', 'author': 'Tavarov', 'link': 'https://tavarov.com/'}, indent=2)
+        f['install.json'] = json.dumps({'name': 'Tavarov Pay: USDT and USDC', 'description': 'USDT and USDC payments straight to your wallet. The customer chooses the coin and the network.', 'version': VERSION, 'author': 'Tavarov', 'link': 'https://tavarov.com/'}, indent=2)
     else:
         sysd, cv, av = 'upload/system/library/tavarov_pay/', 'upload/catalog/view/theme/default/template/extension/payment/', 'upload/admin/view/template/extension/payment/'
         cc, cm, ac, cl, al = 'upload/catalog/controller/extension/payment/', 'upload/catalog/model/extension/payment/', 'upload/admin/controller/extension/payment/', 'upload/catalog/language/%s/extension/payment/', 'upload/admin/language/%s/extension/payment/'

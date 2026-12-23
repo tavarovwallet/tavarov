@@ -23,7 +23,7 @@ class TavarovPay extends PaymentModule
     {
         $this->name = 'tavarovpay';
         $this->tab = 'payments_gateways';
-        $this->version = '1.0.0';
+        $this->version = '1.1.0';
         $this->author = 'Tavarov';
         $this->need_instance = 0;
         $this->bootstrap = true;
@@ -48,8 +48,8 @@ class TavarovPay extends PaymentModule
             return false;
         }
         $defaults = array(
-            'KEY' => '', 'SECRET' => '', 'NETWORKS' => 'bnb,ethereum,base,xlayer', 'COINS' => 'USDT,USDC',
-            'SOLANA' => '', 'APTOS' => '', 'EXPIRES' => '60', 'DEBUG' => '0',
+            'MODE' => 'address', 'EVM' => '', 'SOLANA' => '', 'APTOS' => '', 'KEY' => '', 'SECRET' => '',
+            'NETWORKS' => implode(',', array_keys(TavarovPayCore::NETWORKS)), 'COINS' => 'USDT,USDC', 'EXPIRES' => '60', 'DEBUG' => '0',
         );
         if (!parent::install()
             || !$this->registerHook('paymentOptions')
@@ -69,9 +69,10 @@ class TavarovPay extends PaymentModule
         return true;
     }
 
+    /** The invoices stay, and so do the connections that can read them (SHOPS): a reset of the module must not lose a payment. */
     public function uninstall()
     {
-        foreach (array('KEY', 'SECRET', 'NETWORKS', 'COINS', 'SOLANA', 'APTOS', 'EXPIRES', 'DEBUG') as $k) {
+        foreach (array('MODE', 'EVM', 'SOLANA', 'APTOS', 'KEY', 'SECRET', 'NETWORKS', 'COINS', 'EXPIRES', 'DEBUG', 'PROBLEM') as $k) {
             Configuration::deleteByName(self::CONF . $k);
         }
 
@@ -111,10 +112,26 @@ class TavarovPay extends PaymentModule
 
     private $core;
 
+    /** 'address' or 'key'. A shop from version 1.0 has a key and stays on it until the owner chooses the address. */
+    private function mode()
+    {
+        $mode = (string) Configuration::get(self::CONF . 'MODE');
+
+        return $mode !== '' ? $mode : (TavarovPayCore::keyLooksValid((string) Configuration::get(self::CONF . 'KEY')) ? 'key' : 'address');
+    }
+
+    /** Always in the shop's main language: the address must not depend on who opens the settings. */
+    private function webhookUrl()
+    {
+        return $this->context->link->getModuleLink($this->name, 'webhook', array(), true, (int) Configuration::get('PS_LANG_DEFAULT'));
+    }
+
     public function core()
     {
         if (!$this->core) {
             $this->core = new TavarovPayCore(array(
+                'connect_with' => $this->mode(),
+                'evm_address' => (string) Configuration::get(self::CONF . 'EVM'),
                 'api_key' => (string) Configuration::get(self::CONF . 'KEY'),
                 'webhook_secret' => (string) Configuration::get(self::CONF . 'SECRET'),
                 'networks' => explode(',', (string) Configuration::get(self::CONF . 'NETWORKS')),
@@ -394,6 +411,7 @@ class TavarovPay extends PaymentModule
             $out .= $errors ? $this->displayError($errors) : $this->displayConfirmation($this->l('Settings saved.'));
             $this->core = null;
         }
+        $this->context->controller->addJS($this->_path . 'views/js/admin.js');
 
         return $out . $this->status() . $this->settingsForm();
     }
@@ -403,6 +421,7 @@ class TavarovPay extends PaymentModule
         $errors = array();
         $key = trim((string) Tools::getValue('KEY'));
         $secret = trim((string) Tools::getValue('SECRET'));
+        Configuration::updateValue(self::CONF . 'MODE', Tools::getValue('MODE') === 'key' ? 'key' : 'address');
         // Password fields come empty when they are not changed.
         if ($key !== '') {
             if (TavarovPayCore::keyLooksValid($key)) {
@@ -418,10 +437,10 @@ class TavarovPay extends PaymentModule
                 $errors[] = $this->l('The webhook secret starts with whsec_ — copy it from the cabinet as is.');
             }
         }
-        foreach (array('SOLANA' => 'solana', 'APTOS' => 'aptos') as $k => $net) {
+        foreach (array('EVM' => 'evm', 'SOLANA' => 'solana', 'APTOS' => 'aptos') as $k => $net) {
             $v = trim((string) Tools::getValue($k));
             if ($v !== '' && !TavarovPayCore::addressLooksValid($net, $v)) {
-                $errors[] = sprintf($this->l('This does not look like an address on %s.'), TavarovPayCore::label($net));
+                $errors[] = sprintf($this->l('This does not look like an address on %s.'), $net === 'evm' ? 'BNB Chain, Ethereum, Base, X Layer' : TavarovPayCore::label($net));
             } else {
                 Configuration::updateValue(self::CONF . $k, $v);
             }
@@ -437,30 +456,58 @@ class TavarovPay extends PaymentModule
         }
         Configuration::updateValue(self::CONF . 'EXPIRES', max(5, min(10080, (int) Tools::getValue('EXPIRES'))));
         Configuration::updateValue(self::CONF . 'DEBUG', Tools::getValue('DEBUG') ? '1' : '0');
+        if (!$errors) {
+            $this->core = null; // The new settings.
+            $this->core()->connect($this->webhookUrl());
+        }
 
         return $errors;
+    }
+
+    /** Why the shop is not connected, for the owner. */
+    private function problem()
+    {
+        switch ($this->core()->problem()) {
+            case 'bad_checksum':
+                return $this->l('There is a typo in the 0x… address: its capital letters do not add up. Copy it from your wallet again.');
+            case 'bad_address':
+                return $this->l('Nobody owns this 0x… address, money sent to it would be lost. Copy the address from your wallet.');
+            case 'contract_address':
+                return $this->l('The 0x… address is a smart contract (a coin or a contract wallet), not a regular wallet. Payments sent to it could be lost. Use a regular wallet address.');
+            case 'bad_solana_address':
+                return $this->l('The Solana address is not a wallet address. Copy it from your wallet again.');
+            case 'bad_aptos_address':
+                return $this->l('The Aptos address is not a wallet address. Copy it from your wallet again.');
+            case 'offline':
+                return $this->l('Tavarov Pay did not answer. Save the settings again in a few minutes.');
+            default:
+                return $this->l('Save the settings again.');
+        }
     }
 
     private function status()
     {
         $core = $this->core();
         $iso = Currency::getDefaultCurrency()->iso_code;
-        $key = TavarovPayCore::keyLooksValid((string) Configuration::get(self::CONF . 'KEY'));
-        $rate = $key ? $core->rate($iso) : 0;
-        $on = explode(',', (string) Configuration::get(self::CONF . 'NETWORKS'));
-        $missing = array();
-        foreach (array('solana' => 'SOLANA', 'aptos' => 'APTOS') as $net => $k) {
-            if (in_array($net, $on, true) && !TavarovPayCore::addressLooksValid($net, (string) Configuration::get(self::CONF . $k))) {
-                $missing[] = TavarovPayCore::label($net);
-            }
+        $on = $core->connected();
+        $rate = $on ? $core->rate($iso) : 0;
+        $offers = array();
+        foreach ($core->choices() as $coin => $networks) {
+            $offers[$coin] = implode(', ', array_map(array('TavarovPayCore', 'label'), $networks));
         }
         $this->context->smarty->assign(array('tavarov_status' => array(
-            'webhook' => $this->context->link->getModuleLink($this->name, 'webhook', array(), true),
-            'has_key' => $key,
-            'has_secret' => (string) Configuration::get(self::CONF . 'SECRET') !== '',
+            'webhook' => $this->webhookUrl(),
+            'by_key' => $core->byKey(),
+            'on' => $on,
+            'to' => array_filter(array(
+                'BNB Chain, Ethereum, Base, X Layer' => (string) Configuration::get(self::CONF . 'EVM'),
+                'Solana' => (string) Configuration::get(self::CONF . 'SOLANA'),
+                'Aptos' => (string) Configuration::get(self::CONF . 'APTOS'),
+            )),
+            'problem' => $this->problem(),
+            'has_secret' => $core->hasSecret(),
             'test' => $core->isTest(),
-            'choices' => (bool) $core->choices(),
-            'missing' => implode(', ', $missing),
+            'offers' => $offers,
             'currency' => $iso,
             'rate' => $rate > 0 ? TavarovPayCore::number($rate) : '',
         )));
@@ -481,24 +528,34 @@ class TavarovPay extends PaymentModule
         $form = array('form' => array(
             'legend' => array('title' => $this->l('Settings'), 'icon' => 'icon-cogs'),
             'input' => array(
+                array('type' => 'select', 'label' => $this->l('Connect with'), 'name' => 'MODE',
+                    'options' => array('id' => 'id', 'name' => 'name', 'query' => array(
+                        array('id' => 'address', 'name' => $this->l('My wallet address, no account needed')),
+                        array('id' => 'key', 'name' => $this->l('API key from the developer cabinet')),
+                    )),
+                    'desc' => $this->l('The address is all it takes. A key is for developers: test payments and the cabinet at wallet.tavarov.com/dev.')),
+                array('type' => 'text', 'label' => $this->l('Your wallet address (0x…)'), 'name' => 'EVM', 'placeholder' => '0x…',
+                    'desc' => $this->l('Receives payments on BNB Chain, Ethereum, Base and X Layer. Copy it from your own wallet: MetaMask, Trust Wallet, OKX Wallet, NoN Wallet. Do not use a deposit address of an exchange, it may not credit these payments.') . ' <a href="https://tavarov.com/en/terms" target="_blank" rel="noopener">' . $this->l('Terms of use') . '</a>'),
+                array('type' => 'text', 'label' => $this->l('Your Solana address'), 'name' => 'SOLANA',
+                    'desc' => $this->l('Only for payments on Solana: the address from Phantom, Solflare, NoN Wallet or another wallet of your own.')),
+                array('type' => 'text', 'label' => $this->l('Your Aptos address'), 'name' => 'APTOS',
+                    'desc' => $this->l('Only for payments on Aptos: 0x and 64 characters, from Petra, OKX Wallet or Bitget Wallet.')),
                 array('type' => 'password', 'label' => $this->l('API key'), 'name' => 'KEY',
                     'desc' => $this->l('From the cabinet at wallet.tavarov.com/dev, signed in with the wallet that should receive the money. Leave empty to keep the saved key.')),
                 array('type' => 'password', 'label' => $this->l('Webhook secret'), 'name' => 'SECRET',
                     'desc' => $this->l('Starts with whsec_. With it payments are confirmed within seconds. Leave empty to keep the saved secret.')),
                 array('type' => 'checkbox', 'label' => $this->l('Networks'), 'name' => 'NETWORKS', 'values' => $boxes(TavarovPayCore::labels()),
-                    'desc' => $this->l('The customer chooses one of these. BNB Chain, Ethereum, Base and X Layer pay to the wallet that created the key; Solana and Aptos need your address below. Ethereum has noticeably higher network fees.')),
+                    'desc' => $this->l('The customer chooses one of these. Networks without your address are not shown. The customer pays the network fee, on Ethereum it is noticeably higher.')),
                 array('type' => 'checkbox', 'label' => $this->l('Coins'), 'name' => 'COINS', 'values' => $boxes(array('USDT' => 'USDT', 'USDC' => 'USDC')),
                     'desc' => $this->l('Base has USDC only.')),
-                array('type' => 'text', 'label' => $this->l('Your Solana address'), 'name' => 'SOLANA'),
-                array('type' => 'text', 'label' => $this->l('Your Aptos address'), 'name' => 'APTOS'),
                 array('type' => 'text', 'label' => $this->l('Invoice lifetime, minutes'), 'name' => 'EXPIRES', 'class' => 'fixed-width-sm'),
                 array('type' => 'switch', 'label' => $this->l('Write errors to the shop log'), 'name' => 'DEBUG', 'is_bool' => true,
                     'values' => array(array('id' => 'on', 'value' => 1, 'label' => $this->l('Yes')), array('id' => 'off', 'value' => 0, 'label' => $this->l('No')))),
             ),
             'submit' => array('title' => $this->l('Save')),
         ));
-        $values = array('KEY' => '', 'SECRET' => '');
-        foreach (array('SOLANA', 'APTOS', 'EXPIRES', 'DEBUG') as $k) {
+        $values = array('KEY' => '', 'SECRET' => '', 'MODE' => $this->mode());
+        foreach (array('EVM', 'SOLANA', 'APTOS', 'EXPIRES', 'DEBUG') as $k) {
             $values[$k] = Configuration::get(self::CONF . $k);
         }
         foreach (array('NETWORKS', 'COINS') as $k) {

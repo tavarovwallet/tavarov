@@ -13,25 +13,27 @@
   <div class="container-fluid">
     {% if success %}<div class="alert alert-success">{{ success }}</div>{% endif %}
     {% for e in errors %}<div class="alert alert-danger">{{ e }}</div>{% endfor %}
-    <div class="@card"><div class="@head">{{ text_steps }}</div><div class="@body">
+    {% for n in notes %}<div class="alert alert-{{ n.0 }}">{{ n.1 }}</div>{% endfor %}
+    <div data-tavarov="key"{% if mode != 'key' %} style="display:none"{% endif %}><div class="@card"><div class="@head">{{ text_steps }}</div><div class="@body">
       <ol>
         <li>{{ text_step1 }} <a href="https://wallet.tavarov.com/dev" target="_blank" rel="noopener">wallet.tavarov.com/dev</a></li>
         <li>{{ text_step2 }}</li>
         <li>{{ text_step3 }} <code>{{ webhook }}</code></li>
       </ol>
       <p>{{ text_safe }}</p>
-    </div></div><br>
-    {% for n in notes %}<div class="alert alert-{{ n.0 }}">{{ n.1 }}</div>{% endfor %}
+    </div></div><br></div>
     <div class="@card">
       <div class="@head"><i class="fa fa-solid fa-pencil"></i> {{ text_edit }}</div>
       <div class="@body">
         <form id="form-payment" action="{{ action }}" method="post" @ajax>
-          <div class="@row"><label class="col-sm-2 @label" for="tp-key">{{ entry_key }}</label><div class="col-sm-10"><input type="password" autocomplete="new-password" name="payment_tavarov_pay_key" id="tp-key" class="form-control"{% if has_key %} placeholder="{{ text_saved_value }}"{% endif %}><div class="@help">{{ help_key }}</div></div></div>
-          <div class="@row"><label class="col-sm-2 @label" for="tp-secret">{{ entry_secret }}</label><div class="col-sm-10"><input type="password" autocomplete="new-password" name="payment_tavarov_pay_secret" id="tp-secret" class="form-control"{% if has_secret %} placeholder="{{ text_saved_value }}"{% endif %}><div class="@help">{{ help_secret }}</div></div></div>
+          <div class="@row"><label class="col-sm-2 @label" for="tp-mode">{{ entry_connect }}</label><div class="col-sm-10"><select name="payment_tavarov_pay_connect_with" id="tp-mode" class="@select"><option value="address"{% if mode != 'key' %} selected{% endif %}>{{ text_by_address }}</option><option value="key"{% if mode == 'key' %} selected{% endif %}>{{ text_by_key }}</option></select><div class="@help">{{ help_connect }}</div></div></div>
+          <div class="@row" data-tavarov="address"{% if mode == 'key' %} style="display:none"{% endif %}><label class="col-sm-2 @label" for="tp-evm">{{ entry_evm }}</label><div class="col-sm-10"><input type="text" name="payment_tavarov_pay_evm" value="{{ evm }}" id="tp-evm" placeholder="0x…" autocomplete="off" spellcheck="false" class="form-control"><div class="@help">{{ help_evm }} <a href="https://tavarov.com/en/terms" target="_blank" rel="noopener">{{ text_terms }}</a></div></div></div>
+          <div class="@row"><label class="col-sm-2 @label" for="tp-solana">{{ entry_solana }}</label><div class="col-sm-10"><input type="text" name="payment_tavarov_pay_solana" value="{{ solana }}" id="tp-solana" autocomplete="off" spellcheck="false" class="form-control"><div class="@help">{{ help_solana }}</div></div></div>
+          <div class="@row"><label class="col-sm-2 @label" for="tp-aptos">{{ entry_aptos }}</label><div class="col-sm-10"><input type="text" name="payment_tavarov_pay_aptos" value="{{ aptos }}" id="tp-aptos" autocomplete="off" spellcheck="false" class="form-control"><div class="@help">{{ help_aptos }}</div></div></div>
+          <div class="@row" data-tavarov="key"{% if mode != 'key' %} style="display:none"{% endif %}><label class="col-sm-2 @label" for="tp-key">{{ entry_key }}</label><div class="col-sm-10"><input type="password" autocomplete="new-password" name="payment_tavarov_pay_key" id="tp-key" class="form-control"{% if has_key %} placeholder="{{ text_saved_value }}"{% endif %}><div class="@help">{{ help_key }}</div></div></div>
+          <div class="@row" data-tavarov="key"{% if mode != 'key' %} style="display:none"{% endif %}><label class="col-sm-2 @label" for="tp-secret">{{ entry_secret }}</label><div class="col-sm-10"><input type="password" autocomplete="new-password" name="payment_tavarov_pay_secret" id="tp-secret" class="form-control"{% if has_secret %} placeholder="{{ text_saved_value }}"{% endif %}><div class="@help">{{ help_secret }}</div></div></div>
           <div class="@row"><label class="col-sm-2 @label">{{ entry_networks }}</label><div class="col-sm-10">{% for n in networks %}<div><label><input type="checkbox" name="payment_tavarov_pay_networks[]" value="{{ n.id }}"{% if n.on %} checked{% endif %}> {{ n.label }}</label></div>{% endfor %}<div class="@help">{{ help_networks }}</div></div></div>
           <div class="@row"><label class="col-sm-2 @label">{{ entry_coins }}</label><div class="col-sm-10">{% for c in coins %}<div><label><input type="checkbox" name="payment_tavarov_pay_coins[]" value="{{ c.id }}"{% if c.on %} checked{% endif %}> {{ c.id }}</label></div>{% endfor %}<div class="@help">{{ help_coins }}</div></div></div>
-          <div class="@row"><label class="col-sm-2 @label" for="tp-solana">{{ entry_solana }}</label><div class="col-sm-10"><input type="text" name="payment_tavarov_pay_solana" value="{{ solana }}" id="tp-solana" class="form-control"></div></div>
-          <div class="@row"><label class="col-sm-2 @label" for="tp-aptos">{{ entry_aptos }}</label><div class="col-sm-10"><input type="text" name="payment_tavarov_pay_aptos" value="{{ aptos }}" id="tp-aptos" class="form-control"></div></div>
           <div class="@row"><label class="col-sm-2 @label" for="tp-expires">{{ entry_expires }}</label><div class="col-sm-10"><input type="number" min="5" max="10080" name="payment_tavarov_pay_expires" value="{{ expires }}" id="tp-expires" class="form-control"></div></div>
           <div class="@row"><label class="col-sm-2 @label" for="tp-os">{{ entry_order_status }}</label><div class="col-sm-10"><select name="payment_tavarov_pay_order_status_id" id="tp-os" class="@select">{% for s in order_statuses %}<option value="{{ s.order_status_id }}"{% if s.order_status_id == order_status_id %} selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></div></div>
           <div class="@row"><label class="col-sm-2 @label" for="tp-gz">{{ entry_geo_zone }}</label><div class="col-sm-10"><select name="payment_tavarov_pay_geo_zone_id" id="tp-gz" class="@select"><option value="0">{{ text_all_zones }}</option>{% for z in geo_zones %}<option value="{{ z.geo_zone_id }}"{% if z.geo_zone_id == geo_zone_id %} selected{% endif %}>{{ z.name }}</option>{% endfor %}</select></div></div>
@@ -48,4 +50,15 @@
     {% endif %}
   </div>
 </div>
+<script><!--
+(function () {
+  var mode = document.getElementById('tp-mode');
+  mode.addEventListener('change', function () {
+    var parts = document.querySelectorAll('[data-tavarov]');
+    for (var i = 0; i < parts.length; i++) {
+      parts[i].style.display = parts[i].getAttribute('data-tavarov') === mode.value ? '' : 'none';
+    }
+  });
+})();
+//--></script>
 {{ footer }}

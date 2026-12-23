@@ -15,4 +15,7 @@ with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
 subprocess.run([sys.executable, str(R/'opencart/build.py')], check=True)
 for n in ('tavarov_pay.ocmod.zip', 'tavarov_pay_oc3.ocmod.zip'): shutil.copy(R/'opencart/dist'/n, SITE/'downloads'/n)
 for n in ('tavarovpay-prestashop.zip', 'tavarov_pay.ocmod.zip', 'tavarov_pay_oc3.ocmod.zip'):
-    print(n, hashlib.sha256((SITE/'downloads'/n).read_bytes()).hexdigest()[:16])
+    v = hashlib.sha256((SITE/'downloads'/n).read_bytes()).hexdigest()
+    for page in (SITE/'en/prestashop.html', SITE/'en/opencart.html'):  # a cached old archive must not be downloaded
+        page.write_text(re.sub(re.escape(n) + r'\?v=[0-9a-f]+', n + '?v=' + v[:8], page.read_text()))
+    print(n, v[:16])

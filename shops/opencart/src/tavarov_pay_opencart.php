@@ -10,7 +10,7 @@ require_once __DIR__ . '/tavarov_pay_core.php';
 
 class TavarovPayOpencart
 {
-    const VERSION = '1.0.0';
+    const VERSION = '1.1.0';
     const P = 'payment_tavarov_pay_';
 
     private $r;
@@ -75,11 +75,21 @@ class TavarovPayOpencart
         $this->core()->install();
     }
 
+    /** 'address' or 'key'. A shop from version 1.0 has a key and stays on it until the owner chooses the address. */
+    private function mode()
+    {
+        $mode = (string) $this->conf('connect_with');
+
+        return $mode !== '' ? $mode : (TavarovPayCore::keyLooksValid((string) $this->conf('key')) ? 'key' : 'address');
+    }
+
     public function core()
     {
         if (!$this->core) {
             $site = defined('HTTP_CATALOG') ? HTTP_CATALOG : HTTP_SERVER;
             $this->core = new TavarovPayCore(array(
+                'connect_with' => $this->mode(),
+                'evm_address' => (string) $this->conf('evm'),
                 'api_key' => (string) $this->conf('key'),
                 'webhook_secret' => (string) $this->conf('secret'),
                 'networks' => (array) $this->conf('networks'),
@@ -156,9 +166,24 @@ class TavarovPayOpencart
         );
     }
 
-    public function token($order_id)
+    /** Key of the link to an order. Customers must not be able to open each other's orders. */
+    public function token($order_id, $salt = null)
     {
-        return substr(hash_hmac('sha256', 'order|' . (int) $order_id, 'tavarov|' . $this->conf('key')), 0, 40);
+        return substr(hash_hmac('sha256', 'order|' . (int) $order_id, 'tavarov|' . ($salt === null ? $this->salt() : $salt)), 0, 40);
+    }
+
+    /** A random secret of this shop, made once. */
+    private function salt()
+    {
+        $salt = $this->getCache('salt');
+        if ($salt === '') {
+            $bytes = function_exists('random_bytes') ? random_bytes(20) : openssl_random_pseudo_bytes(20);
+            // Two customers may come here at once: the first one wins, both read the same.
+            $this->query('INSERT IGNORE INTO `' . DB_PREFIX . "tavarov_pay_cache` SET `name` = 'salt', `value` = '" . bin2hex($bytes) . "'");
+            $salt = $this->getCache('salt');
+        }
+
+        return $salt;
     }
 
     public function resultArgs($order_id)
@@ -352,8 +377,12 @@ class TavarovPayOpencart
     {
         $get = $this->g('request')->get;
         $id = isset($get['order_id']) && is_scalar($get['order_id']) ? (int) $get['order_id'] : 0;
+        if (!$id || !isset($get['key']) || !is_string($get['key'])) {
+            return 0;
+        }
+        $old = (string) $this->conf('key'); // Links made by version 1.0 depend on the API key.
 
-        return $id && isset($get['key']) && is_string($get['key']) && hash_equals($this->token($id), $get['key']) ? $id : 0;
+        return hash_equals($this->token($id), $get['key']) || $old !== '' && hash_equals($this->token($id, $old), $get['key']) ? $id : 0;
     }
 
     /** @return array [http code, body] */
@@ -380,7 +409,7 @@ class TavarovPayOpencart
     {
         $l = $this->g('language');
         $errors = array();
-        $s = array();
+        $s = array(self::P . 'connect_with' => isset($post[self::P . 'connect_with']) && $post[self::P . 'connect_with'] === 'key' ? 'key' : 'address');
         foreach (array('key' => 'keyLooksValid', 'secret' => 'secretLooksValid') as $k => $check) {
             $v = isset($post[self::P . $k]) ? trim((string) $post[self::P . $k]) : '';
             if ($v === '') {
@@ -390,7 +419,7 @@ class TavarovPayOpencart
             }
             $s[self::P . $k] = $v;
         }
-        foreach (array('solana', 'aptos') as $k) {
+        foreach (array('evm', 'solana', 'aptos') as $k) {
             $v = isset($post[self::P . $k]) ? trim((string) $post[self::P . $k]) : '';
             if ($v !== '' && !TavarovPayCore::addressLooksValid($k, $v)) {
                 $errors[] = $l->get('error_' . $k);
@@ -409,71 +438,114 @@ class TavarovPayOpencart
         if (!$errors) {
             $this->g('load')->model('setting/setting');
             $this->g('model_setting_setting')->editSetting('payment_tavarov_pay', $s);
+            foreach ($s as $k => $v) {
+                $this->g('config')->set($k, $v);
+            }
+            $this->core = null; // The new settings.
+            $this->core()->connect($this->webhookUrl());
         }
 
         return $errors;
     }
 
+    private function site()
+    {
+        return defined('HTTPS_CATALOG') && HTTPS_CATALOG ? HTTPS_CATALOG : HTTP_CATALOG;
+    }
+
+    private function webhookUrl()
+    {
+        return $this->site() . 'index.php?route=' . $this->route('webhook');
+    }
+
+    /** What the owner should know about the settings: a list of [alert class, text]. */
+    private function notes($status)
+    {
+        $l = $this->g('language');
+        $core = $this->core();
+        $to = array_filter(array(
+            'BNB Chain, Ethereum, Base, X Layer' => (string) $this->conf('evm'),
+            'Solana' => (string) $this->conf('solana'),
+            'Aptos' => (string) $this->conf('aptos'),
+        ));
+        if (!$core->connected()) {
+            if ($core->byKey()) {
+                return array(array('warning', $l->get('text_no_key')));
+            }
+            if (!$to) {
+                return array(array('info', $l->get('text_paste')));
+            }
+
+            return array(array('danger', $l->get('text_not_connected') . ' ' . $l->get('problem_' . ($core->problem() !== '' ? $core->problem() : 'other'))));
+        }
+        $notes = array();
+        if (!$core->byKey()) {
+            $text = $l->get('text_connected');
+            foreach ($to as $where => $address) {
+                $text .= '<br>' . $where . ': <code>' . htmlspecialchars($address, ENT_QUOTES, 'UTF-8') . '</code>';
+            }
+            $notes[] = array('success', $text);
+        }
+        if (!$status) {
+            $notes[] = array('warning', $l->get('text_switched_off'));
+        }
+        if ($core->isTest()) {
+            $notes[] = array('warning', $l->get('text_test_admin'));
+        }
+        if (!$core->hasSecret()) {
+            $notes[] = array('info', $l->get('text_no_secret'));
+        }
+        $offers = array();
+        foreach ($core->choices() as $coin => $networks) {
+            $offers[] = sprintf($l->get('text_offer'), $coin, implode(', ', array_map(array('TavarovPayCore', 'label'), $networks)));
+        }
+        $notes[] = $offers ? array('info', implode('<br>', $offers)) : array('danger', $l->get('error_choice'));
+        $cur = (string) $this->g('config')->get('config_currency');
+        if ($cur !== 'USD') {
+            $rate = $core->rate($cur);
+            $notes[] = $rate > 0 ? array('info', sprintf($l->get('text_rate_admin'), $cur, TavarovPayCore::number($rate))) : array('danger', sprintf($l->get('text_no_rate'), $cur));
+        }
+
+        return $notes;
+    }
+
     public function adminData()
     {
         $this->install();
-        $l = $this->g('language');
-        $c = $this->g('config');
         $has = TavarovPayCore::keyLooksValid((string) $this->conf('key'));
         $fresh = !is_array($this->conf('networks'));
-        $on = $fresh ? array('bnb', 'ethereum', 'base', 'xlayer') : (array) $this->conf('networks');
+        $status = $fresh ? 1 : (int) $this->conf('status');
+        $on = $fresh ? array_keys(TavarovPayCore::NETWORKS) : (array) $this->conf('networks');
         $coins = $fresh ? TavarovPayCore::COINS : (array) $this->conf('coins');
         $networks = array();
-        $missing = array();
         foreach (TavarovPayCore::labels() as $k => $label) {
             $networks[] = array('id' => $k, 'label' => $label, 'on' => in_array($k, $on, true));
-            if (in_array($k, $on, true) && in_array($k, array('solana', 'aptos'), true) && !TavarovPayCore::addressLooksValid($k, (string) $this->conf($k))) {
-                $missing[] = $label;
-            }
         }
-        $cur = (string) $c->get('config_currency');
-        $rate = $has ? $this->core()->rate($cur) : 0;
-        $notes = array();
-        if (!$has) {
-            $notes[] = array('warning', $l->get('text_no_key'));
-        } else {
-            if ($this->core()->isTest()) {
-                $notes[] = array('warning', $l->get('text_test_admin'));
-            }
-            if ((string) $this->conf('secret') === '') {
-                $notes[] = array('info', $l->get('text_no_secret'));
-            }
-            if ($missing) {
-                $notes[] = array('danger', sprintf($l->get('text_missing'), implode(', ', $missing)));
-            }
-            if ($cur !== 'USD') {
-                $notes[] = $rate > 0 ? array('info', sprintf($l->get('text_rate_admin'), $cur, TavarovPayCore::number($rate))) : array('danger', sprintf($l->get('text_no_rate'), $cur));
-            }
-        }
-        $site = defined('HTTPS_CATALOG') && HTTPS_CATALOG ? HTTPS_CATALOG : HTTP_CATALOG;
         $rows = array();
         foreach ($this->query('SELECT * FROM `' . DB_PREFIX . 'tavarov_pay_invoice` ORDER BY `created` DESC LIMIT 20') as $r) {
             $rows[] = array(
                 'order_id' => $r['ref'], 'total' => $r['total'], 'sum' => $r['amount'] . ' ' . $r['coin'] . ($r['test'] ? ' (test)' : ''),
                 'network' => TavarovPayCore::label($r['network']), 'status' => $r['status'], 'created' => date('Y-m-d H:i', (int) $r['created']), 'url' => $r['url'],
-                'check' => $site . 'index.php?route=' . $this->route('result') . '&order_id=' . (int) $r['ref'] . '&key=' . $this->token($r['ref']) . '&r=1&stay=1',
+                'check' => $this->site() . 'index.php?route=' . $this->route('result') . '&order_id=' . (int) $r['ref'] . '&key=' . $this->token($r['ref']) . '&r=1&stay=1',
             );
         }
 
         return array(
-            'webhook' => $site . 'index.php?route=' . $this->route('webhook'),
+            'mode' => $this->mode(),
+            'webhook' => $this->webhookUrl(),
             'networks' => $networks,
             'coins' => array(array('id' => 'USDT', 'on' => in_array('USDT', $coins, true)), array('id' => 'USDC', 'on' => in_array('USDC', $coins, true))),
-            'notes' => $notes,
+            'notes' => $this->notes($status),
             'rows' => $rows,
             'has_key' => $has,
             'has_secret' => (string) $this->conf('secret') !== '',
+            'evm' => (string) $this->conf('evm'),
             'solana' => (string) $this->conf('solana'),
             'aptos' => (string) $this->conf('aptos'),
             'expires' => (int) $this->conf('expires') ?: 60,
             'order_status_id' => $this->paidStatus(),
             'geo_zone_id' => (int) $this->conf('geo_zone_id'),
-            'status' => (int) $this->conf('status'),
+            'status' => $status,
             'sort_order' => (int) $this->conf('sort_order'),
         );
     }

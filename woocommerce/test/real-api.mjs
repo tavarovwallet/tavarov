@@ -2,11 +2,17 @@
    blockchain, for trying the plugin in a real WordPress:
      node real-api.mjs [http://localhost:8899]     — the shop's address
    The shop calls itself https://shop.test (mu-plugin), webhooks for that name
-   are sent to the address above. Extra calls: POST /_pay {id, amount?},
-   POST /_set {down}, POST /_cron, GET /_state. */
+   are sent to the address above. More shops: node real-api.mjs ps9.test=8901,
+   webhooks for that host go to the port on this machine as if through https.
+   Extra calls: POST /_pay {id, amount?}, POST /_set {down}, POST /_cron, GET /_state,
+   POST /_account {w, key, secret, url}: a wallet with a key from the cabinet. */
 import http from 'node:http'; import crypto from 'node:crypto';
 import { newDB } from '../../audit/payment-db.mjs';
-const SHOP = process.argv[2] || 'http://localhost:8899';
+const HOSTS = Object.fromEntries(process.argv.slice(2).filter(a => a.includes('=')).map(a => a.split('=')));
+const SHOP = process.argv.slice(2).find(a => !a.includes('=')) || 'http://localhost:8899';
+const post = (port, u, init) => new Promise((ok, no) => { const q = http.request({ host: '127.0.0.1', port, path: u.pathname + u.search, method: init.method,
+  headers: { ...Object.fromEntries(new Headers(init.headers)), host: u.host, 'x-forwarded-proto': 'https', 'content-length': Buffer.byteLength(init.body) } },
+  r => { let b = ''; r.on('data', d => b += d).on('end', () => ok({ status: r.statusCode, text: async () => b })); }); q.on('error', no); q.end(init.body); });
 const API = await import('../../functions/api/v1/[[path]].js');
 const map = new Map(), logs = [], sales = {}, hooks = [], reqs = []; let block = 9_000_000, down = false;
 const env = { PAYMENTS_DB: newDB(), CRON_SECRET: 'c', V1_NO_THROTTLE: 1, TILL: { get: async k => map.get(k) ?? null, put: async (k, v) => { map.set(k, v); }, delete: async k => { map.delete(k); } } };
@@ -15,8 +21,8 @@ const PAID = '0x5862fc5c885dd22d0d12c28144427d16ae076a4ce245f7525c310fcc15d08861
 const real = globalThis.fetch;
 globalThis.fetch = async (url, init) => {
   const u = new URL(String(url));
-  if (u.hostname === 'shop.test'){
-    const r = await real(SHOP + u.pathname + u.search, { method: init.method, headers: init.headers, body: init.body, redirect: 'manual' });
+  if (u.hostname === 'shop.test' || HOSTS[u.hostname]){
+    const r = HOSTS[u.hostname] ? await post(HOSTS[u.hostname], u, init) : await real(SHOP + u.pathname + u.search, { method: init.method, headers: init.headers, body: init.body, redirect: 'manual' });
     hooks.push({ id: JSON.parse(init.body).data?.id, url: String(url), status: r.status, answer: (await r.text()).slice(0, 200) }); return new Response('', { status: r.status });
   }
   if (u.hostname.includes('frankfurter') || u.hostname.includes('er-api')) return new Response(JSON.stringify({ rates: { USD: 1.0842 } }));
@@ -41,6 +47,8 @@ http.createServer((q, r) => { let b = ''; q.on('data', d => b += d).on('end', as
     if (q.url === '/_set'){ if ('down' in o) down = o.down; return send(200, {}); }
     if (q.url === '/_pay'){ const rec = JSON.parse(map.get('v1:inv:' + o.id)); const [token, d] = TOK[rec.net][o.currency || rec.c]; const a = units(o.amount || rec.a, d), tx = '0x' + crypto.randomBytes(32).toString('hex');
       sales[rec.h] = { m: rec.w, a, token, net: rec.net }; logs.push({ net: rec.net, b: block - 30, tx, topics: [PAID, '0x' + wa(rec.w), '0x' + wa(BUYER), '0x' + wa(token)], data: '0x' + w(a - a / 100n) + w(a / 100n) + w(0) + rec.h.slice(2) }); block += 5; return send(200, { tx }); }
+    if (q.url === '/_account'){ const hash = crypto.createHash('sha256').update(o.key).digest('hex'), ct = Math.floor(Date.now() / 1000);
+      map.set('v1:key:' + hash, JSON.stringify({ w: o.w, mode: 'live', ct })); map.set('v1:acct:' + o.w, JSON.stringify({ w: o.w, ct, keys: { live: { hash, tail: o.key.slice(-4), ct } }, webhook: { url: o.url, secret: o.secret, ct } })); return send(200, {}); }
     if (q.url === '/_cron'){ const x = await call('POST', '/cron', { authorization: 'Bearer c' }, '{}'); return send(200, await x.text()); }
     reqs.push(q.method + ' ' + q.url); if (down) return send(503, { error: { code: 'network', message: 'down' } });
     const x = await call(q.method, q.url, { 'content-type': 'application/json', ...(q.headers.authorization ? { authorization: q.headers.authorization } : {}) }, b); const t = await x.text(); await Promise.all(waits.splice(0)); send(x.status, t);
