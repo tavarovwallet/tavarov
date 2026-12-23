@@ -10,6 +10,7 @@ import { NODES, rpc, readLogs, readWindow, asker, signerOf } from '../functions/
 import { onRequestGet as status } from '../functions/api/status.js';
 import * as API from '../functions/api/v1/[[path]].js';
 
+const realNow = Date.now; let shift = 0; Date.now = () => realNow() + shift * 1000; const now = () => Math.floor(Date.now() / 1000);
 const host = u => new URL(u).hostname, sleep = ms => new Promise(r => setTimeout(r, ms));
 let asked = [], hungUp = [];
 /* act(host, method, params) → a result, { error }, { http: 429 }, { wait: ms, answer } or 'silent' */
@@ -37,16 +38,22 @@ assert.equal(r.v, '0x5'); assert.ok(r.ms < 600, 'a refusal costs milliseconds, n
 asked = []; await rpc(list('a1.org', 'a2.org', 'a3.org'), 'eth_blockNumber', []);
 assert.deepEqual(asked, ['a3.org'], 'the node that answered goes first next time');
 net(h => h === spare[0] ? '0x1' : { http: 429 }); await rpc(list('m1.org', spare[0]), 'eth_blockNumber', []);
-net(() => '0x2'); assert.equal(await rpc(list(spare[0], 'm1.org'), 'eth_blockNumber', []), '0x2'); assert.deepEqual(asked, ['m1.org'], 'but a spare one never does');
+net(() => '0x2'); await rpc(list('m1.org', spare[0]), 'eth_blockNumber', []); assert.deepEqual(asked, [spare[0]], 'who has just refused rests, the spare one is asked instead');
+shift += 21; asked = []; await rpc(list('m1.org', spare[0]), 'eth_blockNumber', []); assert.deepEqual(asked, ['m1.org'], 'but only for a while: a spare one never leads for long');
 
 net(h => h === 'b1.org' ? 'silent' : '0x6');
 r = await took(() => rpc(list('b1.org', 'b2.org', 'b3.org'), 'eth_blockNumber', []));
 assert.equal(r.v, '0x6'); assert.ok(r.ms > 600 && r.ms < 3000, 'a silent node costs 0.7 s, not a minute: ' + r.ms);
 assert.deepEqual(asked, ['b1.org', 'b2.org']); assert.deepEqual(hungUp, ['b1.org'], 'and is hung up on');
 
+asked = []; r = await took(() => rpc(list('b1.org', 'b2.org', 'b3.org'), 'eth_blockNumber', []));
+assert.ok(r.ms < 600, 'the next question does not wait for the silent one again: ' + r.ms);
+
 net(() => ({ http: 429 }));
 r = await took(() => rpc(list('c1.org', 'c2.org'), 'eth_call', []));
-assert.match(r.e.message, /c1\.org: answered 429 \| c2\.org: answered 429/, 'everybody refused: says who and how');
+assert.match(r.e.message, /c1\.org: answered 429 \| c2\.org: answered 429/, 'everybody refused: says who and how'); assert.equal(asked.length, 4, 'after asking twice');
+let turn = 0; net(() => turn++ < 2 ? { http: 429 } : '0x9'); r = await took(() => rpc(list('n1.org', 'n2.org'), 'eth_call', []));
+assert.equal(r.v, '0x9', 'a second later the same nodes answer'); assert.ok(r.ms > 500 && r.ms < 2500);
 net(h => h === 'd1.org' ? null : '0x7');
 assert.equal(await rpc(list('d1.org', 'd2.org'), 'eth_call', []), '0x7', 'an empty answer is not an answer');
 net(() => ({ error: 'execution reverted' }));
@@ -119,7 +126,6 @@ const w = v => BigInt(v).toString(16).padStart(64, '0'), wa = a => a.slice(2).to
 const SHOP = '0x' + 'ab'.repeat(20), BUYER = '0x' + '77'.repeat(20), PAY = NODES && '0x5046399643c387d93e1467bad3fd7edf3fb459da';
 const USDC = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', TOPIC = '0x5862fc5c885dd22d0d12c28144427d16ae076a4ce245f7525c310fcc15d08861';
 const chain = { head: 74_000_000, sales: {}, logs: [], logsOpen: true, logsSilent: false, wideOpen: true, callsOpen: true, saleOpen: true, liar: null, hooks: [] };
-const realNow = Date.now; let shift = 0; Date.now = () => realNow() + shift * 1000; const now = () => Math.floor(Date.now() / 1000);
 globalThis.fetch = async (url, init) => {
   const h = host(url), q = JSON.parse(init.body); asked.push(h + ' ' + (q.method || 'hook'));
   if (h === 'shop.example'){ chain.hooks.push(q); return { ok: true, status: 200 }; }

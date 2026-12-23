@@ -13,11 +13,13 @@
      wide   logs over thousands of blocks;
      narrow logs too, but no more than 100 blocks at a time.
    The next node starts as soon as the previous one fails or stays silent for
-   HEDGE_MS, the first real answer wins, and the rest are hung up on.
+   HEDGE_MS, the first real answer wins, and the rest are hung up on. A node that
+   has just refused or kept silent is asked last for the next REST_MS: refusals
+   come in waves, and there is no point in hearing the same one on every question.
 
    Trust. A node could lie, or be wrong for hours. The ones added here for spare
-   capacity (SPARE) are asked about payments only after our usual nodes, and are
-   not taken at their word when the answer is worth money: "this invoice is paid"
+   capacity (SPARE) are asked about payments only after our usual nodes, or while
+   those rest, and are not taken at their word when the answer is worth money: "this invoice is paid"
    counts only when a second, independent provider says exactly the same, or one
    of the usual nodes does (those run by the networks themselves, by Cloudflare,
    which hosts us, and by PublicNode and dRPC, which we have used from the start). */
@@ -48,10 +50,10 @@ export const NODES = {
     wide: ['https://base-rpc.publicnode.com', 'https://base.rpc.blxrbdn.com', 'https://base.public.blockpi.network/v1/rpc/public'],
     narrow: ['https://base.drpc.org', 'https://rpc.sentio.xyz/base', 'https://base-mainnet.gateway.tatum.io']
   },
-  /* 100 blocks is the limit of all three: callers read X Layer in such pieces. */
+  /* 100 blocks is the limit of all four: callers read X Layer in such pieces. */
   xlayer: {
-    call: ['https://rpc.xlayer.tech', 'https://xlayer.drpc.org', 'https://xlayerrpc.okx.com'],
-    wide: ['https://rpc.xlayer.tech', 'https://xlayer.drpc.org', 'https://xlayerrpc.okx.com'],
+    call: ['https://rpc.xlayer.tech', 'https://xlayer.drpc.org', 'https://xlayerrpc.okx.com', 'https://rpc.sentio.xyz/xlayer-mainnet'],
+    wide: ['https://rpc.xlayer.tech', 'https://xlayer.drpc.org', 'https://xlayerrpc.okx.com', 'https://rpc.sentio.xyz/xlayer-mainnet'],
     narrow: []
   }
 };
@@ -60,16 +62,18 @@ export const nodesFor = (net, env) => (env && env.TAVAROV_RPC)
   ? { call: [env.TAVAROV_RPC], wide: [env.TAVAROV_RPC], narrow: [] } : NODES[net];
 
 const SPARE = /^https?:\/\/([^/]+\.)?(blockpi\.network|blxrbdn\.com|nodies\.app|blastapi\.io|tatum\.io|sentio\.xyz|flashbots\.net)(\/|$)/;
-const HEDGE_MS = 700, GIVE_UP_MS = 6000, NARROW = 100, AT_ONCE = 3, BREATH_MS = 600;
+const HEDGE_MS = 700, GIVE_UP_MS = 6000, REST_MS = 20000, BREATH_MS = 600, NARROW = 100, AT_ONCE = 3;
 export const NARROW_MAX = 1000;
 const hostOf = url => url.replace(/^https?:\/\//, '').split(/[/:]/)[0];
 /* Who runs the node: bnbchain.org and binance.org are the same hands. */
 const ownerOf = url => { const o = hostOf(url).split('.').slice(-2).join('.'); return o === 'bnbchain.org' ? 'binance.org' : o; };
 const hex = n => '0x' + Math.max(0, n).toString(16);
-const lastGood = new Map();     // list → our usual node that answered last; lives as long as the isolate
-function inOrder(urls){
-  const own = urls.filter(u => !SPARE.test(u)), good = lastGood.get(urls.join());
-  return (own.includes(good) ? [good].concat(own.filter(u => u !== good)) : own).concat(urls.filter(u => SPARE.test(u)));
+/* What this isolate remembers: the usual node of a list that answered last, and until when a node rests. */
+const lastGood = new Map(), resting = new Map();
+function inOrder(urls, logs){
+  const good = lastGood.get(urls.join()), now = Date.now();
+  const rank = u => (resting.get(logs + u) > now ? 4 : 0) + (logs ? 0 : SPARE.test(u) ? 2 : u === good ? 0 : 1);
+  return urls.map((u, i) => [rank(u), i, u]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
 }
 
 /* One question to one node: a promise of the answer, and a way to hang up. */
@@ -95,9 +99,19 @@ function ask(url, method, params){
 /* One question to a list of nodes: logs in the order given, everything else as
    Trust above says. worth(result) === true marks an answer that is worth money.
    A contract's refusal ("revert") is an answer too, other nodes would only
-   repeat it — unless a spare node says so. */
-export function rpc(urls, method, params, worth){
-  const order = method === 'eth_getLogs' ? urls : inOrder(urls);
+   repeat it — unless a spare node says so. When everybody refused because of too
+   many questions, all are asked once more after a breath (logs have their own ways). */
+export async function rpc(urls, method, params, worth){
+  try{ return await round(urls, method, params, worth); }
+  catch(e){
+    if (method === 'eth_getLogs' || !/ 429|limit|too many|second opinion/i.test(e.message)) throw e;
+    await breath();
+    return round(urls, method, params, worth);
+  }
+}
+const breath = () => new Promise(r => setTimeout(r, BREATH_MS));
+function round(urls, method, params, worth){
+  const logs = method === 'eth_getLogs' ? 'logs ' : '', order = inOrder(urls, logs);
   return new Promise((resolve, reject) => {
     const errs = [], votes = new Map(), asked = [];
     let open = 0, done = false, timer = null;
@@ -111,6 +125,7 @@ export function rpc(urls, method, params, worth){
       clearTimeout(timer);
       if (done || asked.length >= order.length) return;
       const url = order[asked.length], spare = SPARE.test(url), a = ask(url, method, params);
+      const rest = () => resting.set(logs + url, Date.now() + REST_MS);
       asked.push(a); open++;
       a.answer.then(result => {
         if (worth && spare && worth(result)){
@@ -118,7 +133,7 @@ export function rpc(urls, method, params, worth){
           who.add(ownerOf(url)); votes.set(same, who);
           if (who.size < 2) throw new Error(hostOf(url) + ': a payment needs a second opinion');
         }
-        if (!done && !spare && method !== 'eth_getLogs') lastGood.set(urls.join(), url);
+        if (!done){ resting.delete(logs + url); if (!spare && !logs) lastGood.set(urls.join(), url); }
         finish(resolve, result);
       }).catch(e => {
         open--;
@@ -126,10 +141,11 @@ export function rpc(urls, method, params, worth){
         const m = String(e && e.message || e), refused = /revert/i.test(m);
         if (refused && !spare) return finish(reject, new Error(m));
         errs.push(refused ? hostOf(url) + ': refused' : m);
+        if (!/second opinion/.test(m)) rest();
         if (asked.length < order.length) next();
         else if (!open) finish(reject, new Error(errs.join(' | ')));
       });
-      if (asked.length < order.length) timer = setTimeout(next, HEDGE_MS);
+      if (asked.length < order.length) timer = setTimeout(() => { rest(); next(); }, HEDGE_MS);
     };
     if (!order.length) return reject(new Error('no node answered'));
     next();
@@ -182,7 +198,7 @@ async function readNarrow(urls, filter, from, to, stop){
   const piece = async (i, lo, hi) => {
     const mine = urls.map((_, k) => urls[(k + i) % urls.length]), ask = () => rpc(mine, 'eth_getLogs', [over(filter, lo, hi)]);
     try{ return await ask(); }
-    catch(e){ await new Promise(r => setTimeout(r, BREATH_MS)); return ask(); }
+    catch(e){ await breath(); return ask(); }
   };
   let out = [];
   for (let hi = to; hi >= from; hi -= NARROW * AT_ONCE){

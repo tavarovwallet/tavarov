@@ -37,7 +37,8 @@ const FAKEPAY = '0x' + '66'.repeat(20);                          // someone else
 const USDT0   = '0x779ded0c9e1022225f8e0630b35a9b54be713736';
 const USDC    = '0xb6ceceab302e2e4948951ee7843fc24e92933061';
 const PAID_TOPIC = '0x5862fc5c885dd22d0d12c28144427d16ae076a4ce245f7525c310fcc15d08861';
-const XL_HOSTS = ['rpc.xlayer.tech', 'xlayer.drpc.org', 'xlayerrpc.okx.com'];
+/* Sentio serves many networks from one host: only its X Layer path counts. */
+const XL_HOSTS = ['rpc.xlayer.tech', 'xlayer.drpc.org', 'xlayerrpc.okx.com', 'rpc.sentio.xyz/xlayer-mainnet'];
 const W   = '0x' + 'ab'.repeat(20);     // the merchant
 const W2  = '0x' + 'cd'.repeat(20);     // another merchant
 const BUY = '0x' + '11'.repeat(20);
@@ -67,7 +68,7 @@ globalThis.fetch = async (url, init) => {
     hooks.push({ headers: init.headers, body: init.body });
     return { status: 200, ok: true };
   }
-  const host = u.replace(/^https?:\/\//, '').split('/')[0];
+  const { host: h, pathname } = new URL(u), host = h === 'rpc.sentio.xyz' ? h + pathname : h;
   const req = JSON.parse(init.body);
   seen.calls.push({ host, method: req.method });
   if (!XL_HOSTS.includes(host)){ seen.otherHosts.push(host); throw new Error('not an X Layer node: ' + host); }
