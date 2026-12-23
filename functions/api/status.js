@@ -1,3 +1,4 @@
+import { nodesFor, rpc, readLogs } from './_nodes.js';
 import { recordVerified } from './_admin-events.js';
 /* "Has this invoice been paid?" — served from the wallet site, not from a
    separate gateway.
@@ -34,8 +35,7 @@ const PAID_TOPIC =
    the wallet (the fake dollar on testnet has six decimals, the real one on BNB
    Chain has eighteen). */
 const NETS = {
-  bnb:        { rpcs: ['https://bsc-rpc.publicnode.com', 'https://bsc-dataseed.binance.org'],
-                pay: '0x1Fc681FA250A17e66B57B7150F2EeD4e71D1Ca35',
+  bnb:        { pay: '0x1Fc681FA250A17e66B57B7150F2EeD4e71D1Ca35',
                 /* The previous payment contract. When version 3 is deployed, its
                    address goes into pay and version 2 moves here: invoices paid
                    through it must still answer "paid". */
@@ -43,8 +43,7 @@ const NETS = {
                 tokens: { USDT: { a:'0x55d398326f99059fF775485246999027B3197955', d:18 },
                           USDC: { a:'0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d', d:18 },
                           TVR:  { a:'0x8Baa77344Fc122967902651D0C3193cdF4c48503', d:18 } } },
-  bnbTestnet: { rpcs: ['https://bsc-testnet-rpc.publicnode.com'],
-                pay: '0x3A3Ba9776ea9c48AE6C69Ae6153d9bBc892ed6e6',
+  bnbTestnet: { pay: '0x3A3Ba9776ea9c48AE6C69Ae6153d9bBc892ed6e6',
                 payOld: null,
                 tokens: { USDT: { a:'0xb4ac75E8CF7c768FFd9fAfeAF1bF77B48209524e', d:6  },
                           TVR:  { a:'0x74536e79b374CCFa0123035B28f7a3b7333f323a', d:18 } } },
@@ -59,20 +58,17 @@ const NETS = {
      0.45, Base every 0.2 (every 2 until 5 November 2026, when the network sped
      up tenfold: the old numbers then meant 1.2 seconds of confirmations and a
      six-minute window instead of an hour). */
-  eth:        { rpcs: ['https://ethereum-rpc.publicnode.com', 'https://eth.drpc.org'],
-                pay: '0x5046399643c387d93e1467bad3fd7edf3fb459da', payOld: null, conf: 3, blockSeconds: 12, transferLookback: 300, lookback: 300,
+  eth:        { pay: '0x5046399643c387d93e1467bad3fd7edf3fb459da', payOld: null, conf: 3, blockSeconds: 12, transferLookback: 300, lookback: 300,
                 tokens: { USDT: { a:'0xdAC17F958D2ee523a2206206994597C13D831ec7', d:6 },
                           USDC: { a:'0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', d:6 } } },
-  base:       { rpcs: ['https://base-rpc.publicnode.com', 'https://mainnet.base.org'],
-                pay: '0x5046399643c387d93e1467bad3fd7edf3fb459da', payOld: null, conf: 60, blockSeconds: 0.2, transferLookback: 18000, lookback: 18000,
-                logSpan: 9000,
+  base:       { pay: '0x5046399643c387d93e1467bad3fd7edf3fb459da', payOld: null, conf: 60, blockSeconds: 0.2, transferLookback: 18000, lookback: 18000,
+                logSpan: 4500,
                 tokens: { USDC: { a:'0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', d:6 } } },
   /* X Layer (chain 196, one block a second). Deployed 19 Nov 2026 with
      tools/xlayer/deploy-xlayer.mjs (same code as BNB Chain, owner 0x1840…7891);
      the same address is XLAYER_PAY in www/pay.html. USDT here is USDT0;
      USDC is Circle's native one. 20 blocks deep = 20 seconds. */
-  xlayer:     { rpcs: ['https://rpc.xlayer.tech', 'https://xlayer.drpc.org'],
-                pay: '0x29a318431053127e2fbf3c0ae9cbaf84cb6aa1d4', payOld: null, conf: 20, blockSeconds: 1, transferLookback: 1800, lookback: 1800,
+  xlayer:     { pay: '0x29a318431053127e2fbf3c0ae9cbaf84cb6aa1d4', payOld: null, conf: 20, blockSeconds: 1, transferLookback: 1800, lookback: 1800,
                 logSpan: 100,   // OKX nodes refuse eth_getLogs over 100 blocks: read in pieces
                 tokens: { USDT: { a:'0x779Ded0c9e1022225f8E0630b35a9b54bE713736', d:6 },
                           USDC: { a:'0xB6CEceAB302E2E4948951eE7843FC24E92933061', d:6 } } }
@@ -94,6 +90,8 @@ const CONFIRMATIONS = 12;
 const SALE_OF_SELECTOR = '0x38d56afe';
 
 const hex = n => '0x' + Math.max(0, n).toString(16);
+/* The contract knows this invoice: such an answer is worth money (_nodes.js, Trust). */
+const isSale = raw => /[1-9a-f]/i.test(String(raw || '').slice(2, 66));
 const pad = a => '0x' + '0'.repeat(24) + a.toLowerCase().replace(/^0x/, '');
 const word = (data, n) => '0x' + data.replace(/^0x/, '').slice(n * 64, (n + 1) * 64);
 const addrAt = (data, n) => '0x' + word(data, n).slice(-40);
@@ -119,37 +117,15 @@ function toUnits(amount, decimals){
   return BigInt(whole + frac.padEnd(decimals, '0').slice(0, decimals));
 }
 
-/* Ask every known node in turn: one node refusing must not turn into "not
-   paid" for someone who has just paid. */
-/* eth_getLogs over [from, to]. Networks whose nodes cap the range (X Layer:
-   100 blocks on OKX's nodes) are read in pieces, newest first; `stop(logs)`
-   may end the walk early once what we look for is found. A piece no node
-   answers fails the whole read — never a silent gap. */
-async function getLogs(cfg, filter, from, to, stop){
-  if (!cfg.logSpan) return rpc(cfg.rpcs, 'eth_getLogs', [Object.assign({}, filter, { fromBlock: hex(from), toBlock: hex(to) })]);
-  const all = [];
-  for (let hi = to; hi >= from; hi -= cfg.logSpan){
-    const lo = Math.max(from, hi - cfg.logSpan + 1);
-    const part = await rpc(cfg.rpcs, 'eth_getLogs', [Object.assign({}, filter, { fromBlock: hex(lo), toBlock: hex(hi) })]);
-    for (const l of (part || [])) all.push(l);
-    if (stop && stop(all)) break;
-  }
-  return all;
-}
+/* eth_getLogs over [from, to]: in pieces where the nodes cap the range (X Layer:
+   100 blocks, Base: 4500). A piece no node answers fails the whole read, never
+   a silent gap. Which nodes are asked, and how: _nodes.js. */
+const getLogs = (cfg, filter, from, to, stop) => readLogs(cfg.nodes, filter, from, to, cfg.logSpan, stop);
 
-async function rpc(urls, method, params){
-  let last = null;
-  for (const url of urls){
-    try{
-      const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
-      if (!r.ok){ last = 'node answered ' + r.status; continue; }
-      const d = await r.json();
-      if (d.error){ last = d.error.message || 'node error'; continue; }
-      if (d.result !== undefined && d.result !== null) return d.result;
-    } catch(e){ last = String(e && e.message || e); }
-  }
-  throw new Error(last || 'no node answered');
+async function inReceipt(cfg, l){
+  const rec = await rpc(cfg.nodes.call, 'eth_getTransactionReceipt', [l.transactionHash], () => true);
+  const key = x => [x.address, x.data].concat(x.topics || []).join().toLowerCase();
+  return !!rec && parseInt(rec.status, 16) === 1 && (rec.logs || []).some(x => key(x) === key(l));
 }
 
 /* Transfer(address,address,uint256) — an ordinary token transfer. */
@@ -222,7 +198,7 @@ async function findDirectTransfer(cfg, merchant, want, since, safeBlock){
   for (const c of candidates.slice(0, 3)){
     let viaContract = false;
     try{
-      const rec = await rpc(cfg.rpcs, 'eth_getTransactionReceipt', [c.tx]);
+      const rec = await rpc(cfg.nodes.call, 'eth_getTransactionReceipt', [c.tx]);
       viaContract = !!(rec && (rec.logs || []).some(
         l => ours.includes((l.address || '').toLowerCase())));
     } catch(e){
@@ -235,7 +211,7 @@ async function findDirectTransfer(cfg, merchant, want, since, safeBlock){
        clock has the last word: a transfer made before the invoice cannot pay it. */
     if (since > 0){
       let at = 0;
-      try{ at = parseInt((await rpc(cfg.rpcs, 'eth_getBlockByNumber', [hex(c.block), false])).timestamp, 16); }
+      try{ at = parseInt((await rpc(cfg.nodes.call, 'eth_getBlockByNumber', [hex(c.block), false])).timestamp, 16); }
       catch(e){ continue; }
       if (!(at >= since - 60)) continue;
     }
@@ -254,7 +230,7 @@ function netConfig(net, env){
   const base = NETS[net];
   const e = env || {};
   return {
-    rpcs: e.TAVAROV_RPC ? [e.TAVAROV_RPC] : base.rpcs,
+    nodes: nodesFor(net, e),
     pay:  e.TAVAROV_PAY || base.pay,
     payOld: e.TAVAROV_PAY_OLD || (e.TAVAROV_PAY ? null : base.payOld),
     tokens: base.tokens,
@@ -319,7 +295,7 @@ async function checkStatus({ request, env }){
       }
       return json(last, last.unknown ? 400 : 200);
     } catch(e){
-      return json({ error: 'network did not answer: ' + String(e && e.message || e).slice(0, 120), paid: false }, 502);
+      return json({ error: 'network did not answer: ' + String(e && e.message || e).slice(0, 120), paid: false }, 503);
     }
   }
 
@@ -347,7 +323,7 @@ async function checkStatus({ request, env }){
       if (r.paid) await recordVerified(env,'solana',h,r);
       return json(r, r.bad ? 400 : 200);
     } catch(e){
-      return json({ error: 'network did not answer: ' + String(e && e.message || e).slice(0, 120), paid: false }, 502);
+      return json({ error: 'network did not answer: ' + String(e && e.message || e).slice(0, 120), paid: false }, 503);
     }
   }
   if (!/^0x[0-9a-fA-F]{40}$/.test(m)) return json({ error: 'bad merchant address' }, 400);
@@ -388,7 +364,7 @@ async function checkStatus({ request, env }){
   }
 
   try{
-    const latest = parseInt(await rpc(cfg.rpcs, 'eth_blockNumber', []), 16);
+    const latest = parseInt(await rpc(cfg.nodes.call, 'eth_blockNumber', []), 16);
     const safe = Math.max(0, latest - cfg.conf);
 
     /* Contract storage, at a depth a reorg can no longer reach. Everything
@@ -397,18 +373,21 @@ async function checkStatus({ request, env }){
     /* Both payment contracts are asked, the current one first. The invoice
        counts where it was recorded FOR THIS MERCHANT: the same id taken by
        someone else in the other contract must not hide it. */
-    let sale = null, saleHub = cfg.pay;
+    let sale = null, saleHub = cfg.pay, silent = null;
     for (const hub of [cfg.pay, cfg.payOld].filter(Boolean)){
       let one = null;
       try{
-        const raw = await rpc(cfg.rpcs, 'eth_call',
-          [{ to: hub, data: SALE_OF_SELECTOR + h.slice(2) }, hex(safe)]);
+        const raw = await rpc(cfg.nodes.call, 'eth_call',
+          [{ to: hub, data: SALE_OF_SELECTOR + h.slice(2) }, hex(safe)], isSale);
         if (raw && raw.length >= 2 + 64 * 7){
           one = { merchant: addrAt(raw, 0), amount: BigInt(word(raw, 1)),
                   buyer: addrAt(raw, 2), refunded: BigInt(word(raw, 3)),
                   token: addrAt(raw, 4) };
         }
-      } catch(e){ one = null; }     // the old contract cannot do this
+      } catch(e){
+        one = null;               // "revert": the first version of the contract cannot do this
+        if (hub === cfg.pay && !/revert/i.test(String(e && e.message))) silent = e;
+      }
       if (!one) continue;
       if (!sale){ sale = one; saleHub = hub; }
       if (one.merchant.toLowerCase() === m.toLowerCase()){ sale = one; saleHub = hub; break; }
@@ -440,7 +419,9 @@ async function checkStatus({ request, env }){
       if (direct) return json(Object.assign(direct, { uncertain: true }));
     }
 
-    if (sale){
+    /* The current contract did not answer: whatever the previous one says, "not
+       paid" would be a guess. Only the log can still settle it. */
+    if (sale && !(silent && noSale)){
       if (sale.merchant === '0x' + '0'.repeat(40)) return json({ paid: false });
       /* Someone else's invoice with the same id is not our payment. */
       if (sale.merchant.toLowerCase() !== m.toLowerCase()) return json({ paid: false });
@@ -489,10 +470,14 @@ async function checkStatus({ request, env }){
        answer says so honestly. */
     const to = safe;
     const from = Math.max(0, to - cfg.lookback);
-    const logs = await getLogs(cfg, { address: cfg.pay, topics: [PAID_TOPIC, pad(m)] }, from, to);
+    const logs = await getLogs(cfg, { address: cfg.pay, topics: [PAID_TOPIC, pad(m)] }, from, to,
+      got => got.some(l => word(l.data, 3).toLowerCase() === h));
 
     for (const l of (logs || [])){
       if (word(l.data, 3).toLowerCase() !== h) continue;
+      /* The log is the only proof here, and a spare node may have given it: the
+         receipt of that very transaction must say the same (_nodes.js, Trust). */
+      if (silent && !await inReceipt(cfg, l)) throw silent;
       const toMerchant = BigInt(word(l.data, 0));
       const fee = BigInt(word(l.data, 1));
       const token = '0x' + l.topics[3].slice(-40);
@@ -521,11 +506,14 @@ async function checkStatus({ request, env }){
       });
     }
 
+    if (silent) throw silent;
     return json({ paid: false, shallow: true });
   } catch(e){
     /* A silent node is NOT "not paid". Saying that to someone who has just paid
-       means sending them to pay a second time. */
-    return json({ error: String(e && e.message || e), paid: false, unknown: true }, 502);
+       means sending them to pay a second time.
+       503, never 502 or 504: Cloudflare replaces the body of those two with a
+       page of its own, and "unknown" would reach nobody (23 December 2026). */
+    return json({ error: String(e && e.message || e), paid: false, unknown: true }, 503);
   }
 }
 

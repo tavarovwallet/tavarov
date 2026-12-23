@@ -166,7 +166,7 @@ await page.route('**/api/till', async route => {
 });
 await page.route('**/api/status?**', route => {
   const q = Object.fromEntries(new URL(route.request().url()).searchParams);
-  route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ paid: q.net === paidNet && q.c === 'USD' }) });
+  route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ paid: q.net === paidNet && q.c === 'USD', source: 'sale', toMerchant: '4950000', fee: '50000', decimals: 6, currency: 'USDC' }) });
 });
 const me = await page.evaluate(() => ({ evm: wallet.evm.address, sol: wallet.solana.address }));
 await page.evaluate(() => { setTab('pay'); setPayMode('kassa'); });

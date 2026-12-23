@@ -3,8 +3,8 @@
    Узлы и хранилище поддельные, как в t52; один из узлов умеет врать. */
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const E = require('/home/claude/apk/www/lib/ethers.umd.min.js');
-const { onRequestGet, onRequestPost, onRequestOptions } = await import('/home/claude/apk/functions/api/till.js');
+const E = require('../www/lib/ethers.umd.min.js');
+const { onRequestGet, onRequestPost, onRequestOptions } = await import('../functions/api/till.js');
 
 let ok = 0, bad = 0;
 const t = (имя, условие, детали = '') => {

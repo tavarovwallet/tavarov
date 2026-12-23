@@ -117,7 +117,7 @@ export async function onRequestGet({ request, env, fetchImpl }){
   if (!okAddr(net, a)) return json({ error: 'bad wallet address for this network' }, 400);
   let ids;
   try{ ids = await onramperIds(env, fetchImpl); }
-  catch(e){ return json({ error: 'onramper is unavailable' }, 502); }
+  catch(e){ return json({ error: 'onramper is unavailable' }, 503); }
   const mine = Object.keys(COINS[net]).filter(s => ids[net + ':' + s]);
   if (!ids[net + ':' + c]) return json({ error: 'onramper does not sell this coin' }, 404);
   const fields = {

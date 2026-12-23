@@ -14,7 +14,8 @@ const MOD = fx.payload.function.split('::')[0];
 
 const map = new Map();
 const KV = { async get(k){ const v = map.get(k); return v === undefined ? null : v; }, async put(k, v){ map.set(k, v); }, async delete(k){ map.delete(k); } };
-const envOff = { TILL: KV, V1_NO_THROTTLE: 1, TG_BOT_TOKEN: '8123456789:AAH_test_token_not_real_000000000000' };
+const { newDB } = await import('./payment-db.mjs');      // счета и очереди с октября лежат в D1
+const envOff = { TILL: KV, PAYMENTS_DB: newDB(), V1_NO_THROTTLE: 1, TG_BOT_TOKEN: '8123456789:AAH_test_token_not_real_000000000000' };
 const env = Object.assign({}, envOff, { TAVAROV_APT_MODULE: MOD });
 const sent = [];
 globalThis.fetch = async (url, init) => {
@@ -63,7 +64,7 @@ ok('Petra and OKX buttons under the invoice', bs.some(b => /Petra/.test(b.text) 
 const recKey = [...map.keys()].find(k => /^v1:inv:/.test(k) && JSON.parse(map.get(k)).net === 'aptos');
 const rec = recKey && JSON.parse(map.get(recKey));
 ok('invoice record: Aptos merchant address, 25 USDT', rec && rec.am === AW && rec.a === '25' && rec.c === 'USDT', JSON.stringify(rec).slice(0, 160));
-ok('it waits in the timer queue', JSON.parse(map.get('v1:solq') || '[]').some(e => e.h === rec.h));
+ok('it waits in the timer queue', env.PAYMENTS_DB.pending().some(e => e.h === rec.h));
 ok('explorer link for Aptos', TG.txUrl('aptos', '0xabc') === 'https://explorer.aptoslabs.com/txn/0xabc?network=mainnet');
 
 // module switched off again later: the bot falls back to BNB, never a dead invoice

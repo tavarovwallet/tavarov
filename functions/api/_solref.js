@@ -115,7 +115,7 @@ export async function bindPartner(env, b){
   if (!SOL.isAddress(rs || '')) return { error: 'partner has no Solana address yet', status: 409 };
   if (rs === m) return { error: 'cannot refer yourself', status: 400 };
   let sold;
-  try{ sold = await soldViaKassa(env, m); } catch(e){ return { error: 'network is not answering, try again', status: 502 }; }
+  try{ sold = await soldViaKassa(env, m); } catch(e){ return { error: 'network is not answering, try again', status: 503 }; }
   if (sold) return { error: 'already selling', status: 409 };
   const now = Math.floor(Date.now() / 1000);
   const rec = { r: r.toLowerCase(), rs, until: now + SOL_REF_PERIOD, ts: now };

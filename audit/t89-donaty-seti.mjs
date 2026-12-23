@@ -82,7 +82,9 @@ ok('0x-адрес в Solana — отказ', r.status === 400);
 r = await post({ net: 'solana', to: AUTHOR, h: hx(1), nick: 'Ваня', msg: 'Спасибо за стрим' });
 ok('сообщение принято', r.status === 200 && r.body.ok, JSON.stringify(r.body));
 ok('ждущий ключ — с адресом как есть, без строчных', map.has('donp:solana:' + AUTHOR + ':' + (await id(hx(1)))));
-const q0 = JSON.parse(map.get('donsolq').body);
+/* Очередь донатов Solana с октября — в D1. */
+const queue = () => env.PAYMENTS_DB.sql.prepare("SELECT id AS h, payload FROM pay_jobs WHERE kind='don'").all().map(r => ({ ...JSON.parse(r.payload), h: r.h }));
+const q0 = queue();
 const h1id = await id(hx(1));
 ok('счёт лёг в очередь Solana', q0.length === 1 && q0[0].to === AUTHOR && q0[0].h === h1id, JSON.stringify(q0));
 r = await get('net=solana&to=' + AUTHOR + '&h=' + await id(hx(1)));
@@ -120,9 +122,9 @@ ok('деньги ушли другому — не донат этому авто
 // ---- таймер ----
 r = await post({ net: 'solana', to: AUTHOR, h: hx(5), nick: 'Kate', msg: 'из таймера' });
 await pay(await id(hx(5)), 2_970_000, 30_000, USDT);
-const before = JSON.parse(map.get('donsolq').body).length;
+const before = queue().length;
 const cr = await DON.promoteSolDonations(env);
-ok('таймер подтвердил донат и почистил очередь', cr && cr.promoted >= 1 && JSON.parse(map.get('donsolq').body).length < before, JSON.stringify(cr));
+ok('таймер подтвердил донат и почистил очередь', cr && cr.promoted >= 1 && queue().length < before, JSON.stringify(cr));
 r = await get('net=solana&to=' + AUTHOR);
 ok('в списке автора — два доната, новые сверху', r.body.items.length === 2 && r.body.items[0].msg === 'из таймера' && r.body.items[0].cur === 'USDT' && r.body.items[0].amount === '3', JSON.stringify(r.body.items.map(i => i.amount + i.cur)));
 const cr2 = await DON.promoteSolDonations(env);
@@ -177,7 +179,7 @@ ok('Ethereum: сообщение принято', r.status === 200, JSON.stringi
 evmSales[await id(hx(20))] = { merchant: STREAMER, amount: 2_000_000n, token: ETH_USDC };
 r = await get('net=eth&to=' + STREAMER + '&h=' + await id(hx(20)));
 ok('Ethereum: оплата через контракт v3 — донат 2 USDC (6 знаков)', r.body.item && r.body.item.amount === '2' && r.body.item.cur === 'USDC', JSON.stringify(r.body));
-ok('Ethereum: ключ — адрес строчными', map.has('donidx:eth:' + STREAMER.toLowerCase()));
+ok('Ethereum: ключ — адрес строчными', env.PAYMENTS_DB.sql.prepare('SELECT recipient FROM pay_donations').all().some(r => r.recipient.endsWith(STREAMER.toLowerCase())));
 r = await get('net=bnb&to=' + STREAMER + '&h=' + await id(hx(20)));
 ok('тот же счёт в другой сети не отдаём', r.body.item === null);
 r = await post({ net: 'base', to: STREAMER, h: hx(21), msg: 'base' });

@@ -8,16 +8,16 @@
 import { newDB } from './payment-db.mjs';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const E = require('/home/claude/apk/www/lib/ethers.umd.min.js');
-const DON = await import('/home/claude/apk/functions/api/donate.js');
-const API = await import('/home/claude/apk/functions/api/v1/[[path]].js');
+const E = require('../www/lib/ethers.umd.min.js');
+const DON = await import('../functions/api/donate.js');
+const API = await import('../functions/api/v1/[[path]].js');
 
 let ok = 0, bad = 0;
 const t = (n, c, d = '') => { if (c){ ok++; console.log('OK   ' + n + (d ? '  [' + d + ']' : '')); } else { bad++; console.log('ПРОВАЛ ' + n + (d ? '  [' + d + ']' : '')); } };
 
 let puts = 0;
 const map = new Map();
-const env = { V1_NO_THROTTLE: 1, PAYMENTS_DB: newDB(), TILL: {
+const env = { V1_NO_THROTTLE: 1, CRON_SECRET: 'c', PAYMENTS_DB: newDB(), TILL: {
   async get(k){ const v = map.get(k); return v ? v.body : null; },
   async put(k, body, o){ puts++; map.set(k, { body, metadata: o && o.metadata ? JSON.parse(JSON.stringify(o.metadata)) : null }); },
   async delete(k){ map.delete(k); },
@@ -151,7 +151,7 @@ t('узлу — не больше 20 тысяч блоков за вопрос',
       return { ok: true, json: async () => ({ jsonrpc: '2.0', id: 1, error: { code: -32000, message: 'Archive requests require a personal token' } }) };
     return realFetch(url, init);
   };
-  const store = await import('/home/claude/apk/functions/api/_payment-store.js');
+  const store = await import('../functions/api/_payment-store.js');
   const cents = d => (BigInt(Math.round(d * 100)) * 10n ** 16n).toString(), db = await store.database(env);
   const tip = (d, n) => db.prepare('INSERT INTO pay_donations(recipient,h,stamp,meta) VALUES(?,?,?,?)')
       .bind('donidx:bnb:' + A, '0x' + String(n).repeat(64).slice(0, 64), Date.now(), JSON.stringify({ h: '0x' + String(n).repeat(64).slice(0, 64), ts: Date.now(), s: 'USDT', d: 18, a: cents(d) })).run();
@@ -182,8 +182,9 @@ t('у другого автора страницы нет', (await get('to=0x' +
 
 // ---------- итоги по часам ----------
 async function donation(nick, dollars, token){
-  const h = '0x' + [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, '0')).join('');
-  await post({ to: A, h, nick, msg: 'спасибо' });
+  /* Номер доната с 7 октября 2026 выдаёт сервер по nonce страницы. */
+  const nonce = '0x' + [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, '0')).join('');
+  const h = (await post({ to: A, nonce, nick, msg: 'спасибо' })).j.h;
   sales[h] = { m: A, a: BigInt(Math.round(dollars * 100)) * 10n ** 16n, t: token };
   return h;
 }
@@ -191,9 +192,8 @@ const h1 = await donation('Ваня', 5, USDT);
 const h2 = await donation('Kate', 20, USDC);
 await get('to=' + A + '&h=' + h1);
 await get('to=' + A + '&h=' + h2);
-/* Тот же донат подтвердили дважды разом (две записи с одним номером). */
-const dupKey = [...map.keys()].find(k => k.startsWith('don:bnb:' + A) && k.endsWith(h1.slice(2).toLowerCase()));
-map.set(dupKey.replace(/:(\d{10}):/, (m, d) => ':' + String(Number(d) - 1).padStart(10, '0') + ':'), map.get(dupKey));
+/* Тот же донат подтверждают дважды разом: в базе он всё равно один. */
+await Promise.all([get('to=' + A + '&h=' + h1), get('to=' + A + '&h=' + h1)]);
 r = await get('to=' + A + '&stats=1');
 const sum = Object.values(r.j.stats.hours).reduce((a, b) => a + b, 0);
 t('ИТОГИ: 25 $ в двух донатах, двойная запись не удвоила', sum === 2500 && r.j.stats.count === 2, JSON.stringify(r.j.stats));
@@ -205,7 +205,7 @@ const h3 = await donation('Ночной зритель', 3, USDT);
 block += 5;
 payLog(A, 3, USDT, h3);
 block += 20;
-const cr = await API.handle(new Request('https://wallet.tavarov.com/api/v1/cron', { method: 'POST' }), env);
+const cr = await API.handle(new Request('https://wallet.tavarov.com/api/v1/cron', { method: 'POST', headers: { authorization: 'Bearer c' } }), env);
 const cj = await cr.json();
 t('ТАЙМЕР API ПОДТВЕРДИЛ ДОНАТ, ХОТЯ НИКТО НЕ ОТКРЫВАЛ НИ ПРИЛОЖЕНИЕ, НИ OBS', cj.donations === 1, JSON.stringify(cj));
 r = await get('to=' + A + '&h=' + h3);

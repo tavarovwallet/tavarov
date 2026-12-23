@@ -21,11 +21,11 @@
      GET  /api/solname?evm=0x…   → { sol: "…" } или { sol: null }
      POST /api/solname  { evm, sol, ts, sigEvm, sigSol } → { ok: true } */
 
-import { messageHash, recoverAddress } from './_crypto.js';
+import { messageHash } from './_crypto.js';
 import { overLimit, tooMany } from './_limit.js';
 import { SOL, isSolWallet } from './_sol.js';
+import { nodesFor, signerOf } from './_nodes.js';
 
-const RPCS = ['https://bsc-rpc.publicnode.com', 'https://bsc-dataseed.binance.org', 'https://bsc-dataseed1.bnbchain.org'];
 const CLOCK_SLACK = 600;           // подпись годится 10 минут
 const MAX_BODY = 2048;
 const key = evm => 'solname:' + evm.toLowerCase();
@@ -39,35 +39,6 @@ const json = (obj, status = 200) => new Response(JSON.stringify(obj), {
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store',
                      'access-control-allow-origin': '*' } });
 
-function makeRpc(urls){
-  return async (method, params) => {
-    let last = null;
-    for (const url of urls){
-      try{
-        const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
-        if (!r.ok){ last = 'node answered ' + r.status; continue; }
-        const d = await r.json();
-        if (d.error){ last = d.error.message || 'node error'; continue; }
-        if (d.result !== undefined && d.result !== null) return d.result;
-      } catch(e){ last = String(e && e.message || e); }
-    }
-    throw new Error(last || 'no node answered');
-  };
-}
-/* Подпись EVM проверяет узел сети (ecrecover), а узел чужой — поэтому, как в
-   кассе, нужен одинаковый ответ двух разных узлов. */
-async function recoverByQuorum(urls, hash, sig){
-  const answers = [];
-  for (const u of urls){
-    try{ answers.push(await recoverAddress(makeRpc([u]), hash, sig)); } catch(e){}
-    if (answers.length >= 2) break;
-  }
-  if (!answers.length) throw new Error('no node answered');
-  if (urls.length >= 2 && answers.length < 2) throw new Error('only one node answered');
-  if (answers.some(a => a !== answers[0])) return null;
-  return answers[0];
-}
 async function edVerify(addr, sigB58, text){
   if (typeof sigB58 !== 'string' || !/^[1-9A-HJ-NP-Za-km-z]{60,100}$/.test(sigB58)) return false;
   let sig; try{ sig = SOL.b58dec(sigB58, 64); } catch(e){ return false; }
@@ -114,8 +85,8 @@ export async function onRequestPost({ request, env }){
   const msg = linkText(evm, sol, ts);
   if (!(await edVerify(sol, b.sigSol, msg))) return json({ error: 'solana signature does not match' }, 403);
   let signer = null;
-  try{ signer = await recoverByQuorum((env && env.TAVAROV_RPC) ? [env.TAVAROV_RPC] : RPCS, messageHash(msg), b.sigEvm); }
-  catch(e){ return json({ error: 'network is not answering, try again' }, 502); }
+  try{ signer = await signerOf(nodesFor('bnb', env), messageHash(msg), b.sigEvm); }
+  catch(e){ return json({ error: 'network is not answering, try again' }, 503); }
   if (!signer || signer.toLowerCase() !== evm.toLowerCase()) return json({ error: 'wallet signature does not match' }, 403);
 
   /* Та же связка уже лежит — не тратим запись (их в сутки около тысячи на всех).

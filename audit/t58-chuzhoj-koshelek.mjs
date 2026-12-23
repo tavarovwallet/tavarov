@@ -202,6 +202,19 @@ ok('и шторка убралась', !(await видно(page, '#wSheet')));
 оплачено = false;
 await ctx.close();
 
+/* Счёт от магазина. Покупатель может закрыть страницу, как только кошелёк
+   ответил, — сервер должен узнать об оплате ещё до «Оплачено». */
+{
+  const { ctx, page } = await freshPage();
+  const checks = []; page.on('request', r => { if (/\/api\/v1\/invoices\/.+\/check$/.test(r.url())) checks.push(r.method() + ' ' + r.url().split('/').at(-2)); });
+  await page.goto('http://localhost:' + PORT + '/pay#p=' + b64(Object.assign({}, invoice, { api: 1 }))); await page.waitForTimeout(400);
+  await page.click('#openOther'); await page.waitForTimeout(200);
+  await page.click('#wFound .wrow:nth-child(1)');
+  await page.waitForFunction(() => /Оплата отправлена/.test(document.getElementById('wErr').textContent), null, { timeout: 15000 }).catch(()=>{});
+  ok('СЧЁТ МАГАЗИНА: деньги ушли — сервер узнал сразу, один раз и про этот счёт', checks.length === 1 && checks[0] === 'POST ' + INVOICE, JSON.stringify(checks));
+  await ctx.close();
+}
+
 // ======================= отказы — по-человечески =======================
 async function попытка(behaviour){
   const { ctx, page } = await freshPage();

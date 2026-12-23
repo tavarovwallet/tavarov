@@ -1,9 +1,9 @@
 /* Сервер Solana (1 октября 2026): Solana Pay, «оплачено ли», запасной узел. */
 import { toRaw } from './solraw.mjs';
-const SP = await import('/home/claude/apk/functions/api/solpay.js');
-const ST = await import('/home/claude/apk/functions/api/status.js');
-const RP = await import('/home/claude/apk/functions/api/solrpc.js');
-const { SOL } = await import('/home/claude/apk/functions/api/_sol.js');
+const SP = await import('../functions/api/solpay.js');
+const ST = await import('../functions/api/status.js');
+const RP = await import('../functions/api/solrpc.js');
+const { SOL } = await import('../functions/api/_sol.js');
 let okN = 0, badN = 0;
 const ok = (n, c, d) => { if (c) okN++; else badN++; console.log((c ? 'OK   ' : 'ПРОВАЛ ') + n + (d !== undefined ? '  [' + String(d).slice(0, 150) + ']' : '')); };
 const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', TREASURY = 'Ew2cTsGyPv7pmn6CyLzV1X1K8A6nBWvJvmkvMY1sM4KU';

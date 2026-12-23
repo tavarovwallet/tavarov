@@ -27,11 +27,16 @@ const USDT = '0x55d398326f99059ff775485246999027b3197955';
 const PAID = '0x5862fc5c885dd22d0d12c28144427d16ae076a4ce245f7525c310fcc15d08861';
 const w = v => BigInt(v).toString(16).padStart(64, '0');
 const wa = a => a.toLowerCase().replace(/^0x/, '').padStart(64, '0');
-const H = n => '0x' + String(n).padStart(4, '0').repeat(16);
+/* С 7 октября 2026 номер доната выдаёт сервер: страница шлёт nonce, номер в
+   сети — SHA-256('tavarov-donate:' + nonce). */
+const { createHash } = await import('node:crypto');
+const nonces = {};
+const H = n => { const nonce = '0x' + String(n).padStart(4, '0').repeat(16), h = '0x' + createHash('sha256').update('tavarov-donate:' + nonce).digest('hex'); nonces[h] = nonce; return h; };
 
 /* ---------- сторона сервера: хранилище и узел для donate.js ---------- */
 const map = new Map();
-const env = { TILL: {
+const { newDB } = await import('./payment-db.mjs');      // донаты с октября лежат в D1
+const env = { PAYMENTS_DB: newDB(), TILL: {
   async get(k){ const v = map.get(k); return v ? v.body : null; },
   async put(k, body, o){ map.set(k, { body, metadata: o && o.metadata ? JSON.parse(JSON.stringify(o.metadata)) : null }); },
   async delete(k){ map.delete(k); },
@@ -49,7 +54,7 @@ globalThis.fetch = async (url, init) => {
 };
 const postMsg = async (h, nick, msg) => {
   const r = await DON.onRequestPost({ env, request: new Request('https://wallet.tavarov.com/api/donate', { method: 'POST',
-    headers: { 'content-type': 'application/json' }, body: JSON.stringify({ to: STREAMER, h, nick, msg }) }) });
+    headers: { 'content-type': 'application/json' }, body: JSON.stringify({ to: STREAMER, nonce: nonces[h], nick, msg }) }) });
   return r.status;
 };
 

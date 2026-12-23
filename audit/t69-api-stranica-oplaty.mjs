@@ -19,7 +19,8 @@ const ok = (n, c, d) => { if (c) okN++; else badN++;
 
 /* ключ и счёт — настоящим сервером API */
 const map = new Map();
-const env = { TILL: { async get(k){ return map.get(k) || null; }, async put(k, v){ map.set(k, v); }, async delete(k){ map.delete(k); } } };
+const { newDB } = await import('./payment-db.mjs');      // счета и очереди с октября лежат в D1
+const env = { PAYMENTS_DB: newDB(), TILL: { async get(k){ return map.get(k) || null; }, async put(k, v){ map.set(k, v); }, async delete(k){ map.delete(k); } } };
 const W = '0x73bbcd23735257660a9f6be57d057dc4a2abf432';
 map.set('v1:key:' + (await (async () => {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('tp_live_' + 'Q'.repeat(43)));

@@ -11,7 +11,8 @@ const R = reporter();
 const { browser, page, errors } = await boot({ role: 'author', rpc: 'http://localhost:8566' });
 
 const map = new Map();
-const env = { V1_NO_THROTTLE: '1', TILL: {
+const { newDB } = await import('./payment-db.mjs');      // счета и очереди с октября лежат в D1
+const env = { V1_NO_THROTTLE: '1', PAYMENTS_DB: newDB(), TILL: {
   async get(k){ const v = map.get(k); return v ? v.body : null; },
   async put(k, body){ map.set(k, { body }); },
   async delete(k){ map.delete(k); },

@@ -119,10 +119,10 @@ export async function onRequestGet({ request, env, fetchImpl }){
     if (r.status === 401) r = await session(await partnerToken(env, f, true));   // токен отозван — один раз берём новый
     const j = await r.json().catch(() => null);
     const url = j && j.data && j.data.widgetUrl;
-    if (!r.ok || typeof url !== 'string' || !/^https:\/\/global(-stg)?\.transak\.com\/?\?/.test(url)) return json(request, { error: 'transak refused', status: r.status }, 502);
+    if (!r.ok || typeof url !== 'string' || !/^https:\/\/global(-stg)?\.transak\.com\/?\?/.test(url)) return json(request, { error: 'transak refused', status: r.status }, 503);
     return json(request, { url });
   } catch(e){
-    return json(request, { error: 'transak is unavailable' }, 502);
+    return json(request, { error: 'transak is unavailable' }, 503);
   }
 }
 

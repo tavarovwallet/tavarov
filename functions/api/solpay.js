@@ -65,6 +65,6 @@ export async function onRequestPost({ request, env }){
     const label = (q.name || 'Tavarov Pay') + ' — ' + q.a + ' ' + q.c + (q.item ? ' · ' + q.item : '');
     return json({ transaction: btoa(b), message: label.slice(0, 120) });
   } catch(e){
-    return json({ error: 'could not build the payment: ' + String(e && e.message || e).slice(0, 120) }, 502);
+    return json({ error: 'could not build the payment: ' + String(e && e.message || e).slice(0, 120) }, 503);
   }
 }

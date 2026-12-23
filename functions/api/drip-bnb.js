@@ -159,11 +159,11 @@ export async function onRequestPost({ request, env }, deps){
       } catch(e){
         if (attempt === 0 && /nonce|underpriced|already known/i.test(String(e.message))) continue;
         if (/insufficient funds/i.test(String(e.message))) return reply({ error: 'drip has no BNB' }, 503);
-        return reply({ error: String(e.message).slice(0, 160) }, 502);
+        return reply({ error: String(e.message).slice(0, 160) }, 503);
       }
     }
-    return reply({ error: 'could not send' }, 502);
+    return reply({ error: 'could not send' }, 503);
   } catch(e){
-    return reply({ error: String(e && e.message || e).slice(0, 160) }, 502);
+    return reply({ error: String(e && e.message || e).slice(0, 160) }, 503);
   }
 }

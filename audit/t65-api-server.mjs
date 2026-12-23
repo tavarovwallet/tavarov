@@ -11,8 +11,8 @@
 import { createRequire } from 'node:module';
 import crypto from 'node:crypto';
 const require = createRequire(import.meta.url);
-const E = require('/home/claude/apk/www/lib/ethers.umd.min.js');
-const API = await import('/home/claude/apk/functions/api/v1/[[path]].js');
+const E = require('../www/lib/ethers.umd.min.js');
+const API = await import('../functions/api/v1/[[path]].js');
 
 let ok = 0, bad = 0;
 const t = (имя, условие, детали = '') => {
@@ -37,7 +37,9 @@ function makeKV(){
 }
 /* Таймер (/cron) с октября 2026 — только с секретом в Authorization. */
 const CRON = 'cron-secret-for-tests';
-const env = { TILL: makeKV(), V1_NO_THROTTLE: 1, CRON_SECRET: CRON };
+const { newDB } = await import('./payment-db.mjs');      // счета и очереди с октября лежат в D1
+const env = { TILL: makeKV(), PAYMENTS_DB: newDB(), V1_NO_THROTTLE: 1, CRON_SECRET: CRON };
+const waiting = () => env.PAYMENTS_DB.sql.prepare("SELECT id AS h FROM pay_jobs WHERE kind='retry'").all();
 
 /* ---------- сеть ---------- */
 const V3 = '0x1fc681fa250a17e66b57b7150f2eed4e71d1ca35';
@@ -64,6 +66,7 @@ globalThis.fetch = async (url, init) => {
   const req = JSON.parse(init.body);
   let result = '0x';
   if (req.method === 'eth_blockNumber') result = '0x' + block.toString(16);
+  else if (req.method === 'eth_getBlockByNumber') result = { timestamp: '0x' + now().toString(16) };
   else if (req.method === 'eth_getLogs'){
     const f = req.params[0];
     const from = parseInt(f.fromBlock, 16), to = parseInt(f.toBlock, 16);
@@ -287,7 +290,7 @@ block += 5;
 r = await call('GET', '/invoices/' + inv1.id, undefined, L);
 t('ОПЛАЧЕНО: статус paid', r.j.status === 'paid', r.j.status);
 t('ЧТЕНИЕ СТАТУСА МАГАЗИНОМ ВЕБХУК НЕ ШЛЁТ (иначе обработчик вебхука, спросив статус, запустил бы следующий)', hooks.length === 0);
-t('но ставит счёт в очередь таймеру', JSON.parse(await env.TILL.get('v1:q')).some(e => e.h === inv1.id));
+t('но ставит счёт в очередь таймеру', waiting().some(e => e.h === inv1.id));
 puts = 0;
 await call('GET', '/invoices/' + inv1.id, undefined, L);
 t('повторное чтение очередь заново не пишет', puts === 0, 'записей: ' + puts);
@@ -326,7 +329,7 @@ block += 5;
 r = await call('POST', '/invoices/' + inv3.id + '/check', {});
 t('проверка со страницы оплаты — только статус, без подробностей', r.status === 200 && r.j.status === 'paid' && !('payment' in r.j) && !('merchant' in r.j));
 t('магазин ответил 500 — попытка записана', hooks.length === 1);
-let q = JSON.parse(await env.TILL.get('v1:q'));
+let q = waiting();
 t('и счёт встал в очередь повторов', q.some(e => e.h === inv3.id));
 hooks.length = 0;
 hookCode = 200;
@@ -335,8 +338,8 @@ t('до срока повтор не шлём', hooks.length === 0);
 shift += 70;
 block += 100;
 r = await call('POST', '/cron', {}, 'Bearer ' + CRON);
-t('ПОВТОР ЧЕРЕЗ МИНУТУ — ДОШЁЛ, и ровно один раз', hooks.length === 1 && r.j.retried + r.j.delivered === 1, JSON.stringify(r.j));
-q = JSON.parse(await env.TILL.get('v1:q') || '[]');
+t('ПОВТОР ЧЕРЕЗ МИНУТУ — ДОШЁЛ, и ровно один раз', hooks.length === 1 && r.j.delivered === 1, JSON.stringify(r.j));
+q = waiting();
 t('очередь очищена', !q.some(e => e.h === inv3.id));
 hooks.length = 0;
 

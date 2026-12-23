@@ -6,15 +6,16 @@
    MetaMask» (EVM) или «Phantom / Solflare» (Solana), ведущие на эту же
    оплату в браузере кошелька; встроенный режим помнит сеть; уведомление
    «оплачено» ведёт в обозреватель своей сети. */
-const BOT = await import('/home/claude/apk/functions/api/tg/[[path]].js');
-const TG = await import('/home/claude/apk/functions/api/_tg.js');
-const { SOL } = await import('/home/claude/apk/functions/api/_sol.js');
+const BOT = await import('../functions/api/tg/[[path]].js');
+const TG = await import('../functions/api/_tg.js');
+const { SOL } = await import('../functions/api/_sol.js');
 let okN = 0, badN = 0;
 const ok = (n, c, d) => { if (c) okN++; else badN++; console.log((c ? 'OK   ' : 'ПРОВАЛ ') + n + (d !== undefined && d !== '' ? '  [' + String(d).slice(0, 240) + ']' : '')); };
 
 const map = new Map();
 const KV = { async get(k){ const v = map.get(k); return v === undefined ? null : v; }, async put(k, v){ map.set(k, v); }, async delete(k){ map.delete(k); } };
-const env = { TILL: KV, V1_NO_THROTTLE: 1, TG_BOT_TOKEN: '8123456789:AAH_test_token_not_real_000000000000' };
+const { newDB } = await import('./payment-db.mjs');      // счета и очереди с октября лежат в D1
+const env = { TILL: KV, PAYMENTS_DB: newDB(), V1_NO_THROTTLE: 1, TG_BOT_TOKEN: '8123456789:AAH_test_token_not_real_000000000000' };
 const sent = [];
 globalThis.fetch = async (url, init) => {
   const u = String(url);
@@ -73,7 +74,7 @@ await msg('10 кофе');
 hs = user().list;
 rec = JSON.parse(map.get('v1:inv:' + hs[0]));
 ok('СЧЁТ В SOLANA: адрес Solana, USDT', rec.net === 'solana' && rec.sm === SOLW && rec.c === 'USDT' && rec.a === '10', JSON.stringify({ net: rec.net, sm: rec.sm, c: rec.c }));
-const solq = JSON.parse(map.get('v1:solq') || '[]');
+const solq = env.PAYMENTS_DB.pending();
 ok('счёт Solana — в очереди таймера (иначе «Оплачено» не придёт)', solq.some(e => e.h === rec.h));
 m = last().body;
 const ph = m.reply_markup.inline_keyboard.flat().find(b => /Phantom/.test(b.text)), sf = m.reply_markup.inline_keyboard.flat().find(b => /Solflare/.test(b.text));

@@ -21,7 +21,8 @@ const ok = (n, c, d) => { if (c) okN++; else badN++;
 
 /* ---------- хранилище и сеть для сервера API ---------- */
 const map = new Map();
-const env = { TILL: {
+const { newDB } = await import('./payment-db.mjs');      // счета и очереди с октября лежат в D1
+const env = { PAYMENTS_DB: newDB(), TILL: {
   async get(k){ return map.has(k) ? map.get(k) : null; },
   async put(k, v){ map.set(k, v); }, async delete(k){ map.delete(k); } }, V1_NO_THROTTLE: 1 };
 const hooks = [];

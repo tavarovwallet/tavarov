@@ -10,9 +10,9 @@
    не её, а свою часть: как мы складываем вопрос и как читаем ответ. */
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const E = require('/home/claude/apk/www/lib/ethers.umd.min.js');
+const E = require('../www/lib/ethers.umd.min.js');
 
-const { onRequestGet, onRequestPost } = await import('/home/claude/apk/functions/api/till.js');
+const { onRequestGet, onRequestPost } = await import('../functions/api/till.js');
 
 let ok = 0, bad = 0;
 const t = (имя, условие, детали = '') => {

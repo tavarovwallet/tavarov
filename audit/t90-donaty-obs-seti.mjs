@@ -102,6 +102,9 @@ async function fresh(opts = {}){
   page.on('pageerror', e => errors.push(e.message));
   return { ctx, page };
 }
+/* Номер доната с 7 октября 2026 выдаёт сервер по nonce страницы. */
+const { createHash } = await import('node:crypto');
+const idOf = async nonce => '0x' + createHash('sha256').update('tavarov-donate:' + nonce).digest('hex');
 const txt = (page, id) => page.evaluate(i => document.getElementById(i).textContent, id);
 
 // ======================= страница доната: Solana =======================
@@ -119,7 +122,7 @@ await page.fill('#nick', 'Ваня'); await page.fill('#msg', 'Привет из
 await Promise.all([page.waitForURL(/\/pay/), page.click('#go')]);
 const inv = JSON.parse(Buffer.from(decodeURIComponent(page.url().split('#p=')[1]), 'base64url').toString());
 ok('сообщение ушло до оплаты, сеть solana', posts.length === 1 && posts[0].net === 'solana' && posts[0].to === AUTHOR && posts[0].msg === 'Привет из Solana', JSON.stringify(posts[0]));
-ok('счёт на оплату: Solana, автор, 5 USDC, донат', inv.net === 'solana' && inv.m === AUTHOR && inv.a === '5' && inv.c === 'USDC' && inv.o === 'donate' && inv.h === posts[0].h, JSON.stringify(inv));
+ok('счёт на оплату: Solana, автор, 5 USDC, донат', inv.net === 'solana' && inv.m === AUTHOR && inv.a === '5' && inv.c === 'USDC' && inv.o === 'donate' && inv.h === await idOf(posts[0].nonce), JSON.stringify(inv));
 await page.waitForTimeout(800);
 ok('страница оплаты приняла счёт Solana', await page.evaluate(() => /solana:/i.test(document.body.innerHTML) || /Solana/.test(document.body.innerText)), (await page.evaluate(() => document.body.innerText)).slice(0, 200));
 await ctx.close();
@@ -147,9 +150,10 @@ await ctx.close();
 // ======================= экран OBS: Solana =======================
 ({ ctx, page } = await fresh({ obs: true, viewport: { width: 800, height: 400 } }));
 // старый донат до открытия экрана — не показываем
-await DON.onRequestPost({ env, request: new Request('https://x/api/donate', { method: 'POST', body: JSON.stringify({ net: 'solana', to: AUTHOR, h: '0x' + '0a'.repeat(32), nick: 'Old', msg: 'старый' }) }) });
-await pay('0x' + '0a'.repeat(32), 3);
-await DON.onRequestGet({ env, request: new Request('https://x/api/donate?net=solana&to=' + AUTHOR + '&h=0x' + '0a'.repeat(32)) });
+await DON.onRequestPost({ env, request: new Request('https://x/api/donate', { method: 'POST', body: JSON.stringify({ net: 'solana', to: AUTHOR, nonce: '0x' + '0a'.repeat(32), nick: 'Old', msg: 'старый' }) }) });
+const H1 = await idOf('0x' + '0a'.repeat(32));
+await pay(H1, 3);
+await DON.onRequestGet({ env, request: new Request('https://x/api/donate?net=solana&to=' + AUTHOR + '&h=' + H1) });
 await page.goto(B + '/alert?net=solana&to=' + AUTHOR); await page.waitForTimeout(5000);
 ok('старый донат при открытии не показан', !(await page.evaluate(() => document.getElementById('alert').classList.contains('show'))));
 ok('экран спрашивает счета USDC/USDT автора, а не журнал контракта', !nodesAsked.some(x => /eth_getLogs/.test(x)) && nodesAsked.some(x => /getSignaturesForAddress/.test(x)));
@@ -157,8 +161,8 @@ const rc0 = recentCalls;
 await page.waitForTimeout(4500);
 ok('без поступлений сервер не дёргаем', recentCalls === rc0, recentCalls - rc0);
 // новый донат: сообщение, оплата (до подтверждения сервером)
-const H2 = '0x' + '0b'.repeat(32);
-await DON.onRequestPost({ env, request: new Request('https://x/api/donate', { method: 'POST', body: JSON.stringify({ net: 'solana', to: AUTHOR, h: H2, nick: 'Kate', msg: 'gm <b>x</b>' }) }) });
+const H2 = await idOf('0x' + '0b'.repeat(32));
+await DON.onRequestPost({ env, request: new Request('https://x/api/donate', { method: 'POST', body: JSON.stringify({ net: 'solana', to: AUTHOR, nonce: '0x' + '0b'.repeat(32), nick: 'Kate', msg: 'gm <b>x</b>' }) }) });
 await pay(H2, 7);
 await page.waitForFunction(() => document.getElementById('alert').classList.contains('show'), null, { timeout: 15000 }).catch(() => {});
 ok('новый донат на экране', await page.evaluate(() => document.getElementById('alert').classList.contains('show')));

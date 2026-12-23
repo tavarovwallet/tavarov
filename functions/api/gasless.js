@@ -54,9 +54,9 @@ export async function onRequestPost({ request, env }){
       headers: { 'content-type': 'application/json', 'user-agent': 'NoN-Wallet/1.1 (+https://tavarov.com)' },
       body: JSON.stringify({ jsonrpc: '2.0', id: q.id === undefined ? 1 : q.id, method: q.method, params: q.params || [] }) });
     const text = await r.text();
-    return new Response(text, { status: r.ok ? 200 : 502,
+    return new Response(text, { status: r.ok ? 200 : 503,
       headers: Object.assign({ 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }, CORS) });
   } catch(e){
-    return reply({ jsonrpc: '2.0', id: q.id || null, error: { code: -32000, message: 'MegaFuel unreachable' } }, 502);
+    return reply({ jsonrpc: '2.0', id: q.id || null, error: { code: -32000, message: 'MegaFuel unreachable' } }, 503);
   }
 }

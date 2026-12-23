@@ -28,8 +28,9 @@
    счетов. Запись в хранилище — только когда что-то на самом деле
    изменилось. */
 
+import { nodesFor, rpc, readLogs, readWindow, asker, signerOf } from '../_nodes.js';
 import * as store from '../_payment-store.js';
-import { messageHash, recoverAddress, keccak256 } from '../_crypto.js';
+import { messageHash, keccak256 } from '../_crypto.js';
 import { promoteByHash, migrateDonIndex, promoteSolDonations } from '../donate.js';
 import { overLimit } from '../_limit.js';
 import { fxRate } from '../_fx.js';
@@ -45,16 +46,13 @@ import { APTNETS, aptCheckInvoice, isAptAddress, normAddr as aptNorm } from '../
 
 const NETS = {
   bnb: {
-    mode: 'live',
-    rpcs: ['https://bsc-rpc.publicnode.com', 'https://bsc-dataseed.binance.org',
-           'https://bsc-dataseed1.bnbchain.org'],
+    mode: 'live', catchUp: 4500,
     pay: '0x1Fc681FA250A17e66B57B7150F2EeD4e71D1Ca35',
     tokens: { USDT: { a: '0x55d398326f99059fF775485246999027B3197955', d: 18 },
               USDC: { a: '0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d', d: 18 } }
   },
   bnbTestnet: {
     mode: 'test',
-    rpcs: ['https://bsc-testnet-rpc.publicnode.com', 'https://data-seed-prebsc-1-s1.bnbchain.org:8545'],
     pay: '0x3A3Ba9776ea9c48AE6C69Ae6153d9bBc892ed6e6',
     tokens: { USDT: { a: '0xb4ac75E8CF7c768FFd9fAfeAF1bF77B48209524e', d: 6 } }
   },
@@ -67,14 +65,12 @@ const NETS = {
      scan — сколько блоков таймер читает за раз: больше пяти минут сети. */
   eth: {
     mode: 'live', conf: 3, txLookback: 300, scan: 400,
-    rpcs: ['https://ethereum-rpc.publicnode.com', 'https://eth.drpc.org'],
     pay: '0x5046399643c387d93e1467bad3fd7edf3fb459da',
     tokens: { USDT: { a: '0xdAC17F958D2ee523a2206206994597C13D831ec7', d: 6 },
               USDC: { a: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', d: 6 } }
   },
   base: {
-    mode: 'live', conf: 60, txLookback: 18000, logRange: 9000, scan: 2000, depth: 400000,
-    rpcs: ['https://base-rpc.publicnode.com', 'https://mainnet.base.org'],
+    mode: 'live', conf: 60, txLookback: 18000, logRange: 4500, scan: 2000, catchUp: 9000, depth: 400000,
     pay: '0x5046399643c387d93e1467bad3fd7edf3fb459da',
     tokens: { USDC: { a: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', d: 6 } }
   },
@@ -88,7 +84,6 @@ const NETS = {
      Донатов, кассы и партнёрского кабинета в X Layer нет — только счета. */
   xlayer: {
     mode: 'live', conf: 20, txLookback: 600, logRange: 100, scan: 400, depth: 86400, noDonations: true,
-    rpcs: ['https://rpc.xlayer.tech', 'https://xlayer.drpc.org', 'https://xlayerrpc.okx.com'],
     pay: '0x29a318431053127E2fBf3C0Ae9cbaF84Cb6Aa1D4',
     tokens: { USDT: { a: '0x779Ded0c9e1022225f8E0630b35a9b54bE713736', d: 6 },
               USDC: { a: '0xB6CEceAB302E2E4948951eE7843FC24E92933061', d: 6 } }
@@ -239,53 +234,24 @@ function netConfig(net, env){
   const base = NETS[net];
   const e = env || {};
   return { net, mode: base.mode,
-           rpcs: e.TAVAROV_RPC ? [e.TAVAROV_RPC] : base.rpcs,
+           nodes: nodesFor(net, e),
            pay: e.TAVAROV_PAY || base.pay,
            tokens: base.tokens,
            conf: base.conf || CONFIRMATIONS,
            txLookback: base.txLookback || TX_LOOKBACK,
            scan: base.scan || SCAN_BLOCKS,
            depth: base.depth || LOG_DEPTH,
+           catchUp: base.catchUp || 0,
            logRange: base.logRange || 0 };
 }
 
-async function rpc(urls, method, params){
-  const errs = [];
-  for (const url of urls){
-    const host = url.replace(/^https?:\/\//, '').split('/')[0];
-    try{
-      const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
-      if (!r.ok){ errs.push(host + ': answered ' + r.status); continue; }
-      const d = await r.json();
-      if (d.error){ errs.push(host + ': ' + (d.error.message || 'node error')); continue; }
-      if (d.result !== undefined && d.result !== null) return d.result;
-    } catch(e){ errs.push(host + ': ' + String(e && e.message || e)); }
-  }
-  throw new Error(errs.join(' | ') || 'no node answered');
-}
-
-/* Журнал контракта за блоки from…to. В сети без logRange — одним запросом,
-   как всегда. Где узлы режут промежуток (X Layer: не шире 100 блоков) —
-   кусками не шире logRange, от новых блоков к старым; stop(кусок) === true
-   прекращает поиск, когда нужное уже нашлось. Кусок, на который не ответил
-   ни один узел, — ошибка всего поиска: молча пропущенные блоки значили бы
-   пропущенную оплату. Результат — по возрастанию блоков, как от узла. */
-async function getLogsRange(cfg, filter, from, to, stop){
-  from = Math.max(0, from);
-  if (to < from) return [];
-  const span = cfg.logRange || 0;
-  if (!span)
-    return (await rpc(cfg.rpcs, 'eth_getLogs', [Object.assign({}, filter, { fromBlock: hex(from), toBlock: hex(to) })])) || [];
-  let out = [];
-  for (let hi = to; hi >= from; hi -= span){
-    const lo = Math.max(from, hi - span + 1);
-    const part = (await rpc(cfg.rpcs, 'eth_getLogs', [Object.assign({}, filter, { fromBlock: hex(lo), toBlock: hex(hi) })])) || [];
-    out = part.concat(out);
-    if (stop && part.length && stop(part)) break;
-  }
-  return out;
-}
+/* Журнал контракта за блоки from…to. Где узлы режут промежуток (X Layer: не шире
+   100 блоков) — кусками не шире logRange, от новых блоков к старым; stop(кусок)
+   === true прекращает поиск, когда нужное уже нашлось. Кусок, на который не
+   ответил ни один узел, — ошибка всего поиска: молча пропущенные блоки значили
+   бы пропущенную оплату. Кого и как спрашиваем — _nodes.js. */
+const getLogsRange = (cfg, filter, from, to, stop) => readLogs(cfg.nodes, filter, from, to, cfg.logRange, stop);
+const isSale = raw => /[1-9a-f]/i.test(String(raw || '').slice(2, 66));      // контракт знает этот счёт
 
 /* ===================== хранилище ===================== */
 
@@ -381,19 +347,6 @@ export function loginText(address, nonce, ts){
 const okNonce = v => typeof v === 'string' && /^[A-Za-z0-9]{16,64}$/.test(v);
 const kNonce = n => 'v1:nonce:' + n;
 
-/* Кто подписал — спрашиваем два разных узла, как и касса: один узел,
-   который врёт, не должен уметь впустить чужого. */
-async function recoverByQuorum(urls, hash, sig){
-  const answers = [];
-  for (const u of urls){
-    try{ answers.push(await recoverAddress((method, params) => rpc([u], method, params), hash, sig)); } catch(e){}
-    if (answers.length >= 2) break;
-  }
-  if (!answers.length) throw new Error('no node answered');
-  if (urls.length >= 2 && answers.length < 2) throw new Error('only one node answered');
-  if (answers.some(a => a !== answers[0])) return null;
-  return answers[0];
-}
 
 /* ===================== счёт ===================== */
 
@@ -554,11 +507,11 @@ async function readChain(env, rec, knownLog, tx){
     return { st: null };
   }
   const cfg = netConfig(rec.net, env);
-  const latest = parseInt(await rpc(cfg.rpcs, 'eth_blockNumber', []), 16);
+  const latest = parseInt(await rpc(cfg.nodes.call, 'eth_blockNumber', []), 16);
   const safe = Math.max(0, latest - cfg.conf);
   let raw = null, sale = null;
   try{
-    raw = await rpc(cfg.rpcs, 'eth_call', [{ to: cfg.pay, data: SALE_OF + rec.h.slice(2) }, hex(safe)]);
+    raw = await rpc(cfg.nodes.call, 'eth_call', [{ to: cfg.pay, data: SALE_OF + rec.h.slice(2) }, hex(safe)], isSale);
   } catch(e){
     /* Контракт тестовой сети — первой версии: saleOf в нём нет, он
        отказывает. Тогда оплату ищем в его журнале — событие Paid несёт
@@ -624,7 +577,7 @@ async function readChain(env, rec, knownLog, tx){
   }
   pay.paidAt = (same && rec.pay.paidAt) || null;
   if (pay.block && !pay.paidAt) try{
-    const block = await rpc(cfg.rpcs, 'eth_getBlockByNumber', [hex(pay.block), false]);
+    const block = await rpc(cfg.nodes.call, 'eth_getBlockByNumber', [hex(pay.block), false]);
     pay.paidAt = parseInt(block.timestamp, 16) || null;
   } catch { /* An unavailable timestamp is not evidence of late payment. */ }
   pay.late = pay.paidAt ? pay.paidAt > rec.t : null;
@@ -639,8 +592,8 @@ async function findPaidLog(cfg, rec, safe){
   const from = Math.max(0, safe - back);
   for (let to = safe; to >= from; to -= 10000){
     const lo = Math.max(from, to - 9999);
-    const logs = await rpc(cfg.rpcs, 'eth_getLogs', [{ address: cfg.pay, fromBlock: hex(lo), toBlock: hex(to),
-      topics: [PAID_TOPIC, pad(rec.w)] }]);
+    const logs = await rpc(cfg.nodes.wide, 'eth_getLogs', [{ address: cfg.pay, fromBlock: hex(lo), toBlock: hex(to),
+      topics: [PAID_TOPIC, pad(rec.w)] }], found => found.length > 0);
     for (const l of (logs || [])) if (word(l.data, 3).toLowerCase() === rec.h) return l;
   }
   return null;
@@ -751,6 +704,29 @@ async function refresh(env, rec, origin, opts){
 
 async function enqueue(env, h, at){
   await store.schedule(env,'retry',h,at);
+}
+
+/* Вторая дорога к оплате в BNB Chain, Ethereum, Base и X Layer (23.12.2026).
+   Обычно таймер узнаёт об оплатах из журнала контракта — один запрос на все
+   счета сети. Но журнал бесплатные узлы отдают нехотя, и если покупатель
+   закрыл страницу сразу, магазин ждал бы, пока узел смилостивится. Поэтому
+   каждый счёт ещё и лежит в очереди: его состояние спрашиваем прямо у
+   контракта — это узлы дают всегда. Чем старше счёт, тем реже: через три
+   минуты, потом с шагом в половину его возраста, но не реже раза в три часа,
+   и так до суток после срока. Не записалось — не беда: первая дорога цела. */
+const recheckAt = (ct, now) => now + Math.min(10800, Math.max(180, Math.floor((now - ct) / 2)));
+async function recheck(env, rec, at){
+  if (rec.mode !== 'live' || isQueueNet(rec.net) || rec.st === 'paid') return;
+  try{ await store.schedule(env,'evm',rec.h,at,{expires:rec.t,ct:rec.ct,net:rec.net}); }
+  catch { console.error('Second look was not scheduled'); }
+}
+/* Знает ли контракт этот счёт. Сам счёт из KV здесь нарочно не читаем: площадка
+   ещё минуту отдавала бы прочитанное «не оплачен» всем, кто спросит, и магазин
+   узнал бы об одной оплате дважды. */
+async function onChain(env, net, h){
+  const cfg = netConfig(net, env);
+  const latest = parseInt(await rpc(cfg.nodes.call, 'eth_blockNumber', []), 16);
+  return isSale(await rpc(cfg.nodes.call, 'eth_call', [{ to: cfg.pay, data: SALE_OF + h.slice(2) }, hex(latest - cfg.conf)], isSale));
 }
 
 // Drain pre-upgrade queues once. Duplicate imports are harmless.
@@ -909,6 +885,7 @@ async function createInvoice(request, env, who, origin){
     return json(publicInvoice(existing,origin),200,{'tavarov-idempotent-replay':'true'});
   }
   if (sm || am) await store.schedule(env,'scan',rec.h,now,{expires:rec.t});
+  else await recheck(env,rec,now+180);
   try{ await store.remember(env,await sha256hex(kRecent(scopeOf(who),who.mode)),rec.h,rec.ct); }
   catch{ console.error('Invoice history update failed'); }
   await syncAdminInvoice(env, rec);
@@ -937,10 +914,15 @@ async function checkInvoice(env, id, origin, waitUntil, tx){
   if (!okHash(id)) return fail(404, 'not_found', 'No such invoice.');
   const rec = await kvGet(env, kInv(id));
   if (!rec) return fail(404, 'not_found', 'No such invoice.');
+  let silent = false;
   try{
     const { retryAt } = await refresh(env, rec, origin, { tx });
     if (retryAt) waitUntil(enqueue(env, rec.h, retryAt));
-  } catch(e){ return fail(503, 'network', 'The network is not answering, try again.'); }
+  } catch(e){ silent = true; }
+  /* Деньги ещё не видны, а покупатель сейчас закроет страницу. Спросим сеть
+     сами, как только пройдут подтверждения. */
+  waitUntil(recheck(env, rec, sec()+45));
+  if (silent) return fail(503, 'network', 'The network is not answering, try again.');
   return json({ id: rec.h, status: statusOf(rec) });
 }
 
@@ -978,11 +960,11 @@ async function runCron(env, origin, phase){
     if (!NETS[net].pay && !env.TAVAROV_PAY) continue;     // контракт в сети ещё не выпущен
     try{
       const cfg = netConfig(net, env);
-      const latest = parseInt(await rpc(cfg.rpcs, 'eth_blockNumber', []), 16);
+      const latest = parseInt(await rpc(cfg.nodes.call, 'eth_blockNumber', []), 16);
       const safe = Math.max(0, latest - cfg.conf);
       const cursorKey = net + ':' + cfg.pay;
-      const range = await store.scanWindow(env,cursorKey,safe,cfg.scan,cfg.depth);
-      const logs = await getLogsRange(cfg, { address: cfg.pay, topics: [PAID_TOPIC] }, range.from, range.to);
+      const range = await store.scanWindow(env,cursorKey,safe,cfg.scan,cfg.depth,cfg.catchUp);
+      const { logs, end } = await readWindow(cfg.nodes, { address: cfg.pay, topics: [PAID_TOPIC] }, range, cfg.logRange);
       let complete = true;
       out.scanned[net] = (logs || []).length;
       const seen = new Set();
@@ -1010,7 +992,7 @@ async function runCron(env, origin, phase){
           if (retryAt) await enqueue(env,h,retryAt);
         } catch { await enqueue(env,h,now+60); }
       }
-      if (complete) await store.advance(env,cursorKey,range.to);
+      if (complete) await store.advance(env,cursorKey,end);
     } catch(e){ out.scanned[net] = 'error'; console.log('cron ' + net + ':', String(e && e.message || e).slice(0, 300)); }
   }
 
@@ -1036,6 +1018,19 @@ async function runCron(env, origin, phase){
       const result = await refresh(env,rec,origin,{force:true});
       return result.retryAt || (rec.st !== 'paid' && now < rec.t+86400 ? now+60 : null);
     });
+    out.rechecked = (await store.runJobs(env,'evm',now,phase ? 4 : 8,async job=>{
+      const { expires, ct, net } = job.payload, later = now + (job.tries < 4 ? 60 : 300);
+      if (expires < now-86400) return null;
+      try{
+        if (!await onChain(env,net,job.id)) return recheckAt(ct,now);
+        const rec = await kvGet(env,kInv(job.id));
+        if (!rec) return job.tries < 8 ? later : null;
+        if (rec.st === 'paid' && webhookDone(rec)) return null;
+        const { retryAt } = await refresh(env,rec,origin);
+        if (retryAt) await enqueue(env,rec.h,retryAt);
+        return rec.st === 'paid' ? null : recheckAt(ct,now);
+      } catch { return later; }
+    })).checked;
     out.retried = attempts.checked;
     out.failed = attempts.failed;
     out.shopify = await store.runJobs(env,'shopify',now,3,async job=>{
@@ -1057,15 +1052,15 @@ async function runCron(env, origin, phase){
      так обход не упирается в предел запросов таймера. */
   if (want('ref')) try{
     const cfg = netConfig('bnb', env);
-    const latest = parseInt(await rpc(cfg.rpcs, 'eth_blockNumber', []), 16);
-    out.referrals = await scanReferrals(env, (m, p) => rpc(cfg.rpcs, m, p), cfg.pay, Math.max(0, latest - CONFIRMATIONS), refTokens('bnb'), 'bnb');
+    const latest = parseInt(await rpc(cfg.nodes.call, 'eth_blockNumber', []), 16);
+    out.referrals = await scanReferrals(env, asker(cfg.nodes), cfg.pay, Math.max(0, latest - CONFIRMATIONS), refTokens('bnb'), 'bnb');
   } catch(e){ out.referrals = 'error'; console.log('cron ref bnb:', String(e && e.message || e).slice(0, 200)); }
   if (want('ref2')) try{
     const net = (Math.floor(Date.now() / 60000) % 2) ? 'base' : 'eth';
     const cfg = netConfig(net, env);
     if (cfg.pay){
-      const latest = parseInt(await rpc(cfg.rpcs, 'eth_blockNumber', []), 16);
-      out['referrals_' + net] = await scanReferrals(env, (m, p) => rpc(cfg.rpcs, m, p), cfg.pay,
+      const latest = parseInt(await rpc(cfg.nodes.call, 'eth_blockNumber', []), 16);
+      out['referrals_' + net] = await scanReferrals(env, asker(cfg.nodes), cfg.pay,
         Math.max(0, latest - (NETS[net].conf || CONFIRMATIONS)), refTokens(net), net);
     }
   } catch(e){ out.referrals_other = 'error'; console.log('cron ref2:', String(e && e.message || e).slice(0, 200)); }
@@ -1140,6 +1135,7 @@ export async function createTgInvoice(env, o){
   await kvPut(env, kInv(rec.h), rec, INV_TTL);
   /* В Solana и Aptos нет журнала контракта — таймер находит оплату по очереди. */
   if (sol || apt) await store.schedule(env,'scan',rec.h,now,{expires:rec.t});
+  else await recheck(env,rec,sec()+180);
   await syncAdminInvoice(env, rec);
   await recordInvoiceStat(env, rec, 'invoice');
   return { rec, url: payUrl(rec, 'https://wallet.tavarov.com') };
@@ -1192,16 +1188,10 @@ function knownContract(a){
 /* Что лежит по адресу в сети. null — узлы не ответили: это не повод отказать,
    адреса монет и наших контрактов уже проверены по списку. */
 async function codeAt(urls, address){
-  for (const url of urls.slice(0, 2)){
-    try{
-      const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_getCode', params: [address, 'latest'] }),
-        signal: AbortSignal.timeout(4000) });
-      const d = await r.json();
-      if (typeof d.result === 'string' && /^0x([0-9a-f]{2})*$/i.test(d.result)) return d.result.toLowerCase();
-    } catch(e){ /* следующий узел */ }
-  }
-  return null;
+  try{
+    const code = String(await rpc(urls, 'eth_getCode', [address, 'latest']));
+    return /^0x([0-9a-f]{2})*$/i.test(code) ? code.toLowerCase() : null;
+  } catch(e){ return null; }
 }
 /* Обычный кошелёк — пусто. Кошелёк с делегированием (EIP-7702) несёт ровно
    0xef0100 и адрес: ключ у человека, получать можно. */
@@ -1258,7 +1248,7 @@ async function connectShop(request, env){
     return fail(429, 'rate_limited', 'Too many shops connected from this server. Try again in an hour.');
 
   if (w){
-    const codes = await Promise.all(EVM_LIVE.map(n => codeAt(netConfig(n, env).rpcs, w)));
+    const codes = await Promise.all(EVM_LIVE.map(n => codeAt(netConfig(n, env).nodes.call, w)));
     const bad = EVM_LIVE.filter((n, i) => !isWalletCode(codes[i]));
     if (bad.length) return fail(400, 'contract_address',
       'address: this is a smart contract, not a regular wallet. Payments on other networks sent to it could be lost. Use a regular wallet address.', { networks: bad });
@@ -1298,7 +1288,7 @@ async function login(request, env){
   if (typeof sig !== 'string' || !/^0x[0-9a-fA-F]{130}$/.test(sig)) return fail(400, 'bad_signature', 'Bad signature format.');
   let signer = null;
   try{
-    signer = await recoverByQuorum(netConfig('bnb', env).rpcs, messageHash(loginText(address, nonce, ts)), sig);
+    signer = await signerOf(netConfig('bnb', env).nodes, messageHash(loginText(address, nonce, ts)), sig);
   } catch(e){ return fail(503, 'network', 'Could not check the signature right now, try again.'); }
   if (!signer || signer !== address.toLowerCase()) return fail(403, 'wrong_signer', 'This login was not signed by that wallet.');
   /* Одна подпись — один вход: подсмотренную подпись второй раз не примем. */
@@ -1484,6 +1474,8 @@ export async function handle(request, env, waitUntil){
           const { retryAt } = await refresh(env, rec, origin, { noDeliver: true });
           if (retryAt) wait(enqueue(env, rec.h, retryAt));
         } catch(e){ /* сеть молчит — отдаём, что знаем */ }
+        /* Кошелёк спрашивает чек сразу после оплаты, раньше подтверждений. */
+        wait(recheck(env, rec, sec()+60));
       }
       return json(receiptView(rec), 200, cors);
     }

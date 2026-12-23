@@ -7,13 +7,14 @@
    — /me перечисляет сети, где можно выставлять счета;
    — /api/status понимает новые сети и не путает их с BNB. */
 import crypto from 'node:crypto';
-const API = await import('/home/claude/apk/functions/api/v1/[[path]].js');
-const STATUS = await import('/home/claude/apk/functions/api/status.js');
+const API = await import('../functions/api/v1/[[path]].js');
+const STATUS = await import('../functions/api/status.js');
 let okN = 0, badN = 0;
 const ok = (n, c, d) => { if (c) okN++; else badN++; console.log((c ? 'OK   ' : 'ПРОВАЛ ') + n + (d !== undefined ? '  [' + String(d).slice(0, 160) + ']' : '')); };
 
 const map = new Map();
-const mkEnv = extra => Object.assign({ TILL: { async get(k){ return map.has(k) ? map.get(k) : null; }, async put(k, v){ map.set(k, v); }, async delete(k){ map.delete(k); } }, V1_NO_THROTTLE: 1 }, extra || {});
+const { newDB } = await import('./payment-db.mjs');      // счета и очереди с октября лежат в D1
+const mkEnv = extra => Object.assign({ PAYMENTS_DB: newDB(), TILL: { async get(k){ return map.has(k) ? map.get(k) : null; }, async put(k, v){ map.set(k, v); }, async delete(k){ map.delete(k); } }, V1_NO_THROTTLE: 1 }, extra || {});
 const asked = [];
 globalThis.fetch = async (url, init) => {
   const req = JSON.parse(init.body); asked.push({ url: String(url), method: req.method });

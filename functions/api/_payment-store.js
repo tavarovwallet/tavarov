@@ -70,12 +70,15 @@ export async function runJobs(env,kind,now,count,work){
 }
 // depth: how far back the public nodes still return logs. A cursor older than
 // that can never be read again, so start from what is left, not from a dead end.
-export async function scanWindow(env,net,safe,size,depth=0){
+// size: the overlap read again every time; reach: how much one run may take when
+// it has fallen behind (a refused minute is normal for free nodes); next: the
+// first block nobody has read yet.
+export async function scanWindow(env,net,safe,size,depth=0,reach=0){
   const db = await database(env);
   const row = await db.prepare('SELECT height FROM pay_cursor WHERE network=?').bind(net).first();
   let from = Math.max(0, row ? Math.min(row.height+1,safe-size) : safe-size);
   if (depth > size && from < safe-depth) from = safe-depth;
-  return {from,to:Math.min(safe,from+size)};
+  return {from,to:Math.min(safe,from+Math.max(size,reach)),next:row ? Math.max(from,row.height+1) : from};
 }
 export async function advance(env,net,height){
   await (await database(env)).prepare('INSERT INTO pay_cursor(network,height) VALUES(?,?) ON CONFLICT(network) DO UPDATE SET height=max(height,excluded.height)').bind(net,height).run();

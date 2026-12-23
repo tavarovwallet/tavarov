@@ -2376,7 +2376,6 @@ async function watch(){
                             '&net=' + encodeURIComponent(inv.net || 'bnb') +
                             '&a=' + encodeURIComponent(inv.a) +
                             '&c=' + encodeURIComponent(inv.c || 'USDT') +
-                            (inv.s ? '&s=' + encodeURIComponent(inv.s) : '') +
                             (inv.aptTx ? '&tx=' + encodeURIComponent(inv.aptTx) : ''));
       if (!r.ok) return;
       const d = await r.json();
@@ -2961,6 +2960,10 @@ async function payWith(w){
     alive();
     if (!isHash(h2)) throw human('wNoHash');
     stepSet('pay', 'run', t('sSent'));
+    /* Счёт от магазина: деньги ушли — говорим об этом серверу сразу. Тогда
+       магазин узнает об оплате, даже если страницу закроют прямо сейчас.
+       Решает всё равно сеть, а не эта просьба. */
+    if (inv.api) fetch('/api/v1/invoices/' + encodeURIComponent(inv.h) + '/check', { method: 'POST', keepalive: true }).catch(() => {});
     const got2 = await waitReceipt(net, h2, gen);
     if (got2 === 'slow'){
       /* Сеть не ответила. Это НЕ «не прошло» — и уж точно не повод платить

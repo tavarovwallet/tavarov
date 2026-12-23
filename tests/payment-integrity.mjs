@@ -22,8 +22,8 @@ assert.equal(env.PAYMENTS_DB.sql.prepare('SELECT count(*) AS n FROM pay_jobs').g
 await store.finish(env,fresh);
 await store.advance(env,'base',100);
 await store.advance(env,'base',90);
-assert.deepEqual(await store.scanWindow(env,'base',1500,400),{from:101,to:501});
-assert.deepEqual(await store.scanWindow(env,'base',450,400),{from:50,to:450});
+assert.deepEqual(await store.scanWindow(env,'base',1500,400),{from:101,to:501,next:101});
+assert.deepEqual(await store.scanWindow(env,'base',450,400),{from:50,to:450,next:101});
 
 const html=readFileSync(new URL('../www/index.html',import.meta.url),'utf8');
 const source=html.slice(html.indexOf('function statusApi()'),html.indexOf('function cancelTicket()'));

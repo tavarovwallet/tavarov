@@ -52,9 +52,11 @@ assert.ok(asked.every(([a]) => 141011768 - a < 10000));
 /* The timer after an outage: from what is still readable, not from a dead end. */
 const env = { PAYMENTS_DB: newDB() };
 await store.advance(env, 'bnb:x', 1_000_000);
-assert.deepEqual(await store.scanWindow(env, 'bnb:x', 1_000_500, 800, 9500), { from: 999_700, to: 1_000_500 });
-assert.deepEqual(await store.scanWindow(env, 'bnb:x', 1_005_000, 800, 9500), { from: 1_000_001, to: 1_000_801 });
-assert.deepEqual(await store.scanWindow(env, 'bnb:x', 1_050_000, 800, 9500), { from: 1_040_500, to: 1_041_300 });
+assert.deepEqual(await store.scanWindow(env, 'bnb:x', 1_000_500, 800, 9500), { from: 999_700, to: 1_000_500, next: 1_000_001 });
+assert.deepEqual(await store.scanWindow(env, 'bnb:x', 1_005_000, 800, 9500), { from: 1_000_001, to: 1_000_801, next: 1_000_001 });
+assert.deepEqual(await store.scanWindow(env, 'bnb:x', 1_050_000, 800, 9500), { from: 1_040_500, to: 1_041_300, next: 1_040_500 });
+/* Behind, but not by much: one run may take more than the usual overlap. */
+assert.deepEqual(await store.scanWindow(env, 'bnb:x', 1_005_000, 800, 9500, 4500), { from: 1_000_001, to: 1_004_501, next: 1_000_001 });
 
 /* Remembered sales: per merchant, per network, newest first, hashes only. */
 const sql = new DatabaseSync(':memory:'); sql.exec(fs.readFileSync(new URL('../tools/admin-stats/schema.sql', import.meta.url), 'utf8'));

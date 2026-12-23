@@ -38,20 +38,18 @@
    signature is checked here (see _crypto.js). No accounts, no passwords, no
    API keys: the key that owns the money is the key that sets the price. */
 
-import { messageHash, recoverAddress } from './_crypto.js';
+import { messageHash } from './_crypto.js';
 import { overLimit, tooMany } from './_limit.js';
 import { readBoundedBody } from './_bounded-body.js';
 import { SOL } from './_sol.js';
+import { nodesFor, rpc, signerOf } from './_nodes.js';
 
 const NETS = {
-  bnb:        { rpcs: ['https://bsc-rpc.publicnode.com', 'https://bsc-dataseed.binance.org',
-                       'https://bsc-dataseed1.bnbchain.org'],
-                charges: '0x82a9D1b0795aC44e8045dB60F30526c4230daFF9',
+  bnb:        { charges: '0x82a9D1b0795aC44e8045dB60F30526c4230daFF9',
                 tokens: { USDT: { a:'0x55d398326f99059fF775485246999027B3197955', d:18 },
                           USDC: { a:'0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d', d:18 },
                           TVR:  { a:'0x8Baa77344Fc122967902651D0C3193cdF4c48503', d:18 } } },
-  bnbTestnet: { rpcs: ['https://bsc-testnet-rpc.publicnode.com'],
-                charges: '0x76f28505e2122f578C4bFa7067C249034A5785Ae',
+  bnbTestnet: { charges: '0x76f28505e2122f578C4bFa7067C249034A5785Ae',
                 tokens: { USDT: { a:'0xb4ac75E8CF7c768FFd9fAfeAF1bF77B48209524e', d:6  },
                           TVR:  { a:'0x74536e79b374CCFa0123035B28f7a3b7333f323a', d:18 } } }
 };
@@ -72,26 +70,9 @@ function netConfig(net, env){
   const base = NETS[net];
   const e = env || {};
   return {
-    rpcs: e.TAVAROV_RPC ? [e.TAVAROV_RPC] : base.rpcs,
+    nodes: nodesFor(net, e),
     charges: e.TAVAROV_CHARGES || base.charges,
     tokens: base.tokens
-  };
-}
-
-function makeRpc(urls){
-  return async (method, params) => {
-    let last = null;
-    for (const url of urls){
-      try{
-        const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
-        if (!r.ok){ last = 'node answered ' + r.status; continue; }
-        const d = await r.json();
-        if (d.error){ last = d.error.message || 'node error'; continue; }
-        if (d.result !== undefined && d.result !== null) return d.result;
-      } catch(e){ last = String(e && e.message || e); }
-    }
-    throw new Error(last || 'no node answered');
   };
 }
 
@@ -145,24 +126,6 @@ const okSolAddr = v => { if (!SOL.isAddress(v || '')) return false; try{ return 
 
 const slot = (net, m, k) => 'till:' + net + ':' + m.toLowerCase() + ':' + k;
 
-/* ---------- кто подписал: спрашиваем двух ----------
-   Сама проверка подписи выполняется на узле сети (встроенная ecrecover).
-   Раньше спрашивали первый ответивший узел и верили ему — а узел чужой, и
-   узел, который врёт, мог бы «подтвердить» подпись, которой нет, и чужая
-   цена легла бы на кассу. Теперь нужен одинаковый ответ двух разных узлов;
-   разошлись — считаем, что подписи нет. Один узел допускается только там,
-   где он всего один (тестовая сеть, местные проверки). */
-async function recoverByQuorum(urls, hash, sig){
-  const answers = [];
-  for (const u of urls){
-    try{ answers.push(await recoverAddress(makeRpc([u]), hash, sig)); } catch(e){}
-    if (answers.length >= 2) break;
-  }
-  if (!answers.length) throw new Error('no node answered');
-  if (urls.length >= 2 && answers.length < 2) throw new Error('only one node answered');
-  if (answers.some(a => a !== answers[0])) return null;
-  return answers[0];
-}
 
 /* ---------- reading ---------- */
 
@@ -171,8 +134,7 @@ async function recoverByQuorum(urls, hash, sig){
    on every poll would be wasteful, so the page only asks for this
    occasionally; see the `chain` parameter. */
 async function chainCharge(cfg, merchant){
-  const rpc = makeRpc(cfg.rpcs);
-  const raw = await rpc('eth_call', [{ to: cfg.charges,
+  const raw = await rpc(cfg.nodes.call, 'eth_call', [{ to: cfg.charges,
     data: CURRENT_CHARGE + '0'.repeat(24) + merchant.slice(2).toLowerCase() }, 'latest']);
   const d = String(raw || '').replace(/^0x/, '');
   if (d.length < 64 * 5) return null;
@@ -327,7 +289,7 @@ async function onPost({ request, env }){
      not knowing is a refusal, never an acceptance. */
   let signer = null;
   try{
-    signer = await recoverByQuorum(cfg.rpcs, messageHash(signedText(fields)), body.sig);
+    signer = await signerOf(cfg.nodes, messageHash(signedText(fields)), body.sig);
   } catch(e){
     return json({ error: 'could not check the signature right now — try again', unknown: true }, 503);
   }
@@ -370,7 +332,7 @@ async function onPost({ request, env }){
   try{
     await env.TILL.put(key, JSON.stringify(value), { expirationTtl: TTL });
   } catch(e){
-    return json({ error: 'could not write to the scratchpad: ' + String(e && e.message || e) }, 502);
+    return json({ error: 'could not write to the scratchpad: ' + String(e && e.message || e) }, 503);
   }
   return json({ ok: true, expiresAt: value.expiresAt, now });
 }

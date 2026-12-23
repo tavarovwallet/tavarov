@@ -20,28 +20,23 @@
    KV тот же, что у кассы (TILL); ключи начинаются с don. */
 
 const NETS = {
-  bnb:        { rpcs: ['https://bsc-rpc.publicnode.com', 'https://bsc-dataseed.binance.org',
-                       'https://bsc-dataseed1.bnbchain.org'],
-                pays: ['0x1Fc681FA250A17e66B57B7150F2EeD4e71D1Ca35',    // v3
+  bnb:        { pays: ['0x1Fc681FA250A17e66B57B7150F2EeD4e71D1Ca35',    // v3
                        '0xCa4FE6e5dF7159910b2165Acfa9BB8b19810D65c'],   // v2
                 tokens: { USDT: { a:'0x55d398326f99059fF775485246999027B3197955', d:18 },
                           USDC: { a:'0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d', d:18 },
                           TVR:  { a:'0x8Baa77344Fc122967902651D0C3193cdF4c48503', d:18 } },
                 blockSec: 0.45, logStep: 5000, goalStep: 4700, confirm: 12, depth: 9500 },
-  bnbTestnet: { rpcs: ['https://bsc-testnet-rpc.publicnode.com'],
-                pays: ['0x3A3Ba9776ea9c48AE6C69Ae6153d9bBc892ed6e6'],
+  bnbTestnet: { pays: ['0x3A3Ba9776ea9c48AE6C69Ae6153d9bBc892ed6e6'],
                 tokens: { USDT: { a:'0xb4ac75E8CF7c768FFd9fAfeAF1bF77B48209524e', d:6  },
                           TVR:  { a:'0x74536e79b374CCFa0123035B28f7a3b7333f323a', d:18 } },
                 blockSec: 0.45, logStep: 5000, goalStep: 4700, confirm: 12, depth: 9500 },
   /* Ethereum и Base — тот же контракт оплаты (v3), выпущен 1 октября 2026.
      Доллары там с шестью знаками. На Base только USDC: USDT там нет. */
-  eth:        { rpcs: ['https://ethereum-rpc.publicnode.com', 'https://eth.drpc.org'],
-                pays: ['0x5046399643c387d93e1467bad3fd7edf3fb459da'],
+  eth:        { pays: ['0x5046399643c387d93e1467bad3fd7edf3fb459da'],
                 tokens: { USDT: { a:'0xdAC17F958D2ee523a2206206994597C13D831ec7', d:6 },
                           USDC: { a:'0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', d:6 } },
                 blockSec: 12, logStep: 5000, goalStep: 5000, confirm: 3, depth: 9500 },
-  base:       { rpcs: ['https://base-rpc.publicnode.com', 'https://mainnet.base.org'],
-                pays: ['0x5046399643c387d93e1467bad3fd7edf3fb459da'],
+  base:       { pays: ['0x5046399643c387d93e1467bad3fd7edf3fb459da'],
                 tokens: { USDC: { a:'0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', d:6 } },
                 blockSec: 0.2, logStep: 9000, goalStep: 45000, confirm: 60, depth: 400000 },
   /* Solana — без контракта: одна операция переводит 99% автору и 1% в
@@ -92,32 +87,20 @@ function netConfig(net, env){
     return { sol: true, net, env, tokens, treasury: sn.treasury, feeBps: sn.feeBps };
   }
   return {
-    rpcs: e.TAVAROV_RPC ? [e.TAVAROV_RPC] : base.rpcs,
+    nodes: nodesFor(net, e),
     pays: e.TAVAROV_PAY ? [e.TAVAROV_PAY] : base.pays,
     tokens: base.tokens,
     blockSec: base.blockSec, logStep: base.logStep, goalStep: base.goalStep, confirm: base.confirm, depth: base.depth
   };
 }
 
-async function rpc(urls, method, params){
-  let last = null;
-  for (const url of urls){
-    try{
-      const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
-      if (!r.ok){ last = 'node answered ' + r.status; continue; }
-      const d = await r.json();
-      if (d.error){ last = d.error.message || 'node error'; continue; }
-      if (d.result !== undefined && d.result !== null) return d.result;
-    } catch(e){ last = String(e && e.message || e); }
-  }
-  throw new Error(last || 'no node answered');
-}
+const isSale = raw => /[1-9a-f]/i.test(String(raw || '').slice(2, 66));      // контракт знает этот донат
 
+import { nodesFor, rpc, readLogs, signerOf, NARROW_MAX } from './_nodes.js';
 import { recordVerified } from './_admin-events.js';
 import * as store from './_payment-store.js';
 import { solBinding, partnerAtaFor } from './_solref.js';
-import { messageHash, recoverAddress } from './_crypto.js';
+import { messageHash } from './_crypto.js';
 import { overLimit, tooMany } from './_limit.js';
 import { readBoundedBody } from './_bounded-body.js';
 import { tgCall, esc } from './_tg.js';
@@ -134,13 +117,13 @@ const padA = a => '0x' + '0'.repeat(24) + a.toLowerCase().replace(/^0x/, '');
    сначала сообщение, потом оплата. Чужой старый донат без сообщения
    этим путём не присвоить. */
 async function paidFromLog(cfg, hub, h, to, since){
-  const latest = parseInt(await rpc(cfg.rpcs, 'eth_blockNumber', []), 16);
+  const latest = parseInt(await rpc(cfg.nodes.call, 'eth_blockNumber', []), 16);
   const step = cfg.logStep || 5000;
   const back = Math.min(step * 4, Math.ceil((Math.floor(Date.now() / 1000) - since + 60) / (cfg.blockSec || 0.45)) + 50);
   const from = Math.max(0, latest - back);
   for (let hi = latest; hi >= from; hi -= step){
     const lo = Math.max(from, hi - step + 1);
-    const logs = await rpc(cfg.rpcs, 'eth_getLogs', [{ address: hub, fromBlock: hexN(lo), toBlock: hexN(hi),
+    const logs = await rpc(cfg.nodes.wide, 'eth_getLogs', [{ address: hub, fromBlock: hexN(lo), toBlock: hexN(hi),
       topics: [PAID_TOPIC, padA(to)] }]);
     for (const l of (logs || [])){
       const d = String(l.data || '').replace(/^0x/, '');
@@ -199,7 +182,7 @@ async function paidSale(cfg, h, to, since){
   let silent = 0;
   for (const hub of cfg.pays){
     let raw = null;
-    try{ raw = await rpc(cfg.rpcs, 'eth_call', [{ to: hub, data: SALE_OF + h.slice(2) }, 'latest']); }
+    try{ raw = await rpc(cfg.nodes.call, 'eth_call', [{ to: hub, data: SALE_OF + h.slice(2) }, 'latest'], isSale); }
     catch(e){
       if (/revert/i.test(String(e && e.message))){
         try{
@@ -427,17 +410,6 @@ async function readProfile(env, net, to){
   if (!v) return null;
   try{ return JSON.parse(v); } catch(e){ return null; }
 }
-async function recoverByQuorum(urls, hash, sig){
-  const answers = [];
-  for (const u of urls){
-    try{ answers.push(await recoverAddress((m, p) => rpc([u], m, p), hash, sig)); } catch(e){}
-    if (answers.length >= 2) break;
-  }
-  if (!answers.length) throw new Error('no node answered');
-  if (urls.length >= 2 && answers.length < 2) throw new Error('only one node answered');
-  if (answers.some(a => a !== answers[0])) return null;
-  return answers[0];
-}
 
 async function saveProfile(env, net, b){
   const to = String(b.to || '');
@@ -465,7 +437,7 @@ async function saveProfile(env, net, b){
   } else {
     if (typeof b.sig !== 'string' || !/^0x[0-9a-fA-F]{130}$/.test(b.sig)) return json({ error: 'bad signature format' }, 400);
     let signer = null;
-    try{ signer = await recoverByQuorum(netConfig('bnb', env).rpcs, messageHash(text), b.sig); }
+    try{ signer = await signerOf(netConfig('bnb', env).nodes, messageHash(text), b.sig); }
     catch(e){ return json({ error: 'could not check the signature right now, try again' }, 503); }
     if (!signer || signer !== to.toLowerCase()) return json({ error: 'this page was not signed by its owner' }, 403);
   }
@@ -483,7 +455,7 @@ async function saveProfile(env, net, b){
       const cfg = netConfig(net, env);
       let start = 0;
       if (!cfg.sol){
-        try{ start = Math.max(0, parseInt(await rpc(cfg.rpcs, 'eth_blockNumber', []), 16) - cfg.confirm); }
+        try{ start = Math.max(0, parseInt(await rpc(cfg.nodes.call, 'eth_blockNumber', []), 16) - cfg.confirm); }
         catch(e){ return json({ error: 'network is not answering, try again' }, 503); }
       }
       p.goal = { t: goal.trim(), c: target, s: now, b: start, x: start, r: 0 };
@@ -528,7 +500,7 @@ async function refreshGoal(env, cfg, net, to, p){
      автору с момента, когда цель поставлена. Каждый из них проверен в сети
      (см. solPaid), так что и это число не подкрутить. Записей не нужно. */
   if (cfg.sol){ g.r = await tipsSince(env, net, to, g.s); return; }
-  const latest = parseInt(await rpc(cfg.rpcs, 'eth_blockNumber', []), 16);
+  const latest = parseInt(await rpc(cfg.nodes.call, 'eth_blockNumber', []), 16);
   const safe = latest - (cfg.confirm || CONFIRM_BLOCKS);
   const origX = g.x, depth = cfg.depth || 9500;
   /* Бесплатные узлы BNB Chain и Ethereum отдают журнал только за последние
@@ -542,9 +514,14 @@ async function refreshGoal(env, cfg, net, to, p){
   for (const k of ['USDT', 'USDC']) if (cfg.tokens[k]) stable[cfg.tokens[k].a.toLowerCase()] = cfg.tokens[k].d;
   const gstep = cfg.goalStep || GOAL_STEP;
   while (from <= safe && steps < GOAL_MAX_STEPS){
-    const to2 = Math.min(safe, from + gstep - 1);
-    const logs = await rpc(cfg.rpcs, 'eth_getLogs', [{ address: cfg.pays[0], fromBlock: hexN(from), toBlock: hexN(to2),
-      topics: [PAID_TOPIC, padA(to)] }]);
+    const read = hi => readLogs(cfg.nodes, { address: cfg.pays[0], topics: [PAID_TOPIC, padA(to)] }, from, hi, 0);
+    let to2 = Math.min(safe, from + gstep - 1), logs;
+    try{ logs = await read(to2); }
+    catch(e){          // большой кусок не дал никто — берём маленький, и на этот раз хватит
+      if (to2 - from < NARROW_MAX) throw e;
+      to2 = from + NARROW_MAX - 1; steps = GOAL_MAX_STEPS;
+      logs = await read(to2);
+    }
     for (const l of (logs || [])){
       const tok = ('0x' + String(l.topics[3]).slice(-40)).toLowerCase();
       if (!(tok in stable)) continue;

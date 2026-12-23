@@ -32,7 +32,7 @@ import { getPublicKey, signAsync } from './_secp256k1.js';
 const CHAIN_ID = 8453n;
 const USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
 const RPCS = ['https://mainnet.base.org', 'https://base.drpc.org', 'https://base-rpc.publicnode.com',
-              'https://1rpc.io/base', 'https://base.llamarpc.com'];
+              'https://1rpc.io/base', 'https://base.rpc.blxrbdn.com'];
 const MIN_UNITS = 100000n;                        // 0.10 USDC (6 знаков)
 const HAS_GAS_WEI = 20000000000000n;              // 0.00002 ETH — на свой перевод хватает
 
@@ -192,11 +192,11 @@ export async function onRequestPost({ request, env }, deps){
       } catch(e){
         if (attempt === 0 && /nonce|underpriced|already known/i.test(String(e.message))) continue;
         if (/insufficient funds/i.test(String(e.message))) return reply({ error: 'relay has no ETH' }, 503);
-        return reply({ error: String(e.message).slice(0, 160) }, 502);
+        return reply({ error: String(e.message).slice(0, 160) }, 503);
       }
     }
-    return reply({ error: 'could not send' }, 502);
+    return reply({ error: 'could not send' }, 503);
   } catch(e){
-    return reply({ error: String(e && e.message || e).slice(0, 160) }, 502);
+    return reply({ error: String(e && e.message || e).slice(0, 160) }, 503);
   }
 }

@@ -17,10 +17,12 @@ const AUTHOR = '0x73bbcd23735257660a9f6be57d057dc4a2abf432';
 let profile = { greeting: '<img src=x onerror="window.__pwned=1"> Привет, чат!', goal: { title: 'Новый микрофон', target: '300', raised: '120', since: 1 } };
 let profAsks = 0;
 const WWW = '/home/claude/apk/www', PORT = 8874;
+/* Страница складывает сборы BNB, Ethereum и Base — здесь всё собрано в BNB. */
+const ownGoal = (p, net) => !net || net === 'bnb' || !p.goal ? p : { ...p, goal: { ...p.goal, raised: '0' } };
 const srv = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
   if (u.pathname === '/api/donate'){
-    if (u.searchParams.get('profile') === '1'){ profAsks++; res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ profile })); }
+    if (u.searchParams.get('profile') === '1'){ profAsks++; res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ profile: ownGoal(profile, u.searchParams.get('net')) })); }
     res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"items":[]}');
   }
   let rel = u.pathname.startsWith('/d/') ? 'donate.html' : (decodeURIComponent(u.pathname).replace(/^\/+/, '') || 'index.html');
