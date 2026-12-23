@@ -140,10 +140,10 @@ const over = (filter, lo, hi) => Object.assign({}, filter, { fromBlock: hex(lo),
 
 /* eth_getLogs over from…to, oldest first. span: the widest piece the network's
    nodes accept (0: all at once). Pieces go from new blocks to old ones, and
-   stop(piece) === true ends the walk once what we look for is found. When every
-   wide node refuses, up to NARROW_MAX blocks are read through the narrow ones:
-   the whole piece if it is that short, or, when there is something to look for,
-   its newest part. A piece nobody answered fails the whole read: a silent gap
+   stop(piece) === true ends the walk once what we look for is found. When the wide
+   nodes refuse or keep silent, up to NARROW_MAX blocks are read through the narrow
+   ones: the whole piece if it is that short, or, when there is something to look
+   for, its newest part. A piece nobody answered fails the whole read: a silent gap
    would mean a lost payment. */
 export async function readLogs(nodes, filter, from, to, span, stop){
   from = Math.max(0, from);
@@ -152,18 +152,29 @@ export async function readLogs(nodes, filter, from, to, span, stop){
   let out = [];
   for (let hi = to; hi >= from; hi -= step){
     const lo = Math.max(from, hi - step + 1);
-    let part;
-    try{ part = await rpc(nodes.wide, 'eth_getLogs', [over(filter, lo, hi)]); }
-    catch(e){
-      const near = Math.max(lo, hi - NARROW_MAX + 1);
-      if (!nodes.narrow.length || (near > lo && !stop)) throw e;
-      part = await readNarrow(nodes.narrow, filter, near, hi, stop);
-      if (near > lo && !(part.length && stop(part))) throw e;
-    }
+    const near = Math.max(lo, hi - NARROW_MAX + 1), newest = near > lo;
+    const wide = rpc(nodes.wide, 'eth_getLogs', [over(filter, lo, hi)]);
+    const part = !nodes.narrow.length || (newest && !stop) ? await wide : await either(wide, async () => {
+      const got = await readNarrow(nodes.narrow, filter, near, hi, stop);
+      if (newest && !(got.length && stop(got))) throw new Error('not in the newest blocks');
+      return got;
+    }, stop && nodes.wide.length === 1 ? 0 : HEDGE_MS);     // one wide node (BNB Chain): nobody to fall back on, look for a sale both ways at once
     out = part.concat(out);
     if (stop && part.length && stop(part)) break;
   }
   return out;
+}
+/* The first way; the second one joins as soon as the first fails or is silent for
+   `patience`. If neither works out, the first one's reason is the one to tell. */
+function either(first, second, patience){
+  return new Promise((resolve, reject) => {
+    let why = null, failed = 0, joined = false;
+    const lost = () => { if (++failed === 2) reject(why); };
+    const join = () => { if (joined) return; joined = true; second().then(resolve, lost); };
+    const timer = setTimeout(join, patience);
+    first.then(v => { clearTimeout(timer); joined = true; resolve(v); },
+               e => { clearTimeout(timer); why = e; join(); lost(); });
+  });
 }
 /* The narrow nodes also count requests per second: every piece starts with its own
    node, and one that everybody refused is asked for once more after a breath. */

@@ -97,6 +97,9 @@ assert.ok(asked.filter(h => h.startsWith('narrow')).length <= 3, 'and stops ther
 net(picky([1200], false)); await assert.rejects(readLogs(nodes, {}, 1000, 5900, 4500, want(1200)), /429/, 'not in the newest part: unknown, not "absent"');
 net((h, m, p) => h.startsWith('wide') ? { http: 429 } : parseInt(p[0].fromBlock, 16) === 5101 ? { http: 429 } : []);
 await assert.rejects(readLogs(nodes, {}, 5000, 5400, 0), /429/, 'one missing piece fails the read');
+net((h, m, p) => h.startsWith('wide') ? 'silent' : chainLogs([5650])(h, m, p)); r = await took(() => readLogs(nodes, {}, 1000, 5900, 0, want(5650)));
+assert.deepEqual(blocks(r.v), [5650]); assert.ok(r.ms > 600 && r.ms < 3000, 'the wide nodes keep silent: the narrow ones join without waiting for them: ' + r.ms);
+r = await took(() => readLogs({ ...nodes, wide: list('wide1.org') }, {}, 1000, 5900, 0, want(5650))); assert.ok(r.ms < 600, 'one wide node: both ways at once: ' + r.ms);
 let tries = 0; net((h, m, p) => h.startsWith('wide') ? { http: 429 } : tries++ < 2 ? { http: 429 } : []);
 r = await took(() => readLogs(nodes, {}, 5000, 5050, 0)); assert.deepEqual(r.v, [], 'refused by all: asked once more after a breath'); assert.ok(r.ms > 500);
 
@@ -115,13 +118,14 @@ net((h, m) => m === 'eth_getLogs' ? [] : '0x1'); assert.equal(await asker({ ...n
 const w = v => BigInt(v).toString(16).padStart(64, '0'), wa = a => a.slice(2).toLowerCase().padStart(64, '0');
 const SHOP = '0x' + 'ab'.repeat(20), BUYER = '0x' + '77'.repeat(20), PAY = NODES && '0x5046399643c387d93e1467bad3fd7edf3fb459da';
 const USDC = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', TOPIC = '0x5862fc5c885dd22d0d12c28144427d16ae076a4ce245f7525c310fcc15d08861';
-const chain = { head: 74_000_000, sales: {}, logs: [], logsOpen: true, wideOpen: true, callsOpen: true, saleOpen: true, liar: null, hooks: [] };
+const chain = { head: 74_000_000, sales: {}, logs: [], logsOpen: true, logsSilent: false, wideOpen: true, callsOpen: true, saleOpen: true, liar: null, hooks: [] };
 const realNow = Date.now; let shift = 0; Date.now = () => realNow() + shift * 1000; const now = () => Math.floor(Date.now() / 1000);
 globalThis.fetch = async (url, init) => {
   const h = host(url), q = JSON.parse(init.body); asked.push(h + ' ' + (q.method || 'hook'));
   if (h === 'shop.example'){ chain.hooks.push(q); return { ok: true, status: 200 }; }
   const refuse = { ok: false, status: 429, json: async () => ({}) }, say = result => ({ ok: true, status: 200, json: async () => ({ result }) });
   if (q.method === 'eth_getLogs'){
+    if (chain.logsSilent) return new Promise((_, no) => init.signal.addEventListener('abort', () => no(new Error('aborted'))));
     if (!chain.logsOpen && h !== chain.liar) return refuse;
     const f = q.params[0], lo = parseInt(f.fromBlock, 16), hi = parseInt(f.toBlock, 16);
     if (!chain.wideOpen && (NODES.base.wide.some(u => host(u) === h) || hi - lo > 99)) return refuse;
@@ -169,6 +173,11 @@ pass(180); await timer('retry'); assert.equal(chain.hooks.length, 1, 'and only o
 /*    The big readers refuse, the small ones do not: the log still tells. */
 await timer('base'); chain.wideOpen = false; chain.hooks.length = 0; inv = await invoice(2, 'A9'); payIn(inv.id, 2); pass(60);
 r = await timer('base'); assert.equal(r.scanned.base, 1, JSON.stringify(r)); assert.equal(chain.hooks.length, 1); chain.wideOpen = true;
+
+/*    The transaction's number is looked for in the log, but "paid" does not wait for it. */
+chain.logsSilent = true; r = await took(() => page(inv.id, 2)); chain.logsSilent = false;
+assert.equal(r.v.paid, true); assert.equal(r.v.tx, null); assert.ok(r.ms < 5000, 'silent logs must not hold "paid" back: ' + r.ms);
+r = await page(inv.id, 2); assert.match(r.tx, /^0x/, 'and when the log answers, the number is there');
 
 /* 2. Nobody gives logs at all. The customer paid and closed the page. */
 chain.logsOpen = false; chain.hooks.length = 0;

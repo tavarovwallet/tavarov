@@ -88,6 +88,7 @@ const CONFIRMATIONS = 12;
 
 /* saleOf(bytes32) — the purchase recorded under the invoice id. */
 const SALE_OF_SELECTOR = '0x38d56afe';
+const TX_WAIT_MS = 4000;
 
 const hex = n => '0x' + Math.max(0, n).toString(16);
 /* The contract knows this invoice: such an answer is worth money (_nodes.js, Trust). */
@@ -444,12 +445,15 @@ async function checkStatus({ request, env }){
           error: 'the payment was refunded to the buyer' });
 
       /* The transaction hash, for the record: look for it in recent blocks. Not
-         finding it is no tragedy — it does not affect the "paid" answer. */
-      let tx = null, block = null, toMerchant, fee;
+         finding it is no tragedy — it does not affect the "paid" answer, and must
+         not hold it back either: the buyer is standing there with the phone. */
+      let tx = null, block = null, toMerchant, fee, late;
       try{
-        const logs = await getLogs(cfg, { address: saleHub, topics: [PAID_TOPIC, pad(m)] },
-          Math.max(0, safe - cfg.lookback), safe,
-          got => got.some(l => word(l.data, 3).toLowerCase() === h));
+        const logs = await Promise.race([
+          getLogs(cfg, { address: saleHub, topics: [PAID_TOPIC, pad(m)] },
+            Math.max(0, safe - cfg.lookback), safe,
+            got => got.some(l => word(l.data, 3).toLowerCase() === h)),
+          new Promise(r => { late = setTimeout(() => r([]), TX_WAIT_MS); })]);
         for (const l of (logs || [])){
           if (word(l.data, 3).toLowerCase() !== h) continue;
           tx = l.transactionHash; block = parseInt(l.blockNumber, 16);
@@ -458,6 +462,7 @@ async function checkStatus({ request, env }){
           break;
         }
       } catch(e){ /* logs are optional */ }
+      finally { clearTimeout(late); }
 
       return json({ paid: true, tx, block, toMerchant, fee,
         ...tokenInfo(cfg, sale.token), payer: sale.buyer, token: sale.token,
