@@ -1,0 +1,61 @@
+{
+  "$schema": "https://playground.wordpress.net/blueprint-schema.json",
+  "meta": {
+    "title": "Tavarov Pay for WooCommerce",
+    "description": "Paste a wallet address and see USDT and USDC at the WooCommerce checkout. A preview: no real payments.",
+    "author": "tavarov"
+  },
+  "landingPage": "/wp-admin/admin.php?page=wc-settings&tab=checkout&section=tavarov_pay",
+  "preferredVersions": {
+    "php": "8.2",
+    "wp": "latest"
+  },
+  "login": true,
+  "steps": [
+    {
+      "step": "installPlugin",
+      "pluginData": {
+        "resource": "wordpress.org/plugins",
+        "slug": "woocommerce"
+      },
+      "options": {
+        "activate": true
+      }
+    },
+    {
+      "step": "installPlugin",
+      "pluginData": {
+        "resource": "wordpress.org/plugins",
+        "slug": "tavarov-pay"
+      },
+      "options": {
+        "activate": true
+      }
+    },
+    {
+      "step": "setSiteOptions",
+      "options": {
+        "blogname": "Green Leaf Store",
+        "woocommerce_currency": "USD",
+        "woocommerce_coming_soon": "no",
+        "woocommerce_enable_guest_checkout": "yes",
+        "woocommerce_onboarding_profile": {
+          "skipped": true
+        }
+      }
+    },
+    {
+      "step": "mkdir",
+      "path": "/wordpress/wp-content/mu-plugins"
+    },
+    {
+      "step": "writeFile",
+      "path": "/wordpress/wp-content/mu-plugins/tavarov-pay-demo.php",
+      "data": "<?php\n/**\n * Plugin Name: Tavarov Pay demo\n * Description: Only for the browser preview (WordPress Playground). It answers instead of the Tavarov Pay API, so nothing leaves the browser and no real payment is created.\n */\nadd_filter( 'pre_http_request', function ( $pre, $args, $url ) {\n\tif ( 0 !== strpos( $url, 'https://wallet.tavarov.com/api/v1' ) ) {\n\t\treturn $pre;\n\t}\n\t$path = substr( $url, strlen( 'https://wallet.tavarov.com/api/v1' ) );\n\t$in   = json_decode( $args['body'] ?? '', true );\n\t$say  = function ( $code, $data ) {\n\t\treturn array( 'headers' => array(), 'body' => wp_json_encode( $data ), 'response' => array( 'code' => $code, 'message' => '' ), 'cookies' => array(), 'filename' => null );\n\t};\n\t$rows = get_option( 'tavarov_demo', array() );\n\tif ( '/connect' === $path ) {\n\t\treturn $say( 201, array(\n\t\t\t'object'         => 'shop',\n\t\t\t'id'             => 'sh_' . bin2hex( random_bytes( 12 ) ),\n\t\t\t'livemode'       => true,\n\t\t\t'api_key'        => 'tp_live_' . substr( str_repeat( bin2hex( random_bytes( 11 ) ), 2 ), 0, 43 ),\n\t\t\t'address'        => $in['address'] ?? null,\n\t\t\t'solana_address' => $in['solana_address'] ?? null,\n\t\t\t'aptos_address'  => $in['aptos_address'] ?? null,\n\t\t\t'webhook'        => null,\n\t\t) );\n\t}\n\tif ( '/invoices' === $path ) {\n\t\t$id   = '0x' . bin2hex( random_bytes( 32 ) );\n\t\t$nets = array( 'ethereum' => 'eth' );\n\t\t$net  = $in['network'] ?? 'bnb';\n\t\t$mine = get_option( 'woocommerce_tavarov_pay_settings', array() );\n\t\t$rows[ $id ] = array(\n\t\t\t'id'             => $id,\n\t\t\t'status'         => 'pending',\n\t\t\t'livemode'       => true,\n\t\t\t'network'        => $nets[ $net ] ?? $net,\n\t\t\t'merchant'       => strtolower( trim( $mine['evm_address'] ?? '' ) ),\n\t\t\t'solana_address' => $in['solana_address'] ?? null,\n\t\t\t'aptos_address'  => $in['aptos_address'] ?? null,\n\t\t\t'amount'         => $in['amount'],\n\t\t\t'currency'       => $in['currency'],\n\t\t\t'description'    => $in['description'],\n\t\t\t'expires_at'     => time() + 3600,\n\t\t\t'payment_url'    => set_url_scheme( add_query_arg( 'tavarov_demo', $id, home_url( '/' ) ), 'https' ),\n\t\t);\n\t\tupdate_option( 'tavarov_demo', $rows );\n\t\treturn $say( 201, $rows[ $id ] );\n\t}\n\tif ( 0 === strpos( $path, '/invoices/' ) ) {\n\t\t$id = substr( $path, 10 );\n\t\treturn isset( $rows[ $id ] ) ? $say( 200, $rows[ $id ] ) : $say( 404, array( 'error' => array( 'code' => 'not_found', 'message' => 'No such invoice.' ) ) );\n\t}\n\treturn $say( 503, array( 'error' => array( 'code' => 'demo', 'message' => 'Not available in the demo.' ) ) );\n}, 10, 3 );\n\n// In the preview the \"payment page\" is a page of this very site.\nadd_filter( 'tavarov_pay_payment_hosts', function ( $hosts ) {\n\t$hosts[] = (string) wp_parse_url( home_url( '/' ), PHP_URL_HOST );\n\treturn $hosts;\n} );\n\nadd_action( 'template_redirect', function () {\n\t$id = isset( $_GET['tavarov_demo'] ) ? sanitize_text_field( wp_unslash( $_GET['tavarov_demo'] ) ) : '';\n\tif ( '' === $id ) {\n\t\treturn;\n\t}\n\t$rows = get_option( 'tavarov_demo', array() );\n\tif ( ! isset( $rows[ $id ] ) ) {\n\t\twp_die( 'No such invoice.' );\n\t}\n\t$i  = $rows[ $id ];\n\t$to = 'solana' === $i['network'] ? $i['solana_address'] : ( 'aptos' === $i['network'] ? $i['aptos_address'] : $i['merchant'] );\n\twp_die(\n\t\t'<h1>' . esc_html( $i['amount'] . ' ' . $i['currency'] ) . '</h1><p>' . esc_html( $i['description'] ) . ', ' . esc_html( $i['network'] ) . '<br>to <code>' . esc_html( $to ) . '</code></p>' .\n\t\t'<p>This is the browser preview, so no payment is created. In a real store the customer is now on the Tavarov Pay page with a QR code and wallet buttons, and the money goes straight to the address above.</p>' .\n\t\t'<p><a href=\"' . esc_url( admin_url( 'admin.php?page=wc-settings&tab=checkout&section=tavarov_pay' ) ) . '\">Back to the settings</a></p>',\n\t\t'Payment page',\n\t\tarray( 'response' => 200 )\n\t);\n} );\n\nadd_action( 'admin_notices', function () {\n\t$gw = class_exists( 'Tavarov_Pay_Gateway' ) ? Tavarov_Pay_Gateway::get() : null;\n\tif ( ! $gw || ! method_exists( $gw, 'is_connected' ) ) {\n\t\treturn;\n\t}\n\t$id = (int) get_option( 'tavarov_demo_product' );\n\techo '<div class=\"notice notice-info\"><p><b>Preview.</b> ' . ( $gw->is_connected()\n\t\t? 'Your store is connected. <a href=\"' . esc_url( add_query_arg( 'add-to-cart', $id, wc_get_checkout_url() ) ) . '\">Buy something in it</a> to see what a customer sees.'\n\t\t: 'Paste any 0x… wallet address below, for example <code>0x68021d70605A375deC030Fab45b99Df21bF39cc2</code>, and save.' ) . '</p></div>';\n} );\n"
+    },
+    {
+      "step": "runPHP",
+      "code": "<?php require '/wordpress/wp-load.php';\ndelete_transient('_wc_activation_redirect'); delete_option('_wc_activation_redirect'); delete_transient('tavarov_pay_welcome');\nWC_Install::create_pages();\n$p = new WC_Product_Simple(); $p->set_name('Herbal tea box'); $p->set_regular_price('49.90'); $p->set_virtual(true); $p->save();\nupdate_option('tavarov_demo_product', $p->get_id());\nforeach (array('first_name' => 'Anna', 'last_name' => 'Schmidt', 'address_1' => '1 Main St', 'city' => 'Los Angeles', 'state' => 'CA', 'postcode' => '90001', 'country' => 'US', 'email' => 'anna@example.com') as $k => $v) { update_user_meta(1, 'billing_' . $k, $v); }"
+    }
+  ]
+}

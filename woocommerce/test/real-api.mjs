@@ -11,7 +11,7 @@ const API = await import('../../functions/api/v1/[[path]].js');
 const map = new Map(), logs = [], sales = {}, hooks = [], reqs = []; let block = 9_000_000, down = false;
 const env = { PAYMENTS_DB: newDB(), CRON_SECRET: 'c', V1_NO_THROTTLE: 1, TILL: { get: async k => map.get(k) ?? null, put: async (k, v) => { map.set(k, v); }, delete: async k => { map.delete(k); } } };
 const w = v => BigInt(v).toString(16).padStart(64, '0'), wa = a => a.toLowerCase().replace(/^0x/, '').padStart(64, '0');
-const PAID = '0x5862fc5c885dd22d0d12c28144427d16ae076a4ce245f7525c310fcc15d08861', BUYER = '0x' + '33'.repeat(20);
+const PAID = '0x5862fc5c885dd22d0d12c28144427d16ae076a4ce245f7525c310fcc15d08861', BUYER = process.env.BUYER || '0x' + '33'.repeat(20);
 const real = globalThis.fetch;
 globalThis.fetch = async (url, init) => {
   const u = new URL(String(url));
