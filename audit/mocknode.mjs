@@ -388,6 +388,8 @@ export function start(port = 8555){
                именно так 15 сентября выглядел перевод TVR, который дошёл, а
                приложение осталось с надписью «сеть не подтвердила». */
             if (state.receiptSilent > 0){ state.receiptSilent--; return wrap(null); }
+            /* Квитанция старой оплаты — со своими событиями (список возвратов). */
+            if (state.receipts && state.receipts[String(p[0]).toLowerCase()] !== undefined) return wrap(state.receipts[String(p[0]).toLowerCase()]);
             /* Операция записана, но контракт её отверг. Сеть отвечает ровно
                так: квитанция есть, а состояние в ней нулевое. Отличить это
                от «ещё не подтверждено» приложение обязано само. */

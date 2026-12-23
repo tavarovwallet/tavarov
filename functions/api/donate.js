@@ -27,23 +27,23 @@ const NETS = {
                 tokens: { USDT: { a:'0x55d398326f99059fF775485246999027B3197955', d:18 },
                           USDC: { a:'0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d', d:18 },
                           TVR:  { a:'0x8Baa77344Fc122967902651D0C3193cdF4c48503', d:18 } },
-                blockSec: 0.45, logStep: 5000, goalStep: 20000, confirm: 12 },
+                blockSec: 0.45, logStep: 5000, goalStep: 4700, confirm: 12, depth: 9500 },
   bnbTestnet: { rpcs: ['https://bsc-testnet-rpc.publicnode.com'],
                 pays: ['0x3A3Ba9776ea9c48AE6C69Ae6153d9bBc892ed6e6'],
                 tokens: { USDT: { a:'0xb4ac75E8CF7c768FFd9fAfeAF1bF77B48209524e', d:6  },
                           TVR:  { a:'0x74536e79b374CCFa0123035B28f7a3b7333f323a', d:18 } },
-                blockSec: 0.45, logStep: 5000, goalStep: 20000, confirm: 12 },
+                blockSec: 0.45, logStep: 5000, goalStep: 4700, confirm: 12, depth: 9500 },
   /* Ethereum и Base — тот же контракт оплаты (v3), выпущен 1 октября 2026.
      Доллары там с шестью знаками. На Base только USDC: USDT там нет. */
   eth:        { rpcs: ['https://ethereum-rpc.publicnode.com', 'https://eth.drpc.org'],
                 pays: ['0x5046399643c387d93e1467bad3fd7edf3fb459da'],
                 tokens: { USDT: { a:'0xdAC17F958D2ee523a2206206994597C13D831ec7', d:6 },
                           USDC: { a:'0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', d:6 } },
-                blockSec: 12, logStep: 5000, goalStep: 5000, confirm: 3 },
+                blockSec: 12, logStep: 5000, goalStep: 5000, confirm: 3, depth: 9500 },
   base:       { rpcs: ['https://base-rpc.publicnode.com', 'https://mainnet.base.org'],
                 pays: ['0x5046399643c387d93e1467bad3fd7edf3fb459da'],
                 tokens: { USDC: { a:'0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', d:6 } },
-                blockSec: 2, logStep: 3000, goalStep: 3000, confirm: 6 },
+                blockSec: 0.2, logStep: 9000, goalStep: 45000, confirm: 60, depth: 400000 },
   /* Solana — без контракта: одна операция переводит 99% автору и 1% в
      казну, а номер счёта лежит в ней меткой (reference). Проверка — в
      functions/api/_sol.js, той же, что у страницы оплаты. */
@@ -95,7 +95,7 @@ function netConfig(net, env){
     rpcs: e.TAVAROV_RPC ? [e.TAVAROV_RPC] : base.rpcs,
     pays: e.TAVAROV_PAY ? [e.TAVAROV_PAY] : base.pays,
     tokens: base.tokens,
-    blockSec: base.blockSec, logStep: base.logStep, goalStep: base.goalStep, confirm: base.confirm
+    blockSec: base.blockSec, logStep: base.logStep, goalStep: base.goalStep, confirm: base.confirm, depth: base.depth
   };
 }
 
@@ -396,7 +396,7 @@ export async function notifyDonation(env, net, to, meta){
 }
 const MAX_GREETING = 200, MAX_GOAL_TITLE = 48;
 const CONFIRM_BLOCKS = 12;
-const GOAL_STEP = 20000;           // сколько блоков журнала спрашиваем за раз
+const GOAL_STEP = 4700;            // сколько блоков журнала спрашиваем за раз
 const GOAL_MAX_STEPS = 6;          // и сколько раз за один запрос
 
 export function profileText(o){
@@ -509,6 +509,16 @@ async function saveProfile(env, net, b){
   return json({ ok: true, telegram: tgOn || undefined, profile: { greeting: p.g, goal: p.goal ? { title: p.goal.t, target: centsStr(p.goal.c), raised: centsStr(p.goal.r), since: p.goal.s } : null } });
 }
 
+/* Сумма подтверждённых донатов автору с указанного времени, в центах. */
+async function tipsSince(env, net, to, since){
+  let r = 0;
+  for (const m of await readIndex(env, net, to)){
+    if (!m || m.ts < since * 1000) continue;
+    const c = toCents(m);
+    if (c !== null) r += c;
+  }
+  return r;
+}
 /* Досчитать цель по журналу контракта от последнего посчитанного блока.
    Запись — только если нашлись новые оплаты или отставание стало большим:
    бесплатный KV — тысяча записей в сутки на всё сразу. */
@@ -517,24 +527,21 @@ async function refreshGoal(env, cfg, net, to, p){
   /* Solana: журнала контракта нет — считаем подтверждённые донаты этому
      автору с момента, когда цель поставлена. Каждый из них проверен в сети
      (см. solPaid), так что и это число не подкрутить. Записей не нужно. */
-  if (cfg.sol){
-    let r = 0;
-    for (const m of await readIndex(env, net, to)){
-      if (!m || m.ts < g.s * 1000) continue;
-      const c = toCents(m);
-      if (c !== null) r += c;
-    }
-    g.r = r;
-    return;
-  }
+  if (cfg.sol){ g.r = await tipsSince(env, net, to, g.s); return; }
   const latest = parseInt(await rpc(cfg.rpcs, 'eth_blockNumber', []), 16);
   const safe = latest - (cfg.confirm || CONFIRM_BLOCKS);
-  const origX = g.x;
+  const origX = g.x, depth = cfg.depth || 9500;
+  /* Бесплатные узлы BNB Chain и Ethereum отдают журнал только за последние
+     10 000 блоков (в BNB это час с небольшим; замерено 23.12.2026). Если
+     страницу не открывали дольше, старый курсор уже не прочитать никогда:
+     раньше цель на этом застывала. Читаем то, что узел ещё даёт, а
+     пропущенное ниже добираем по подтверждённым донатам. */
+  if (safe - g.x > depth) g.x = safe - depth;
   let from = g.x + 1, added = 0, steps = 0;
   const stable = {};
   for (const k of ['USDT', 'USDC']) if (cfg.tokens[k]) stable[cfg.tokens[k].a.toLowerCase()] = cfg.tokens[k].d;
   const gstep = cfg.goalStep || GOAL_STEP;
-  while (from <= safe && steps < GOAL_MAX_STEPS * Math.max(1, Math.round(GOAL_STEP / gstep / 2))){
+  while (from <= safe && steps < GOAL_MAX_STEPS){
     const to2 = Math.min(safe, from + gstep - 1);
     const logs = await rpc(cfg.rpcs, 'eth_getLogs', [{ address: cfg.pays[0], fromBlock: hexN(from), toBlock: hexN(to2),
       topics: [PAID_TOPIC, padA(to)] }]);
@@ -548,7 +555,11 @@ async function refreshGoal(env, cfg, net, to, p){
     g.x = to2; from = to2 + 1; steps++;
   }
   if (added > 0) g.r += added;
-  if (added > 0 || g.x - origX >= (cfg.goalStep || GOAL_STEP) * 2.5){
+  /* Подтверждённые донаты — часть тех же оплат, поэтому это нижняя граница:
+     добрать по ней пропуск можно, посчитать лишнее — нет. */
+  const tips = await tipsSince(env, net, to, g.s).catch(() => 0);
+  if (tips > g.r){ g.r = tips; added = tips; }
+  if (added > 0 || g.x - origX >= Math.min(gstep * 2.5, depth)){
     const cur = await readProfile(env, net, to);
     /* Пока считали, автор мог поменять цель — тогда наш пересчёт уже ни к чему. */
     if (cur && cur.goal && cur.goal.s === g.s && cur.goal.b === g.b && (cur.goal.x || 0) < g.x){

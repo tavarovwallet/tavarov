@@ -22,7 +22,8 @@ const AUTHOR_USDC = await ataOf(AUTHOR, USDC);
 
 // ---- сервер: хранилище и Solana ----
 const map = new Map();
-const env = { V1_NO_THROTTLE: '1', TILL: {
+const { newDB } = await import('./payment-db.mjs');      // донаты с октября лежат в D1
+const env = { V1_NO_THROTTLE: '1', PAYMENTS_DB: newDB(), TILL: {
   async get(k){ const v = map.get(k); return v ? v.body : null; },
   async put(k, body, o){ map.set(k, { body, metadata: o && o.metadata ? o.metadata : null }); },
   async delete(k){ map.delete(k); },

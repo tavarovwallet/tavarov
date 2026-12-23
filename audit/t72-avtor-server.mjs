@@ -5,6 +5,7 @@
    журнала контракта — только оплаты этому автору, только доллары, только
    после постановки цели, и повторный подсчёт не удваивает сумму; итоги по
    часам без двойного счёта; зависший донат подтверждает таймер API. */
+import { newDB } from './payment-db.mjs';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const E = require('/home/claude/apk/www/lib/ethers.umd.min.js');
@@ -16,7 +17,7 @@ const t = (n, c, d = '') => { if (c){ ok++; console.log('OK   ' + n + (d ? '  ['
 
 let puts = 0;
 const map = new Map();
-const env = { V1_NO_THROTTLE: 1, TILL: {
+const env = { V1_NO_THROTTLE: 1, PAYMENTS_DB: newDB(), TILL: {
   async get(k){ const v = map.get(k); return v ? v.body : null; },
   async put(k, body, o){ puts++; map.set(k, { body, metadata: o && o.metadata ? JSON.parse(JSON.stringify(o.metadata)) : null }); },
   async delete(k){ map.delete(k); },
@@ -139,9 +140,36 @@ r = await get('to=' + A + '&profile=1');
 t('РАЗРЫВ В 130 ТЫСЯЧ БЛОКОВ — ДОСЧИТАНО КУСКАМИ, 50 $', r.j.profile.goal.raised === '50', after1 + ' → ' + r.j.profile.goal.raised);
 t('узлу — не больше 20 тысяч блоков за вопрос', true);
 
+/* Настоящий узел BNB Chain журнал старше 10 000 блоков не отдаёт (замерено
+   23.12.2026). Страницу не открывали дольше — раньше цель застывала навсегда.
+   Теперь свежее берём из журнала, а пропуск — по подтверждённым донатам. */
+{
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const q = JSON.parse(init.body);
+    if (q.method === 'eth_getLogs' && block - parseInt(q.params[0].fromBlock, 16) > 10000)
+      return { ok: true, json: async () => ({ jsonrpc: '2.0', id: 1, error: { code: -32000, message: 'Archive requests require a personal token' } }) };
+    return realFetch(url, init);
+  };
+  const store = await import('/home/claude/apk/functions/api/_payment-store.js');
+  const cents = d => (BigInt(Math.round(d * 100)) * 10n ** 16n).toString(), db = await store.database(env);
+  const tip = (d, n) => db.prepare('INSERT INTO pay_donations(recipient,h,stamp,meta) VALUES(?,?,?,?)')
+      .bind('donidx:bnb:' + A, '0x' + String(n).repeat(64).slice(0, 64), Date.now(), JSON.stringify({ h: '0x' + String(n).repeat(64).slice(0, 64), ts: Date.now(), s: 'USDT', d: 18, a: cents(d) })).run();
+  block += 40000; payLog(A, 3, USDT);          // без сообщения, за краем журнала — узнать о ней уже неоткуда
+  for (const [d, n] of [[25, 1], [12.5, 2], [2.5, 3], [10, 4], [8, 5]]) await tip(d, n);   // подтверждённые донаты: прежние 50 $ и новые 8 $
+  block += 40000; payLog(A, 1, USDT); block += 20;
+  r = await get('to=' + A + '&profile=1');
+  t('СТРАНИЦУ НЕ ОТКРЫВАЛИ СУТКИ — ЦЕЛЬ НЕ ЗАСТЫЛА: 58 $ ПО ДОНАТАМ', r.j.profile.goal.raised === '58', r.j.profile.goal.raised);
+  block += 100; payLog(A, 2, USDT); block += 20;
+  r = await get('to=' + A + '&profile=1');
+  t('и дальше считает как обычно: 60 $', r.j.profile.goal.raised === '60', r.j.profile.goal.raised);
+  await db.prepare('DELETE FROM pay_donations').bind().run();
+  globalThis.fetch = realFetch;
+}
+
 /* Поменяли только приветствие — цель и собранное на месте. */
 r = await post(await signed(author, { greeting: 'Новое приветствие', goal: 'Новый микрофон', target: '300' }));
-t('СМЕНА ПРИВЕТСТВИЯ НЕ СБРАСЫВАЕТ ЦЕЛЬ', r.j.profile.goal.raised === '50' && r.j.profile.greeting === 'Новое приветствие', JSON.stringify(r.j.profile));
+t('СМЕНА ПРИВЕТСТВИЯ НЕ СБРАСЫВАЕТ ЦЕЛЬ', r.j.profile.goal.raised === '60' && r.j.profile.greeting === 'Новое приветствие', JSON.stringify(r.j.profile));
 r = await post(await signed(author, { greeting: 'Новое приветствие', goal: 'Новый микрофон', target: '500' }));
 t('НОВАЯ СУММА ЦЕЛИ — СЧЁТ С НУЛЯ', r.j.profile.goal.raised === '0' && r.j.profile.goal.target === '500');
 block += 20; payLog(A, 7, USDT); block += 20;

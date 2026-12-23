@@ -30,11 +30,14 @@ export const REF_STARTS = { bnb: REF_START, eth: 26140000, base: 52300000 };
 const CHUNK = 4999;          // узлы не отдают журнал шире ~5000 блоков за раз
 const CHUNKS_PER_RUN = 2;
 const SMALL_CHUNK = 999;
-/* Сколько блоков назад бесплатный узел ещё отдаёт журнал (проверено
-   1.11.2026 с запасом): over — отставание, после которого ошибка узла
-   значит «архив», keep — куда прыгаем от вершины. */
-const ARCHIVE_EDGE = { bnb: { over: 600000, keep: 400000 }, eth: { over: 30000, keep: 9000 }, base: { over: 600000, keep: 400000 } };
-const CUR_EVERY = 2400;      // курсор без событий пишем раз в столько блоков
+/* Сколько блоков назад бесплатный узел ещё отдаёт журнал: over — отставание,
+   после которого ошибка узла значит «архив», keep — куда прыгаем от вершины.
+   Замерено 23.12.2026: BNB Chain и Ethereum — последние 10 000 блоков (в
+   ноябре у BNB были сотни тысяч), Base — больше миллиона. */
+const ARCHIVE_EDGE = { bnb: { over: 10000, keep: 9000 }, eth: { over: 10000, keep: 9000 }, base: { over: 1000000, keep: 400000 } };
+/* Курсор без событий пишем раз в столько блоков — это около получаса: в Base
+   блок раз в 0,2 секунды (с 5.11.2026), в BNB Chain — раз в 0,45. */
+const CUR_EVERY = { bnb: 4000, eth: 2400, base: 9000 };
 const SEEN_MAX = 300;
 const MERCHANTS_MAX = 500;
 
@@ -159,12 +162,13 @@ export async function scanReferrals(env, rpc, pay, safe, tokens, net){
     found += await applyRefLogs(env, logs, tokens, net);
     cur = end; chunks++;
   }
-  /* Около получаса блоков (2400 × 0,75 с) — не чаще: так в обычный день
-     это ~50 записей, а не 1440. Шаг обхода (10 000) больше этого порога,
-     поэтому догоняющий обход курсор всегда двигает. */
-  /* Догоняя (отстали больше чем на CUR_EVERY), пишем каждый шаг: иначе
+  /* Около получаса блоков — не чаще: так в обычный день это ~50 записей на
+     сеть, а не 1440. Шаг обхода (10 000) больше этого порога, поэтому
+     догоняющий обход курсор всегда двигает. */
+  const every = CUR_EVERY[net || 'bnb'] || CUR_EVERY.bnb;
+  /* Догоняя (отстали больше чем на every), пишем каждый шаг: иначе
      мелкие куски по 999 блоков никогда не дотянули бы до порога. */
-  if (cur !== written && (found > 0 || cur - written >= CUR_EVERY || safe - cur > CUR_EVERY))
+  if (cur !== written && (found > 0 || cur - written >= every || safe - cur > every))
     await env.TILL.put(K_CUR, String(cur));
   return { cur, found, behind: Math.max(0, safe - cur), jumped: jumped || undefined };
 }

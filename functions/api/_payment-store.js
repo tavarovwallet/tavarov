@@ -68,10 +68,13 @@ export async function runJobs(env,kind,now,count,work){
   }
   return { checked:jobs.length,failed };
 }
-export async function scanWindow(env,net,safe,size){
+// depth: how far back the public nodes still return logs. A cursor older than
+// that can never be read again, so start from what is left, not from a dead end.
+export async function scanWindow(env,net,safe,size,depth=0){
   const db = await database(env);
   const row = await db.prepare('SELECT height FROM pay_cursor WHERE network=?').bind(net).first();
-  const from = Math.max(0, row ? Math.min(row.height+1,safe-size) : safe-size);
+  let from = Math.max(0, row ? Math.min(row.height+1,safe-size) : safe-size);
+  if (depth > size && from < safe-depth) from = safe-depth;
   return {from,to:Math.min(safe,from+size)};
 }
 export async function advance(env,net,height){

@@ -62,16 +62,18 @@ const NETS = {
      выпуска; пока pay = null, счёт в этой сети не выставить, а таймер её
      не обходит. Знаков у USDT и USDC шесть. USDT в Base нет нарочно — он
      там мостовой. Глубина подтверждения своя у каждой сети: блок в
-     Ethereum раз в 12 секунд, в Base — раз в 2. */
+     Ethereum раз в 12 секунд, в Base — раз в 0,2 (до 5 ноября 2026 — раз в 2;
+     замерено 23.12.2026). 60 блоков Base — те же 12 секунд, что раньше.
+     scan — сколько блоков таймер читает за раз: больше пяти минут сети. */
   eth: {
-    mode: 'live', conf: 3, txLookback: 300,
+    mode: 'live', conf: 3, txLookback: 300, scan: 400,
     rpcs: ['https://ethereum-rpc.publicnode.com', 'https://eth.drpc.org'],
     pay: '0x5046399643c387d93e1467bad3fd7edf3fb459da',
     tokens: { USDT: { a: '0xdAC17F958D2ee523a2206206994597C13D831ec7', d: 6 },
               USDC: { a: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', d: 6 } }
   },
   base: {
-    mode: 'live', conf: 6, txLookback: 1800,
+    mode: 'live', conf: 60, txLookback: 18000, logRange: 9000, scan: 2000, depth: 400000,
     rpcs: ['https://base-rpc.publicnode.com', 'https://mainnet.base.org'],
     pay: '0x5046399643c387d93e1467bad3fd7edf3fb459da',
     tokens: { USDC: { a: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', d: 6 } }
@@ -80,12 +82,12 @@ const NETS = {
      тот же TavarovPay v3, что в BNB Chain (выпущен 19.11.2026, тот же адрес в
      www/pay.html и functions/api/status.js). USDT здесь — USDT0, USDC —
      родной от Circle; у обоих шесть знаков. Блок раз в секунду: 20 блоков
-     глубины — 20 секунд, как у Base (6 × 2 с) и BNB (12 × 0,75 с) по порядку.
+     глубины — 20 секунд, как у Base (60 × 0,2 с) и BNB (12 × 0,45 с) по порядку.
      logRange: узлы OKX отдают eth_getLogs не шире 100 блоков за раз — шире
      они отвечают ошибкой, поэтому журнал здесь читается кусками (getLogsRange).
      Донатов, кассы и партнёрского кабинета в X Layer нет — только счета. */
   xlayer: {
-    mode: 'live', conf: 20, txLookback: 600, logRange: 100, noDonations: true,
+    mode: 'live', conf: 20, txLookback: 600, logRange: 100, scan: 400, depth: 86400, noDonations: true,
     rpcs: ['https://rpc.xlayer.tech', 'https://xlayer.drpc.org', 'https://xlayerrpc.okx.com'],
     pay: '0x29a318431053127E2fBf3C0Ae9cbaF84Cb6Aa1D4',
     tokens: { USDT: { a: '0x779Ded0c9e1022225f8E0630b35a9b54bE713736', d: 6 },
@@ -137,9 +139,14 @@ function liveNetworks(mode, env){
 
 const PAID_TOPIC = '0x5862fc5c885dd22d0d12c28144427d16ae076a4ce245f7525c310fcc15d08861';
 const SALE_OF = '0x38d56afe';
-const CONFIRMATIONS = 12;      // ~10 секунд в BNB Chain
-const TX_LOOKBACK = 3000;      // где искать номер транзакции для уже оплаченного
-const SCAN_BLOCKS = 400;       // окно таймера: больше пяти минут, таймер ходит раз в минуту
+const CONFIRMATIONS = 12;      // ~5 секунд в BNB Chain (блок раз в 0,45 с)
+const TX_LOOKBACK = 9000;      // где искать номер транзакции для уже оплаченного: час с небольшим в BNB Chain
+const SCAN_BLOCKS = 800;       // окно таймера: шесть минут BNB Chain, таймер ходит раз в минуту
+/* Старше этого бесплатные узлы BNB Chain и Ethereum журнал не отдают
+   («Archive requests require a personal token», замерено 23.12.2026). Простой
+   таймера дольше часа раньше запирал обход навсегда: он снова и снова просил
+   блоки, которых узел уже не даст. */
+const LOG_DEPTH = 9500;
 
 const INV_TTL  = 90 * 86400;
 const SESS_TTL = 12 * 3600;
@@ -237,6 +244,8 @@ function netConfig(net, env){
            tokens: base.tokens,
            conf: base.conf || CONFIRMATIONS,
            txLookback: base.txLookback || TX_LOOKBACK,
+           scan: base.scan || SCAN_BLOCKS,
+           depth: base.depth || LOG_DEPTH,
            logRange: base.logRange || 0 };
 }
 
@@ -972,7 +981,7 @@ async function runCron(env, origin, phase){
       const latest = parseInt(await rpc(cfg.rpcs, 'eth_blockNumber', []), 16);
       const safe = Math.max(0, latest - cfg.conf);
       const cursorKey = net + ':' + cfg.pay;
-      const range = await store.scanWindow(env,cursorKey,safe,SCAN_BLOCKS);
+      const range = await store.scanWindow(env,cursorKey,safe,cfg.scan,cfg.depth);
       const logs = await getLogsRange(cfg, { address: cfg.pay, topics: [PAID_TOPIC] }, range.from, range.to);
       let complete = true;
       out.scanned[net] = (logs || []).length;

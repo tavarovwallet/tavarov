@@ -996,6 +996,7 @@
  "k45b28a86": "Switch the Solana address? Your money stays where it is: the wallet will just show another address from the same 12 words.",
  "kb02ce233": "Enter your words only here, in NoN Wallet. If a website, a bot or \"support\" asks for your phrase, it is a scam: nobody, including us, ever asks for it.",
  "krf01done": "Already refunded: ",
+ "krf02more": "Show earlier payments",
  "krf02low": "To refund, the wallet needs ",
  "krf03have": " (including the 1% fee), and it has ",
  "krf04gas": "A refund needs gas. Top up ",

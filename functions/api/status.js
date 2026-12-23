@@ -54,14 +54,18 @@ const NETS = {
      Six decimals here, not eighteen as on BNB Chain. Base has no USDT on
      purpose: the one there is bridged, not Tether's own.
 
-     The depth numbers differ per network because blocks do: Ethereum makes
-     one every 12 seconds, Base every 2, BNB Chain every 0.75. */
+     The depth numbers differ per network because blocks do. Measured on
+     23 December 2026: Ethereum makes a block every 12 seconds, BNB Chain every
+     0.45, Base every 0.2 (every 2 until 5 November 2026, when the network sped
+     up tenfold: the old numbers then meant 1.2 seconds of confirmations and a
+     six-minute window instead of an hour). */
   eth:        { rpcs: ['https://ethereum-rpc.publicnode.com', 'https://eth.drpc.org'],
                 pay: '0x5046399643c387d93e1467bad3fd7edf3fb459da', payOld: null, conf: 3, blockSeconds: 12, transferLookback: 300, lookback: 300,
                 tokens: { USDT: { a:'0xdAC17F958D2ee523a2206206994597C13D831ec7', d:6 },
                           USDC: { a:'0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', d:6 } } },
   base:       { rpcs: ['https://base-rpc.publicnode.com', 'https://mainnet.base.org'],
-                pay: '0x5046399643c387d93e1467bad3fd7edf3fb459da', payOld: null, conf: 6, blockSeconds: 2, transferLookback: 1800, lookback: 1800,
+                pay: '0x5046399643c387d93e1467bad3fd7edf3fb459da', payOld: null, conf: 60, blockSeconds: 0.2, transferLookback: 18000, lookback: 18000,
+                logSpan: 9000,
                 tokens: { USDC: { a:'0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', d:6 } } },
   /* X Layer (chain 196, one block a second). Deployed 19 Nov 2026 with
      tools/xlayer/deploy-xlayer.mjs (same code as BNB Chain, owner 0x1840…7891);
@@ -77,8 +81,8 @@ const NET_KEYS = Object.keys(NETS);
 
 /* Distance from the head of the chain. Telling a shop "paid" about a
    transaction in the very latest block means handing over goods, one day, for
-   a payment a reorg then undid. Twelve blocks on BNB Chain is about six
-   seconds — a price worth paying.
+   a payment a reorg then undid. Twelve blocks on BNB Chain is about five
+   seconds, sixty on Base twelve — a price worth paying.
 
    The block window is only needed to find the transaction hash in the logs.
    The "paid" answer itself comes from contract storage, not from logs: storage
@@ -153,12 +157,12 @@ const TRANSFER_TOPIC =
   '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
 
 /* How far back to look for a direct transfer. A BNB Chain block is about every
-   0.75 seconds, so 4000 blocks is roughly an hour. Asking for more is not an
-   option: nodes refuse to return logs over a wide range, and instead of an
-   answer we would get an error. An hour is enough for a till, where an invoice
-   lives for minutes, not days. */
-const TRANSFER_LOOKBACK = 4000;
-const BLOCK_SECONDS = 0.75;
+   0.45 seconds, so 8000 blocks is an hour. Asking for more is not an option:
+   the public nodes keep logs for the last 10,000 blocks only, and instead of
+   an answer we would get an error. An hour is enough for a till, where an
+   invoice lives for minutes, not days. */
+const TRANSFER_LOOKBACK = 8000;
+const BLOCK_SECONDS = 0.45;
 
 /* Look for a transfer of the same token to the same merchant. Returns the whole
    answer, or null when nothing fits. */
@@ -175,9 +179,14 @@ async function findDirectTransfer(cfg, merchant, want, since, safeBlock){
     if (ago < -120) return null;
     /* Отсчёт — от последнего блока, а не от «надёжного»: тот отстаёт на
        cfg.conf блоков, и окно начиналось раньше самого счёта (аудит 7.10.2026).
-       Запас — 60 секунд на расхождение часов и неровные блоки. */
+       Запас — 60 секунд на расхождение часов и неровные блоки.
+
+       Число блоков — только «где искать»: сети ускоряются (Base 5.11.2026 — в
+       десять раз), и точный счёт однажды снова соврёт. Поэтому ищем с запасом
+       в полтора раза, а раньше ли счёта сам перевод, решаем ниже по времени
+       его блока. */
     const latest = safeBlock + (cfg.conf || 0);
-    const blocks = Math.ceil((Math.max(0, ago) + 60) / blockSec);
+    const blocks = Math.ceil((Math.max(0, ago) + 60) / blockSec * 1.5);
     from = Math.max(from, latest - Math.min(blocks, lookbackT));
   }
   if (from > safeBlock) return null;    // счёт моложе подтверждений — рано
@@ -222,6 +231,14 @@ async function findDirectTransfer(cfg, merchant, want, since, safeBlock){
       continue;
     }
     if (viaContract) continue;
+    /* The window is counted in blocks, the invoice in seconds. The block's own
+       clock has the last word: a transfer made before the invoice cannot pay it. */
+    if (since > 0){
+      let at = 0;
+      try{ at = parseInt((await rpc(cfg.rpcs, 'eth_getBlockByNumber', [hex(c.block), false])).timestamp, 16); }
+      catch(e){ continue; }
+      if (!(at >= since - 60)) continue;
+    }
     return { paid: true, tx: c.tx, block: c.block, payer: c.payer,
              token: want.token, amount: c.value.toString(), fee: '0',
              source: 'transfer', direct: true };

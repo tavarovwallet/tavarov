@@ -300,12 +300,16 @@ async function pollSol(){
   setTimeout(pollSol, 4000);
 }
 
+/* Полчаса сети — столько навёрстываем, если OBS спал или пропадала связь.
+   Блоки идут по-разному: в Base пять в секунду, в Ethereum один в двенадцать. */
+const CATCH_UP = { bnb: 4000, bnbTestnet: 4000, eth: 150, base: 9000 };
+
 async function poll(){
   try{
     const latest = parseInt(await rpc('eth_blockNumber', []), 16);
     if (last === null) last = latest;             // с момента открытия, старое не повторяем
     let from = last + 1;
-    if (latest - from > 1500) from = latest - 1500;
+    if (latest - from > CATCH_UP[NET]) from = latest - CATCH_UP[NET];
     if (from <= latest){
       const logs = await rpc('eth_getLogs', [{ address: NETS[NET].pays, fromBlock: '0x' + from.toString(16),
         toBlock: '0x' + latest.toString(16), topics: [PAID, pad(TO)] }]);

@@ -68,3 +68,19 @@ export async function recordVerified(env,net,h,payment){
     await writeStat(env,'paid_chain',id,null,payment.paidAt || undefined);
   } catch { console.error('Verified payment counter write failed'); }
 }
+
+/* 23.12.2026: оплаты одному продавцу, новые сверху, — для списка, из которого
+   он возвращает деньги (functions/api/sales.js). Отдаём только номер операции
+   и когда таймер её увидел: всё остальное кошелёк читает из сети сам. */
+export async function salesOf(env, net, address, offset, limit) {
+  if (!env.ADMIN_STATS || !env.ADMIN_STATS_SALT) return { list: [], more: false };
+  const prefix = 'paid_chain:' + net + ':';
+  const rows = await env.ADMIN_STATS.prepare(
+    "SELECT id, occurred FROM admin_events WHERE kind = 'paid_chain' AND merchant = ? AND id >= ? AND id < ? ORDER BY occurred DESC, id DESC LIMIT ? OFFSET ?"
+  ).bind(await merchantId(env, address), prefix, prefix + '~', limit + 1, offset).all();
+  const found = rows.results || [];
+  return {
+    list: found.slice(0, limit).map(r => ({ tx: r.id.slice(prefix.length).split(':')[0], at: r.occurred })),
+    more: found.length > limit
+  };
+}

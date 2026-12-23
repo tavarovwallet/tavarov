@@ -61,7 +61,8 @@ globalThis.fetch = async (url, init) => {
   return { ok: true, json: async () => ({ jsonrpc: '2.0', id: 1, result }) };
 };
 
-const env = { TILL: makeKV() };
+const { newDB } = await import('./payment-db.mjs');      // донаты с октября лежат в D1
+const env = { TILL: makeKV(), PAYMENTS_DB: newDB() };
 const BLOGGER = '0x73bbcd23735257660a9f6be57d057dc4a2abf432';
 const OTHER = '0x2222222222222222222222222222222222222222';
 const BUYER = '0x3333333333333333333333333333333333333333';

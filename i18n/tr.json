@@ -996,6 +996,7 @@
  "k45b28a86": "Solana adresi değiştirilsin mi? Paranız yerinde kalır: cüzdan aynı 12 kelimeden başka bir adres gösterecek.",
  "kb02ce233": "Kelimeleri yalnızca burada, NoN Wallet içinde girin. Bir site, bot veya «destek» ifadenizi isterse bu dolandırıcılıktır: biz dahil kimse onu istemez.",
  "krf01done": "Zaten iade edildi: ",
+ "krf02more": "Önceki ödemeleri göster",
  "krf02low": "İade için cüzdanda şu kadar olmalı: ",
  "krf03have": " (%1 komisyon dahil); şu an bakiye ",
  "krf04gas": "İade için gas gerekir. Yükleyin: ",

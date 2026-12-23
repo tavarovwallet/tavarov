@@ -27,7 +27,8 @@ const hx = n => '0x' + String(n).padStart(4, '0').repeat(16);
 const id = async nonce => '0x' + crypto.createHash('sha256').update('tavarov-donate:' + nonce.toLowerCase()).digest('hex');
 
 const map = new Map();
-const env = { V1_NO_THROTTLE: '1', TILL: {
+const { newDB } = await import('./payment-db.mjs');      // донаты с октября лежат в D1
+const env = { V1_NO_THROTTLE: '1', PAYMENTS_DB: newDB(), TILL: {
   async get(k){ const v = map.get(k); return v ? v.body : null; },
   async put(k, body, o){ map.set(k, { body, metadata: o && o.metadata ? JSON.parse(JSON.stringify(o.metadata)) : null }); },
   async delete(k){ map.delete(k); },

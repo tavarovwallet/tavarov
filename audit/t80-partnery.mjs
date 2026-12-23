@@ -87,8 +87,8 @@ await KV.put('ref:cur', String(safe));
 let p0 = puts;
 for (let i = 0; i < 20; i++){ safe += 80; await REF.scanReferrals(env, rpc, PAY, safe, TOKENS); }
 ok('20 обычных минут без событий — курсор не пишется каждую минуту', puts - p0 === 0, puts - p0);
-for (let i = 0; i < 20; i++){ safe += 80; await REF.scanReferrals(env, rpc, PAY, safe, TOKENS); }
-ok('но через ~2400 блоков пишется (≈ раз в полчаса)', puts - p0 === 1, puts - p0);
+for (let i = 0; i < 35; i++){ safe += 80; await REF.scanReferrals(env, rpc, PAY, safe, TOKENS); }
+ok('но через ~4000 блоков пишется (≈ раз в полчаса)', puts - p0 === 1, puts - p0);
 
 /* ---------- 4. API ---------- */
 const r = await API.handle(new Request('https://wallet.tavarov.com/api/v1/partners/' + PARTNER, { method: 'GET' }), env, () => {});
