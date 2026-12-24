@@ -23,7 +23,7 @@ try{ var __lk = JSON.parse(localStorage.getItem('tavarov.look.v1') || '{}') || {
 <!-- Локальные библиотеки: никакой загрузки из сети при старте -->
 <script src="./lib/ethers.umd.min.js"></script>
 <script src="./lib/nacl-fast.min.js"></script>
-<script src="./lib/aptcore.js"></script>
+<script src="./lib/aptcore.js?v=2"></script>
 <script src="./lib/dna.js?v=3"></script>
 <script src="./lib/qrcode.min.js"></script>
 <script src="./lib/qr-scanner.umd.min.js"></script>
@@ -528,6 +528,20 @@ label.check input{ width:auto; flex-shrink:0; margin-top:2px; -webkit-appearance
 .switch input:disabled + .switch-track{ opacity:.45; }
 .switch input:focus-visible + .switch-track{ outline:2px solid var(--accent); outline-offset:2px; }
 .row-tag{ font-size:14px; color:var(--label-2); flex-shrink:0; }
+/* Постквантовый ключ Aptos: надпись под адресом и лист в «Безопасности». */
+.pq-chip{ display:flex; align-items:center; gap:7px; width:100%; margin:10px 0 0; padding:9px 13px; border:0; border-radius:12px; background:rgba(61,214,140,.1); color:var(--green); font-family:inherit; font-size:13px; font-weight:600; line-height:1.35; text-align:left; cursor:pointer; }
+.pq-chip.pq-bad{ background:rgba(245,180,81,.12); color:var(--orange); }
+.pq-chip svg{ flex:none; }
+.pq-list{ list-style:none; margin:6px 0 14px; padding:0; }
+.pq-list li{ position:relative; padding:6px 0 6px 24px; font-size:14.5px; line-height:1.45; color:var(--label); }
+.pq-list li::before{ content:''; position:absolute; left:5px; top:13px; width:7px; height:7px; border-radius:50%; background:var(--accent); }
+.pq-steps li{ padding-left:30px; color:var(--label-2); }
+.pq-steps li::before{ box-sizing:border-box; left:3px; top:9px; width:15px; height:15px; background:none; border:2px solid var(--label-3); opacity:.6; }
+.pq-steps li.now{ color:var(--label); font-weight:600; }
+.pq-steps li.now::before{ border-color:var(--accent); border-right-color:transparent; opacity:1; animation:pqSpin .8s linear infinite; }
+.pq-steps li.done{ color:var(--label); }
+.pq-steps li.done::before{ background:var(--green); border-color:var(--green); opacity:1; }
+@keyframes pqSpin{ to{ transform:rotate(360deg); } }
 .kv{ display:flex; justify-content:space-between; align-items:baseline; gap:12px; padding:10px 0; font-size:15px; }
 .kv + .kv{ border-top:.5px solid var(--sep); }
 .kv > span{ color:var(--label-2); }
@@ -1499,6 +1513,7 @@ html.android .push-in, html.android .pop-in{ animation-duration:.2s; }
           <div class="addr-text" id="dashAddr"></div>
           <button class="mini-btn" onclick="copyText('dashAddr', this)" data-i18n="k112b141b">Копировать</button>
         </div>
+        <button class="pq-chip hidden" id="pqChip" onclick="openPqSheet()"></button>
       </div>
 
       <!-- быстрые действия -->
@@ -2175,6 +2190,11 @@ html.android .push-in, html.android .pop-in{ animation-duration:.2s; }
           <div class="row-body"><div class="row-title" data-i18n="kd801e126">Сменить пароль</div><div class="row-sub" data-i18n="k45a02366">Понадобится Face ID или пароль</div></div>
           <div class="row-chev">&#8250;</div>
         </button>
+        <button class="row hidden" id="pqRow" onclick="openPqSheet()">
+          <div class="row-icon role-ic"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><ellipse cx="12" cy="12" rx="9" ry="3.7"/><ellipse cx="12" cy="12" rx="9" ry="3.7" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="3.7" transform="rotate(120 12 12)"/></svg></div>
+          <div class="row-body"><div class="row-title" id="pqRowTitle"></div><div class="row-sub" id="pqRowSub"></div></div>
+          <div class="row-chev">&#8250;</div>
+        </button>
       </div>
       <div class="group-note" style="margin:0 0 8px 4px;" data-i18n="keeea132f">Биометрия не заменяет пароль — она открывает то же зашифрованное хранилище.</div>
 
@@ -2663,6 +2683,9 @@ html.android .push-in, html.android .pop-in{ animation-duration:.2s; }
 </div>
 
 <!-- ===================== BACKUP SHEET ===================== -->
+<div class="hidden sheet-backdrop" id="pqModal">
+  <div class="sheet" id="pqSheet"></div>
+</div>
 <div class="hidden sheet-backdrop" id="phraseModal">
   <div class="sheet">
     <div class="sheet-grab"></div>
@@ -6493,6 +6516,7 @@ const BACK_MODALS = {
   rampModal:     () => closeRamp(),
   backupModal:   () => closeBackupSheet(),
   walletsModal:  () => closeWallets(),
+  pqModal:       () => closePqSheet(),
 };
 function topModalId(){
   let top = null;
@@ -6946,6 +6970,7 @@ function renderWalletState(){
   document.getElementById('classicCreate').classList.toggle('hidden', !addingWallet);
   document.getElementById('mnemonicCancel').classList.toggle('hidden', !addingWallet);
   renderWalletChip();
+  renderPqMarks();
   document.getElementById('protectCard').classList.toggle('hidden', flowStage!=='protect');
 
   const ready = showRest && !!w && flowStage==='ready';
@@ -7248,6 +7273,8 @@ function lockNow(){
   try{ closeWallets(); } catch(e){}
   if (pendingSend || confirmResolve || payLinkBusy || ticketInfo) return false;
   if (typeof swapState !== 'undefined' && (swapState.busy || swapState.entering)) return false;   // идёт обмен
+  if (pqUi && pqUi.step) return false;   // идёт смена ключа Aptos
+  closePqSheet();
   clearWalletPet();
   wallet = null; sessionPassword = null;
   flowStage = 'lock';
@@ -14193,7 +14220,7 @@ async function aptApi(path, init){
     if (r.ok) return { status: r.status, json: await r.json() };
     let txt = ''; try{ txt = await r.text(); } catch(e){}
     last = new Error(aptT('fail') + (txt || ('HTTP ' + r.status)).slice(0, 160));
-    if (r.status >= 400 && r.status < 500 && r.status !== 429) throw last;   // наша ошибка — второй узел не поможет
+    if (r.status >= 400 && r.status < 500 && r.status !== 429){ last.refused = true; throw last; }   // наша ошибка — второй узел не поможет
   }
   throw last || new Error(aptT('node'));
 }
@@ -14243,7 +14270,6 @@ async function aptHistory(address){
 }
 async function aptSend(w, send, cfg){
   if (!w.aptos || !w.aptos.secretKey || !window.APT) throw new Error(t('k53ddd673'));
-  const sk = ethers.utils.arrayify(w.aptos.secretKey), pub = sk.slice(32);
   const sender = w.aptos.address;
   if (!APT.isAddress(send.to)) throw new Error(t('k1095c664'));
   const native = send.currency === 'native';
@@ -14270,27 +14296,39 @@ async function aptSend(w, send, cfg){
       ? APT.entryFunction(APT_PAY_MODULE + '::pay::pay', [], [APT.arg.addr(tk.meta), APT.arg.addr(send.merchant), APT.arg.u64(units), APT.arg.addr('0x0'), APT.arg.bytes(send.invoice)])
       : APT.entryFunction('0x1::primary_fungible_store::transfer', ['0x1::fungible_asset::Metadata'], [APT.arg.addr(tk.meta), APT.arg.addr(send.to), APT.arg.u64(units)]);
   }
+  return aptSubmit(w, payload, cfg, { spend: native ? units : 0n });
+}
+/* Одна операция в Aptos от начала до конца: проба в самой сети, подпись тем
+   ключом, который сейчас стоит на счёте, отправка, ожидание записи.
+   opt.spend — сколько APT уходит кроме комиссии; opt.check — последний взгляд
+   на результат пробы перед подписью (бросит ошибку — ничего не уйдёт). */
+async function aptSubmit(w, payload, cfg, opt){
+  const sender = w.aptos.address, spend = opt.spend || 0n;
   const acc = await aptApi('/accounts/' + sender);
   const aptHave = await aptNative(sender).catch(() => 0n);
   if (acc.status === 404 || !acc.json) throw new Error(aptT('gas').replace('%f', '0.001'));
+  const signer = await aptSigner(w, acc.json);
   const price = BigInt(((await aptApi('/estimate_gas_price')).json || {}).gas_estimate || 100);
   const expires = BigInt(Math.floor(Date.now() / 1000) + 600);
   const base = { sender, sequence: acc.json.sequence_number, payload, gasPrice: price, expires, chainId: cfg.aptChain };
   /* Сначала — проба в самой сети: пройдёт ли и сколько стоит. */
   const simMax = aptHave / price > 200000n ? 200000n : (aptHave / price > 2000n ? aptHave / price : 2000n);
   const sim = await aptApi('/transactions/simulate', { method: 'POST', headers: { 'content-type': 'application/x.aptos.signed_transaction+bcs' },
-    body: APT.simulationTransaction(APT.rawTransaction(Object.assign({ maxGas: simMax }, base)), pub) });
+    body: signer.simulate(APT.rawTransaction(Object.assign({ maxGas: simMax }, base))) });
   const s0 = sim.json && sim.json[0];
   if (!s0) throw new Error(aptT('node'));
   const fee0 = BigInt(s0.gas_used || 0) * price;
   if (!s0.success){
-    if (/INSUFFICIENT_BALANCE_FOR_TRANSACTION_FEE|OUT_OF_GAS/i.test(String(s0.vm_status))) throw new Error(aptT('gas').replace('%f', (Math.max(Number(fee0), 100000) * 2 / 1e8).toFixed(4)));
+    /* Первая в жизни счёта операция стоит около 0,005 APT: сеть заводит запись
+       о нём. С меньшим остатком она отвечает MAX_GAS_UNITS_BELOW_MIN… */
+    if (/INSUFFICIENT_BALANCE_FOR_TRANSACTION_FEE|OUT_OF_GAS|MAX_GAS_UNITS_BELOW_MIN/i.test(String(s0.vm_status)))
+      throw new Error(aptT('gas').replace('%f', (Math.max(Number(fee0), acc.json.sequence_number === '0' ? 500000 : 100000) * 2 / 1e8).toFixed(4)));
     throw new Error(aptT('fail') + String(s0.vm_status).slice(0, 140));
   }
   const maxGas = BigInt(s0.gas_used) * 3n / 2n + 100n;
-  if (aptHave < maxGas * price + (native ? units : 0n)) throw new Error(aptT('gas').replace('%f', (Number(maxGas * price) / 1e8).toFixed(4)));
-  const raw = APT.rawTransaction(Object.assign({ maxGas }, base));
-  const signed = APT.signedTransaction(raw, pub, m => nacl.sign.detached(m, sk));
+  if (aptHave < maxGas * price + spend) throw new Error(aptT('gas').replace('%f', (Number(maxGas * price) / 1e8).toFixed(4)));
+  if (opt.check) opt.check(s0);
+  const signed = await signer.sign(APT.rawTransaction(Object.assign({ maxGas }, base)));
   const r = await aptApi('/transactions', { method: 'POST', headers: { 'content-type': 'application/x.aptos.signed_transaction+bcs' }, body: signed });
   const hash = r.json && r.json.hash;
   if (!/^0x[0-9a-fA-F]{64}$/.test(String(hash || ''))) throw new Error(aptT('node'));
@@ -14303,11 +14341,343 @@ async function aptSend(w, send, cfg){
     let tx = null;
     try{ tx = await aptApi('/transactions/by_hash/' + hash); } catch(e){ continue; }
     if (!tx.json || tx.json.type === 'pending_transaction') continue;
-    if (tx.json.success === false) throw new Error(aptT('fail') + String(tx.json.vm_status).slice(0, 140));
+    if (tx.json.success === false) throw Object.assign(new Error(aptT('fail') + String(tx.json.vm_status).slice(0, 140)), { refused: true });
     lastTxConfirmed = true;
     break;
   }
   return cfg.explorerTx(hash);
+}
+
+/* ===================== Постквантовый ключ счёта Aptos (24.12.2026) =====================
+   С 21 декабря 2026 сеть Aptos принимает подпись SLH-DSA-SHA2-128s (AIP-137).
+   Счёт при этом не меняется: адрес и деньги на месте, меняется только ключ,
+   которым сеть проверяет подпись. Новый ключ выводится из той же фразы
+   (APT.pqSeed), поэтому записывать человеку нечего и хранить нам нечего.
+
+   Правила, которые нельзя ослаблять:
+   1. Какой ключ сейчас действует, знает только сеть (authentication_key
+      счёта). Спрашиваем её перед каждой подписью: человек мог сменить ключ
+      на другом телефоне. То, что помним мы, годится только для надписи.
+   2. Сеть не проверяет, что новый ключ у нас есть: ошибёмся — счёт закрыт
+      навсегда. Поэтому до замены две пробы. Сначала сама сеть принимает
+      подпись новым ключом (aptPqProbe). Потом в пробной замене смотрим,
+      какой ключ она поставит, и подписываем, только если это наш.
+   3. На счёте должно остаться на обратную замену: подпись новым ключом
+      дороже, и без APT человек застрял бы. */
+const PQ_TXT = {
+  ru: { h: 'Постквантовый ключ', sub: 'Защита счёта Aptos на случай, если квантовый компьютер научится подбирать обычные ключи.', now: 'Сейчас на счёте', nowEd: 'обычный ключ', nowPq: 'постквантовый ключ',
+    nowOther: 'чужой ключ', fee: 'Комиссия за перевод', from: 'от %f APT', p1: 'Адрес и деньги остаются на месте, меняется только ключ счёта.',
+    p2: 'Новый ключ получается из вашей же фразы, записывать ничего не нужно.', p3: 'Работает только на счёте Aptos. В других сетях всё как раньше.', p4: 'Каждый перевод подорожает примерно на %f APT.',
+    p5: 'Отправляйте как обычно: подпись считается пару секунд.', agree: 'Понимаю: пока этот ключ включён, в других кошельках отправить с этого счёта не получится. Обычный ключ можно вернуть в любой момент.',
+    need: 'На комиссии нужно немного APT. Пополните счёт Aptos, чтобы на нём было хотя бы %f APT.', on: 'Включить', off: 'Вернуть обычный ключ', askOn: 'Поставить постквантовый ключ на счёт Aptos',
+    askOff: 'Вернуть обычный ключ на счёт Aptos', s1: 'Получаю ключ из вашей фразы', s2: 'Проверяю в сети подпись новым ключом', s3: 'Меняю ключ счёта', s3b: 'Возвращаю обычный ключ',
+    s4: 'Смотрю, какой ключ теперь на счёте', wait: 'Обычно это несколько секунд. Не закрывайте кошелёк.', okOn: 'Готово. Счёт Aptos теперь под постквантовым ключом.',
+    okOff: 'Готово. На счёте Aptos снова обычный ключ.', other: 'Ключ этого счёта сменили, и он не из вашей фразы. Отправить отсюда не получится, пополнять этот счёт не нужно.',
+    nonet: 'Сеть Aptos не ответила, ничего не изменилось. Попробуйте ещё раз.', unsure: 'Сеть пока не подтвердила замену. Откройте этот экран через несколько минут: он покажет, какой ключ на счёте.',
+    refused: 'Сеть не приняла новый ключ, ничего не изменилось.', again: 'Проверить ещё раз', close: 'Закрыть', rowOn: 'Включён на счёте Aptos', rowOff: 'Защита счёта Aptos от квантовых компьютеров',
+    chip: 'Постквантовый ключ включён', chipOther: 'Ключ этого счёта сменили, не пополняйте его' },
+  en: { h: 'Post-quantum key', sub: 'Protects your Aptos account in case a quantum computer learns to crack ordinary keys.', now: 'On the account now', nowEd: 'ordinary key', nowPq: 'post-quantum key',
+    nowOther: 'unknown key', fee: 'Transfer fee', from: 'from %f APT', p1: 'Same address, same money. Only the key of the account changes.',
+    p2: 'The new key comes from the phrase you already have. Nothing new to write down.', p3: 'It covers the Aptos account only. Other networks stay as they are.', p4: 'Each transfer will cost about %f APT more.',
+    p5: 'Send as usual. Signing takes a couple of seconds.', agree: 'I understand: while this key is on, other wallets can’t send from this account. I can go back to the ordinary key at any time.',
+    need: 'Fees need a little APT. Top up the Aptos account so that it holds at least %f APT.', on: 'Turn on', off: 'Back to the ordinary key', askOn: 'Put a post-quantum key on the Aptos account',
+    askOff: 'Put the ordinary key back on the Aptos account', s1: 'Getting the key from your phrase', s2: 'Testing the new key’s signature on the network', s3: 'Changing the key of the account',
+    s3b: 'Putting the ordinary key back', s4: 'Checking which key the account has now', wait: 'This usually takes a few seconds. Keep the wallet open.', okOn: 'Done. Your Aptos account is now on a post-quantum key.',
+    okOff: 'Done. Your Aptos account is back on the ordinary key.', other: 'The key of this account was changed, and the new one is not from your phrase. You can’t send from here, so don’t top this account up.',
+    nonet: 'The Aptos network didn’t answer. Nothing has changed, try again.', unsure: 'The network hasn’t confirmed the change yet. Open this screen in a few minutes: it will show which key the account has.',
+    refused: 'The network didn’t accept the new key. Nothing has changed.', again: 'Check again', close: 'Close', rowOn: 'On for the Aptos account', rowOff: 'Protects the Aptos account from quantum computers',
+    chip: 'Post-quantum key is on', chipOther: 'The key of this account was changed, don’t top it up' },
+  es: { h: 'Clave poscuántica', sub: 'Protege su cuenta de Aptos por si un ordenador cuántico aprende a romper las claves normales.', now: 'Ahora en la cuenta', nowEd: 'clave normal', nowPq: 'clave poscuántica',
+    nowOther: 'clave ajena', fee: 'Comisión por envío', from: 'desde %f APT', p1: 'La dirección y el dinero siguen igual, solo cambia la clave de la cuenta.',
+    p2: 'La clave nueva sale de la misma frase. No hay nada nuevo que anotar.', p3: 'Solo sirve para la cuenta de Aptos. En las demás redes todo sigue igual.', p4: 'Cada envío costará unos %f APT más.',
+    p5: 'Envíe como siempre: la firma tarda un par de segundos.', agree: 'Entiendo: mientras esta clave esté activa, otras carteras no podrán enviar desde esta cuenta. Puedo volver a la clave normal cuando quiera.',
+    need: 'Las comisiones necesitan un poco de APT. Recargue la cuenta de Aptos para que tenga al menos %f APT.', on: 'Activar', off: 'Volver a la clave normal',
+    askOn: 'Poner una clave poscuántica en la cuenta de Aptos', askOff: 'Devolver la clave normal a la cuenta de Aptos', s1: 'Obteniendo la clave de su frase', s2: 'Probando en la red la firma de la clave nueva',
+    s3: 'Cambiando la clave de la cuenta', s3b: 'Devolviendo la clave normal', s4: 'Comprobando qué clave tiene ahora la cuenta', wait: 'Suele tardar unos segundos. No cierre la cartera.',
+    okOn: 'Listo. Su cuenta de Aptos ya usa la clave poscuántica.', okOff: 'Listo. Su cuenta de Aptos vuelve a usar la clave normal.',
+    other: 'Cambiaron la clave de esta cuenta y la nueva no sale de su frase. Desde aquí no se puede enviar: no recargue esta cuenta.', nonet: 'La red Aptos no respondió. No ha cambiado nada, inténtelo de nuevo.',
+    unsure: 'La red aún no ha confirmado el cambio. Abra esta pantalla en unos minutos: mostrará qué clave tiene la cuenta.', refused: 'La red no aceptó la clave nueva. No ha cambiado nada.',
+    again: 'Comprobar de nuevo', close: 'Cerrar', rowOn: 'Activa en la cuenta de Aptos', rowOff: 'Protege la cuenta de Aptos de los ordenadores cuánticos', chip: 'Clave poscuántica activa',
+    chipOther: 'Cambiaron la clave de esta cuenta, no la recargue' },
+  tr: { h: 'Kuantum sonrası anahtar', sub: 'Bir kuantum bilgisayar sıradan anahtarları kırmayı öğrenirse Aptos hesabınızı korur.', now: 'Hesapta şu an', nowEd: 'sıradan anahtar', nowPq: 'kuantum sonrası',
+    nowOther: 'yabancı anahtar', fee: 'Transfer ücreti', from: 'en az %f APT', p1: 'Adres ve para aynı kalır, yalnızca hesabın anahtarı değişir.',
+    p2: 'Yeni anahtar aynı kurtarma ifadesinden çıkar. Yazılacak yeni bir şey yok.', p3: 'Yalnızca Aptos hesabında çalışır. Diğer ağlarda her şey aynı kalır.', p4: 'Her transfer yaklaşık %f APT daha pahalı olur.',
+    p5: 'Her zamanki gibi gönderin: imza birkaç saniye sürer.', agree: 'Anlıyorum: bu anahtar açıkken başka cüzdanlar bu hesaptan gönderim yapamaz. Sıradan anahtara istediğim zaman dönebilirim.',
+    need: 'Ücretler için biraz APT gerekiyor. Aptos hesabında en az %f APT olsun.', on: 'Aç', off: 'Sıradan anahtara dön', askOn: 'Aptos hesabına kuantum sonrası anahtar koymak',
+    askOff: 'Aptos hesabına sıradan anahtarı geri koymak', s1: 'Anahtar kurtarma ifadenizden çıkarılıyor', s2: 'Yeni anahtarın imzası ağda deneniyor', s3: 'Hesabın anahtarı değiştiriliyor',
+    s3b: 'Sıradan anahtar geri konuyor', s4: 'Hesapta şu an hangi anahtar var, bakılıyor', wait: 'Genelde birkaç saniye sürer. Cüzdanı kapatmayın.', okOn: 'Tamam. Aptos hesabınız artık kuantum sonrası anahtarda.',
+    okOff: 'Tamam. Aptos hesabınızda yine sıradan anahtar var.', other: 'Bu hesabın anahtarı değiştirilmiş ve yenisi sizin ifadenizden değil. Buradan gönderim yapılamaz, bu hesaba para yatırmayın.',
+    nonet: 'Aptos ağı yanıt vermedi. Hiçbir şey değişmedi, yeniden deneyin.', unsure: 'Ağ değişikliği henüz onaylamadı. Bu ekranı birkaç dakika sonra açın: hesapta hangi anahtar olduğunu gösterir.',
+    refused: 'Ağ yeni anahtarı kabul etmedi. Hiçbir şey değişmedi.', again: 'Yeniden denetle', close: 'Kapat', rowOn: 'Aptos hesabında açık', rowOff: 'Aptos hesabını kuantum bilgisayarlardan korur',
+    chip: 'Kuantum sonrası anahtar açık', chipOther: 'Bu hesabın anahtarı değiştirilmiş, para yatırmayın' },
+  pt: { h: 'Chave pós-quântica', sub: 'Protege sua conta Aptos caso um computador quântico aprenda a quebrar as chaves comuns.', now: 'Na conta agora', nowEd: 'chave comum', nowPq: 'chave pós-quântica',
+    nowOther: 'chave desconhecida', fee: 'Taxa por envio', from: 'a partir de %f APT', p1: 'O endereço e o dinheiro continuam os mesmos, só muda a chave da conta.',
+    p2: 'A chave nova sai da mesma frase. Não há nada novo para anotar.', p3: 'Vale só para a conta Aptos. Nas outras redes tudo continua igual.', p4: 'Cada envio vai custar cerca de %f APT a mais.',
+    p5: 'Envie como sempre: a assinatura leva alguns segundos.', agree: 'Entendo: enquanto esta chave estiver ativa, outras carteiras não conseguem enviar desta conta. Posso voltar à chave comum quando quiser.',
+    need: 'As taxas precisam de um pouco de APT. Recarregue a conta Aptos para que ela tenha pelo menos %f APT.', on: 'Ativar', off: 'Voltar à chave comum', askOn: 'Colocar uma chave pós-quântica na conta Aptos',
+    askOff: 'Devolver a chave comum à conta Aptos', s1: 'Obtendo a chave da sua frase', s2: 'Testando na rede a assinatura da chave nova', s3: 'Trocando a chave da conta', s3b: 'Devolvendo a chave comum',
+    s4: 'Conferindo qual chave está na conta agora', wait: 'Costuma levar alguns segundos. Não feche a carteira.', okOn: 'Pronto. Sua conta Aptos agora usa a chave pós-quântica.',
+    okOff: 'Pronto. Sua conta Aptos voltou à chave comum.', other: 'A chave desta conta foi trocada, e a nova não sai da sua frase. Daqui não dá para enviar: não recarregue esta conta.',
+    nonet: 'A rede Aptos não respondeu. Nada mudou, tente de novo.', unsure: 'A rede ainda não confirmou a troca. Abra esta tela em alguns minutos: ela vai mostrar qual chave está na conta.',
+    refused: 'A rede não aceitou a chave nova. Nada mudou.', again: 'Verificar de novo', close: 'Fechar', rowOn: 'Ativa na conta Aptos', rowOff: 'Protege a conta Aptos de computadores quânticos',
+    chip: 'Chave pós-quântica ativa', chipOther: 'A chave desta conta foi trocada, não a recarregue' },
+  tg: { h: 'Калиди постквантӣ', sub: 'Ҳисоби Aptos-ро муҳофизат мекунад, агар компютери квантӣ шикастани калидҳои оддиро ёд гирад.', now: 'Ҳоло дар ҳисоб', nowEd: 'калиди оддӣ', nowPq: 'калиди постквантӣ',
+    nowOther: 'калиди бегона', fee: 'Комиссияи интиқол', from: 'аз %f APT', p1: 'Суроға ва пул ҳамон мемонад, танҳо калиди ҳисоб иваз мешавад.',
+    p2: 'Калиди нав аз ҳамон ибораи шумо гирифта мешавад, чизи наве навиштан лозим нест.', p3: 'Танҳо барои ҳисоби Aptos кор мекунад. Дар шабакаҳои дигар ҳама чиз мисли пештара аст.',
+    p4: 'Ҳар интиқол тақрибан %f APT қиматтар мешавад.', p5: 'Мисли ҳарвақта фиристед: имзо якчанд сония мегирад.',
+    agree: 'Мефаҳмам: то ин калид фаъол аст, ҳамёнҳои дигар аз ин ҳисоб фиристода наметавонанд. Калиди оддиро ҳар вақт баргардондан мумкин аст.',
+    need: 'Барои комиссия каме APT лозим аст. Ҳисоби Aptos-ро пур кунед, то дар он ҳадди ақал %f APT бошад.', on: 'Фаъол кардан', off: 'Баргардондани калиди оддӣ', askOn: 'Гузоштани калиди постквантӣ ба ҳисоби Aptos',
+    askOff: 'Баргардондани калиди оддӣ ба ҳисоби Aptos', s1: 'Калидро аз ибораи шумо мегирам', s2: 'Имзои калиди навро дар шабака месанҷам', s3: 'Калиди ҳисобро иваз мекунам', s3b: 'Калиди оддиро бармегардонам',
+    s4: 'Мебинам, ки ҳоло дар ҳисоб кадом калид аст', wait: 'Одатан якчанд сония мегирад. Ҳамёнро напӯшед.', okOn: 'Тайёр. Ҳисоби Aptos акнун бо калиди постквантӣ аст.',
+    okOff: 'Тайёр. Дар ҳисоби Aptos боз калиди оддӣ аст.', other: 'Калиди ин ҳисобро иваз кардаанд ва калиди нав аз ибораи шумо нест. Аз ин ҷо фиристодан намешавад, ин ҳисобро пур накунед.',
+    nonet: 'Шабакаи Aptos ҷавоб надод. Ҳеҷ чиз тағйир наёфт, боз кӯшиш кунед.', unsure: 'Шабака ивазро ҳоло тасдиқ накардааст. Ин экранро баъди чанд дақиқа кушоед: он нишон медиҳад, ки дар ҳисоб кадом калид аст.',
+    refused: 'Шабака калиди навро қабул накард. Ҳеҷ чиз тағйир наёфт.', again: 'Боз санҷидан', close: 'Пӯшидан', rowOn: 'Дар ҳисоби Aptos фаъол аст', rowOff: 'Ҳисоби Aptos-ро аз компютерҳои квантӣ муҳофизат мекунад',
+    chip: 'Калиди постквантӣ фаъол аст', chipOther: 'Калиди ин ҳисобро иваз кардаанд, онро пур накунед' },
+  id: { h: 'Kunci pascakuantum', sub: 'Melindungi akun Aptos Anda jika suatu saat komputer kuantum bisa membobol kunci biasa.', now: 'Di akun sekarang', nowEd: 'kunci biasa', nowPq: 'kunci pascakuantum',
+    nowOther: 'kunci tak dikenal', fee: 'Biaya transfer', from: 'mulai %f APT', p1: 'Alamat dan uang tetap sama, hanya kunci akun yang berganti.',
+    p2: 'Kunci baru berasal dari frasa yang sama. Tidak ada yang perlu dicatat.', p3: 'Hanya berlaku untuk akun Aptos. Di jaringan lain semuanya tetap sama.', p4: 'Setiap transfer jadi sekitar %f APT lebih mahal.',
+    p5: 'Kirim seperti biasa: tanda tangan butuh beberapa detik.', agree: 'Saya mengerti: selama kunci ini aktif, dompet lain tidak bisa mengirim dari akun ini. Kunci biasa bisa dikembalikan kapan saja.',
+    need: 'Biaya jaringan perlu sedikit APT. Isi akun Aptos sampai saldonya minimal %f APT.', on: 'Aktifkan', off: 'Kembali ke kunci biasa', askOn: 'Memasang kunci pascakuantum di akun Aptos',
+    askOff: 'Mengembalikan kunci biasa ke akun Aptos', s1: 'Mengambil kunci dari frasa Anda', s2: 'Menguji tanda tangan kunci baru di jaringan', s3: 'Mengganti kunci akun', s3b: 'Mengembalikan kunci biasa',
+    s4: 'Memeriksa kunci yang kini ada di akun', wait: 'Biasanya beberapa detik. Jangan tutup dompet.', okOn: 'Selesai. Akun Aptos Anda kini memakai kunci pascakuantum.',
+    okOff: 'Selesai. Akun Aptos Anda kembali memakai kunci biasa.', other: 'Kunci akun ini sudah diganti dan yang baru bukan dari frasa Anda. Tidak bisa mengirim dari sini, jangan isi akun ini.',
+    nonet: 'Jaringan Aptos tidak menjawab. Tidak ada yang berubah, coba lagi.',
+    unsure: 'Jaringan belum mengonfirmasi penggantian. Buka layar ini beberapa menit lagi: di sini akan terlihat kunci mana yang ada di akun.', refused: 'Jaringan tidak menerima kunci baru. Tidak ada yang berubah.',
+    again: 'Periksa lagi', close: 'Tutup', rowOn: 'Aktif di akun Aptos', rowOff: 'Melindungi akun Aptos dari komputer kuantum', chip: 'Kunci pascakuantum aktif',
+    chipOther: 'Kunci akun ini sudah diganti, jangan diisi' }
+};
+const pqT = k => (PQ_TXT[lang] || PQ_TXT.en)[k];
+/* Газ измерен в тестовой сети 24.12.2026, цены в основной те же. need — чтобы
+   после замены осталось на обратную (проба в сети просит не меньше 2000);
+   первая в жизни счёта операция дороже на 5000: сеть заводит запись о нём. */
+const PQ_GAS = { plain: 62n, pq: 293n, need: 3000n, needNew: 8000n };
+const pqErr = k => Object.assign(new Error(pqT(k)), { pq: k });
+
+/* Подпись считается секунду-другую, поэтому в отдельном потоке: экран не
+   замирает. Не завёлся поток (старый WebView) — считаем прямо здесь. */
+const SLH_FILE = './lib/slh-dsa.min.js?v=1';
+let slhLib = null;
+function slhLoad(){
+  return slhLib || (slhLib = new Promise((ok, no) => {
+    const el = document.createElement('script');
+    el.src = SLH_FILE;
+    el.onload = () => window.SLH ? ok(window.SLH) : no(new Error('slh'));
+    el.onerror = () => { slhLib = null; no(new Error(aptT('node'))); };
+    document.head.appendChild(el);
+  }));
+}
+async function slhRun(op, seed, msg){
+  try{
+    return await new Promise((ok, no) => {
+      const wk = new Worker(SLH_FILE);
+      const end = f => v => { clearTimeout(tm); try{ wk.terminate(); } catch(e){} f(v); };
+      const tm = setTimeout(() => end(no)(new Error('slow')), 60000);
+      wk.onmessage = e => e.data && e.data.ok ? end(ok)(Uint8Array.from(e.data.ok)) : end(no)(new Error('worker'));
+      wk.onerror = () => end(no)(new Error('worker'));
+      wk.postMessage({ id: 1, op, seed: Uint8Array.from(seed), msg });
+    });
+  } catch(e){
+    const S = await slhLoad();
+    await new Promise(r => setTimeout(r, 60));             // дать экрану нарисовать шаг
+    return op === 'publicKey' ? S.publicKey(seed) : S.sign(seed, msg);
+  }
+}
+const aptPqSeed = async w => APT.pqSeed(await mnemonicToSeedBytes(w.mnemonic, w.pass || ''));
+const aptPqPubs = new Map();                               // адрес счёта → открытый ключ
+async function aptPqPublic(w){
+  const a = APT.normAddr(w.aptos.address);
+  if (!aptPqPubs.has(a)) aptPqPubs.set(a, await slhRun('publicKey', await aptPqSeed(w)));
+  return aptPqPubs.get(a);
+}
+/* 'ed' — обычный ключ, 'pq' — постквантовый из нашей фразы, 'other' — чужой */
+async function aptKeyNow(w, acc){
+  const now = APT.normAddr(acc && acc.authentication_key);
+  if (!now || now === APT.normAddr(w.aptos.address)) return 'ed';
+  return w.mnemonic && now === APT.pqAuthKey(await aptPqPublic(w)) ? 'pq' : 'other';
+}
+/* Чем подписывать сейчас: проба (simulate) и подпись (sign) одной операции. */
+async function aptSigner(w, acc){
+  const kind = await aptKeyNow(w, acc);
+  pqRemember(w.aptos.address, kind);
+  if (kind === 'other') throw pqErr('other');
+  if (kind === 'ed'){
+    const sk = ethers.utils.arrayify(w.aptos.secretKey), pub = sk.slice(32);
+    return { simulate: raw => APT.simulationTransaction(raw, pub),
+             sign: async raw => APT.signedTransaction(raw, pub, m => nacl.sign.detached(m, sk)) };
+  }
+  const pub = await aptPqPublic(w);
+  return { simulate: raw => APT.pqSimulationTransaction(raw, pub),
+           sign: async raw => APT.pqSignedTransaction(raw, pub, await slhRun('sign', await aptPqSeed(w), APT.signingMessage(raw))) };
+}
+/* Проба нового ключа до замены, бесплатная. Отправитель — счёт, который
+   получился бы у самого этого ключа, а комиссия такая, что оплатить её не
+   может никто. Операция не пройдёт никогда, а причина отказа говорит всё:
+   «не хватает денег» сеть отвечает, только когда подпись и ключ уже сошлись. */
+async function aptPqProbe(w, cfg){
+  const pub = await aptPqPublic(w), own = APT.pqAuthKey(pub);
+  const acc = await aptApi('/accounts/' + own);
+  const raw = APT.rawTransaction({ sender: own, sequence: acc.json && acc.json.sequence_number || 0,
+    payload: APT.entryFunction('0x1::aptos_account::transfer', [], [APT.arg.addr(own), APT.arg.u64(0)]),
+    maxGas: 2000000, gasPrice: 10000000000, expires: BigInt(Math.floor(Date.now() / 1000) + 600), chainId: cfg.aptChain });
+  const body = APT.pqSignedTransaction(raw, pub, await slhRun('sign', await aptPqSeed(w), APT.signingMessage(raw)));
+  for (const base of cfg.rpcs){
+    let txt = '';
+    try{
+      const r = await withTimeout(fetch(base + '/transactions', { method: 'POST',
+        headers: { 'content-type': 'application/x.aptos.signed_transaction+bcs' }, body }), 15000, aptT('node'));
+      if (r.status === 400) txt = await r.text();
+    } catch(e){ continue; }
+    if (/INSUFFICIENT_BALANCE_FOR_TRANSACTION_FEE/.test(txt)) return;
+    if (txt) throw pqErr('refused');                       // ответ есть, но не тот, что доказывает ключ
+  }
+  throw pqErr('nonet');
+}
+/* on = true — поставить постквантовый ключ, false — вернуть обычный.
+   Удачей считаем только то, что новый ключ видно на счёте в самой сети. */
+async function aptPqRotate(w, on, cfg, step){
+  const me = APT.normAddr(w.aptos.address), edPub = ethers.utils.arrayify(w.aptos.secretKey).slice(32);
+  step(1);
+  if (APT.addressOf(edPub) !== me) throw pqErr('refused'); // обычный ключ должен быть от этого счёта
+  const pub = await aptPqPublic(w), want = on ? APT.pqAuthKey(pub) : me;
+  if (on){ step(2); await aptPqProbe(w, cfg); }
+  step(3);
+  let signed = false, failed = null;
+  try{
+    await aptSubmit(w, APT.rotateKey(want), cfg, { check: sim => {
+      const ch = (sim.changes || []).find(c => c.data && c.data.type === '0x1::account::Account' && APT.normAddr(c.address) === me);
+      if (!ch || APT.normAddr(ch.data.data && ch.data.data.authentication_key) !== want) throw pqErr('refused');
+      signed = true;                                       // дальше подпись и отправка
+    } });
+  } catch(e){ if (!signed) throw e; failed = e; }          // ответ мог потеряться по дороге: смотрим на счёт
+  step(4);
+  for (let i = 0; i < 8; i++){
+    const acc = await aptApi('/accounts/' + me).catch(() => null);
+    if (acc && acc.json && APT.normAddr(acc.json.authentication_key) === want){ pqRemember(me, on ? 'pq' : 'ed'); return; }
+    await new Promise(r => setTimeout(r, 900));
+  }
+  throw failed && failed.refused ? failed : pqErr('unsure');
+}
+
+/* ---------- экран ---------- */
+const PQ_SEEN_KEY = 'non.aptpq.v1';                        // адрес → 'pq' | 'other', только для надписей
+function pqSeen(){ try{ return JSON.parse(localStorage.getItem(PQ_SEEN_KEY)) || {}; } catch(e){ return {}; } }
+function pqRemember(address, kind){
+  const all = pqSeen(), a = APT.normAddr(address), v = kind === 'pq' || kind === 'other' ? kind : undefined;
+  pqAsked.add(a);
+  if (all[a] === v) return;
+  if (v) all[a] = v; else delete all[a];
+  try{ localStorage.setItem(PQ_SEEN_KEY, JSON.stringify(all)); } catch(e){}
+  renderPqMarks();
+}
+const pqCan = w => !!(w && w.mnemonic && w.aptos && w.aptos.secretKey && window.APT && APT.pqSeed);
+/* Открыли сеть Aptos — один раз за запуск спрашиваем, какой ключ на счёте:
+   после восстановления по фразе надпись появится сама, а о чужом ключе
+   человек узнает до того, как пополнит такой счёт. */
+const pqAsked = new Set();
+async function pqPeek(w){
+  const a = APT.normAddr(w.aptos.address);
+  if (pqAsked.has(a)) return;
+  pqAsked.add(a);
+  try{
+    const acc = await aptApi('/accounts/' + a);
+    if (acc.json) pqRemember(a, await aptKeyNow(w, acc.json));
+  } catch(e){ setTimeout(() => pqAsked.delete(a), 60000); }
+}
+const PQ_ATOM = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/><ellipse cx="12" cy="12" rx="9" ry="3.7"/><ellipse cx="12" cy="12" rx="9" ry="3.7" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="3.7" transform="rotate(120 12 12)"/></svg>';
+function renderPqMarks(){
+  const row = document.getElementById('pqRow'), chip = document.getElementById('pqChip');
+  const can = pqCan(wallet), kind = can ? pqSeen()[APT.normAddr(wallet.aptos.address)] : undefined;
+  row.classList.toggle('hidden', !can);
+  document.getElementById('pqRowTitle').textContent = pqT('h');
+  document.getElementById('pqRowSub').textContent = pqT(kind === 'pq' ? 'rowOn' : kind === 'other' ? 'chipOther' : 'rowOff');
+  const here = can && network === 'aptos';
+  chip.classList.toggle('hidden', !(here && kind));
+  chip.classList.toggle('pq-bad', kind === 'other');
+  chip.innerHTML = PQ_ATOM;
+  chip.appendChild(document.createTextNode(pqT(kind === 'other' ? 'chipOther' : 'chip')));
+  if (here) pqPeek(wallet);
+}
+let pqUi = null;                                           // { w, key, have, need, price, agree, on, step, note, bad }
+function openPqSheet(){
+  if (!pqCan(wallet)) return;
+  document.getElementById('pqModal').classList.remove('hidden');
+  /* Лист смахнули посреди замены — она шла дальше: показываем, где она. */
+  if (pqUi && pqUi.w === wallet && (pqUi.step || pqUi.note)){ renderPq(); return; }
+  pqUi = { w: wallet };
+  pqLook(pqUi);
+}
+function closePqSheet(){
+  document.getElementById('pqModal').classList.add('hidden');
+  if (pqUi && !pqUi.step) pqUi = null;
+}
+async function pqLook(ui){
+  ui.key = null; renderPq();
+  try{
+    const me = ui.w.aptos.address;
+    const [acc, have, price] = await Promise.all([aptApi('/accounts/' + me), aptNative(me), aptApi('/estimate_gas_price')]);
+    ui.price = BigInt((price.json || {}).gas_estimate || 100); ui.have = have;
+    ui.need = ui.price * (acc.json && acc.json.sequence_number !== '0' ? PQ_GAS.need : PQ_GAS.needNew);
+    ui.key = await aptKeyNow(ui.w, acc.json);
+    pqRemember(me, ui.key);
+  } catch(e){ ui.key = 'fail'; }
+  renderPq();
+}
+const pqApt = octas => (Number(octas) / 1e8).toFixed(5).replace(/\.?0+$/, '');
+function renderPq(){
+  const box = document.getElementById('pqSheet'), ui = pqUi;
+  if (!ui) return;
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const btn = (cls, text, fn, off) => { const b = el('button', cls, text); b.onclick = fn; b.disabled = !!off; return b; };
+  const kv = (a, b) => { const r = el('div', 'kv'); r.append(el('span', '', a), el('b', '', b)); return r; };
+  const list = (cls, items) => { const u = el('ul', cls); items.forEach(x => u.append(el('li', x[1] || '', x[0]))); return u; };
+  const out = [el('div', 'sheet-grab'), el('h2', '', pqT('h')), el('p', 'sheet-sub', pqT('sub'))];
+  if (ui.step){
+    const steps = ui.on ? [[1, 's1'], [2, 's2'], [3, 's3'], [4, 's4']] : [[1, 's1'], [3, 's3b'], [4, 's4']];
+    out.push(list('pq-list pq-steps', steps.map(([n, k]) => [pqT(k), n < ui.step ? 'done' : n === ui.step ? 'now' : ''])),
+             el('p', 'sheet-sub', pqT('wait')));
+    box.replaceChildren(...out);
+    return;
+  }
+  if (ui.note) out.push(el('div', 'notice ' + (ui.bad ? 'notice-err' : 'notice-ok'), ui.note));
+  if (ui.key === 'fail') out.push(el('div', 'notice notice-warn', aptT('node')), btn('btn btn-tinted', pqT('again'), () => pqLook(ui)));
+  else {
+    const names = { ed: 'nowEd', pq: 'nowPq', other: 'nowOther' };
+    out.push(kv(pqT('now'), ui.key ? pqT(names[ui.key]) : '…'));
+    if (ui.key === 'ed' || ui.key === 'pq') out.push(kv(pqT('fee'), pqT('from').replace('%f', pqApt((ui.key === 'pq' ? PQ_GAS.pq : PQ_GAS.plain) * ui.price))));
+  }
+  if (ui.key === 'ed'){
+    out.push(list('pq-list', [[pqT('p1')], [pqT('p2')], [pqT('p3')], [pqT('p4').replace('%f', pqApt((PQ_GAS.pq - PQ_GAS.plain) * ui.price))]]));
+    if (ui.have < ui.need) out.push(el('div', 'notice notice-warn', pqT('need').replace('%f', pqApt(ui.need))));
+    else {
+      const lab = el('label', 'check'), c = el('input');
+      c.type = 'checkbox'; c.checked = !!ui.agree;
+      const go = btn('btn', pqT('on'), () => pqSwitch(true), !ui.agree);
+      c.onchange = () => { ui.agree = c.checked; go.disabled = !c.checked; };
+      lab.append(c, el('span', '', pqT('agree')));
+      out.push(lab, go);
+    }
+  }
+  if (ui.key === 'pq') out.push(list('pq-list', [[pqT('p5')], [pqT('p3')]]), btn('btn btn-tinted', pqT('off'), () => pqSwitch(false)));
+  if (ui.key === 'other') out.push(el('div', 'notice notice-warn', pqT('other')));
+  out.push(btn('btn btn-plain', pqT('close'), closePqSheet));
+  box.replaceChildren(...out);
+}
+async function pqSwitch(on){
+  const ui = pqUi;
+  if (!ui || ui.step || ui.w !== wallet) return;
+  if (!await confirmSensitive(pqT(on ? 'askOn' : 'askOff')) || ui !== pqUi || ui.step) return;
+  ui.on = on; ui.note = null; ui.step = 1; renderPq();
+  try{
+    await aptPqRotate(ui.w, on, MAINNET.aptos, n => { ui.step = n; renderPq(); });
+    ui.note = pqT(on ? 'okOn' : 'okOff'); ui.bad = false;
+  } catch(e){
+    /* Пока не подписали, обрыв связи ничего не меняет; после — aptPqRotate
+       говорит «не подтвердила» сам. Сырое «Failed to fetch» не показываем. */
+    ui.note = e instanceof TypeError || e.message === aptT('node') ? pqT('nonet') : e.message; ui.bad = true;
+    logError('aptos pq: ' + e.message);
+  }
+  ui.step = 0; ui.agree = false;
+  await pqLook(ui);
 }
 
 async function solSend(w, send, cfg){
@@ -14431,7 +14801,7 @@ async function askPersistentStorage(){
 
 /* Номер сборки. Нужен ровно для одного: понять, ту ли версию человек
    смотрит. Без него на вопрос «а вы обновились?» ответить нечем. */
-const BUILD = '2026-12-16.1';   // 1.1.5: касса через страницу оплаты, Solana — выбор кошелька
+const BUILD = '2026-12-24.1';   // постквантовый ключ Aptos, пароль при обмене поверх окна
 /* Версия приложения — та же, что у Android-сборки (versionName). Её видно
    в подвале настроек; раньше там стояло «версия 1.0», вписанное прямо в
    перевод, и оно не менялось с выпусками. Номер сборки (дата) остаётся

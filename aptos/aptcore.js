@@ -12,6 +12,10 @@
      entryFunction(...)         BCS of an entry function call
      rawTransaction(...)        BCS of a RawTransaction
      signedTransaction(...)     BCS of a SignedTransaction (ed25519)
+     pqSeed, pqAuthKey, pqSignedTransaction, pqSimulationTransaction
+                                the same for a post-quantum key (AIP-137,
+                                SLH-DSA-SHA2-128s); the signature itself comes
+                                from lib/slh-dsa.min.js
      args: addr(), u64(), bytes(), bool()   BCS-encoded arguments
 
    Checked against the official Aptos TS SDK in audit/t124-aptcore.mjs. */
@@ -134,6 +138,43 @@
   /* For simulation the node wants the same, with an all-zero signature. */
   const simulationTransaction = (raw, publicKey) => concat(raw, new Uint8Array([0]), bcsBytes(publicKey), bcsBytes(new Uint8Array(64)));
 
+  // ---------- post-quantum key of an account (AIP-137, SLH-DSA-SHA2-128s) ----------
+  /* The account keeps its address; only the authentication key changes. From
+     the same phrase, the way AIP-137 and the official SDK do it: SLIP-0010 with
+     its own HMAC key, all levels hardened; the 32-byte key and the first 16
+     bytes of the chain code make the three 16-byte seeds. AIP-137 calls the
+     path scheme preliminary, so another wallet may one day derive a different
+     key from the same phrase: keep this function as it is. */
+  async function pqSeed(bip39Seed, path){
+    let I = await hmac512(utf8('SLH-DSA-SHA2-128s seed'), bip39Seed), IL = I.slice(0, 32), IR = I.slice(32);
+    for (const idx of (path || PATH)){
+      const h = (idx | 0x80000000) >>> 0, d = new Uint8Array(37); d.set(IL, 1);
+      d[33] = h >>> 24; d[34] = (h >>> 16) & 255; d[35] = (h >>> 8) & 255; d[36] = h & 255;
+      I = await hmac512(IR, d); IL = I.slice(0, 32); IR = I.slice(32);
+    }
+    return concat(IL, IR.slice(0, 16));
+  }
+  const PQ_SIG = 7856;
+  function pqPublicKey(pub){                               // AnyPublicKey::SlhDsa_Sha2_128s (5)
+    if (!pub || pub.length !== 32) throw new Error('bad post-quantum public key');
+    return concat(new Uint8Array([5]), bcsBytes(pub));
+  }
+  const pqAuthKey = pub => hex(sha3_256(concat(pqPublicKey(pub), new Uint8Array([2]))));   // scheme 2 = SingleKey
+  function pqSignedTransaction(raw, pub, sig){
+    if (!sig || sig.length !== PQ_SIG) throw new Error('bad post-quantum signature');
+    // TransactionAuthenticator::SingleSender (4), AccountAuthenticator::SingleKey (2), AnySignature::SlhDsa_Sha2_128s (4)
+    return concat(raw, new Uint8Array([4, 2]), pqPublicKey(pub), new Uint8Array([4]), bcsBytes(sig));
+  }
+  const pqSimulationTransaction = (raw, pub) => pqSignedTransaction(raw, pub, new Uint8Array(PQ_SIG));
+  /* Key change: the account gets a new authentication key, 32 bytes
+     (pqAuthKey(pub), or the address itself for the ordinary key it was made
+     with). The network does not check that we hold the new key: the caller
+     must do it first (see aptPqProbe in the wallet).
+     The neighbour rotate_authentication_key_from_public_key will not do: on
+     mainnet and testnet its Move code does not know post-quantum keys yet and
+     aborts with E_INVALID_PUBLIC_KEY_TYPE (24 Dec 2026; only devnet does). */
+  const rotateKey = authKey => entryFunction('0x1::account::rotate_authentication_key_call', [], [arg.bytes(addrBytes(authKey))]);
+
   function toUnits(amount, decimals){
     const s = String(amount == null ? '' : amount).trim();
     if (!/^\d+(\.\d+)?$/.test(s)) return null;
@@ -143,7 +184,8 @@
   }
 
   const APT = { sha3_256, hex, unhex, normAddr, isAddress, addressOf, keyFromSeed, PATH, arg, entryFunction, rawTransaction,
-                signingMessage, signedTransaction, simulationTransaction, structTag, toUnits };
+                signingMessage, signedTransaction, simulationTransaction, structTag, toUnits,
+                pqSeed, pqAuthKey, pqPublicKey, pqSignedTransaction, pqSimulationTransaction, rotateKey };
   if (typeof module !== 'undefined' && module.exports) module.exports = APT;
   root.APT = APT;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
