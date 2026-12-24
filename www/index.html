@@ -2255,27 +2255,6 @@ html.android .push-in, html.android .pop-in{ animation-duration:.2s; }
   </div>
 </div>
 
-<!-- ===================== ПОДТВЕРЖДЕНИЕ ОПАСНОГО ДЕЙСТВИЯ =====================
-     Сначала лицо или отпечаток — молча, окно при этом уже открыто, чтобы
-     человек понимал, на что отвечает системный запрос. Не вышло или нечем —
-     остаётся пароль от кошелька, и он проверяется настоящей расшифровкой
-     хранилища, а не сравнением строк. -->
-<div class="hidden sheet-backdrop" id="confirmModal">
-  <div class="sheet">
-    <div class="sheet-grab"></div>
-    <h2 data-i18n="k7d1d7749">Подтвердите действие</h2>
-    <p class="sheet-sub" id="confirmReason"></p>
-    <p class="sheet-sub hidden" id="confirmBioWait" data-i18n="k77684de0">Смотрим на телефон — система спрашивает лицо или отпечаток</p>
-    <div class="field hidden" id="confirmPassField">
-      <label class="field-label" data-i18n="kc89b501e">Пароль от кошелька</label>
-      <input id="confirmPass" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')confirmSubmit()">
-    </div>
-    <div class="notice notice-err hidden" id="confirmError"></div>
-    <button class="btn hidden" id="confirmBtn" onclick="confirmSubmit()" data-i18n="ke2603bcc">Подтвердить</button>
-    <button class="btn btn-plain" onclick="confirmCancel()" data-i18n="k987b33c6">Отмена</button>
-  </div>
-</div>
-
 <!-- ===================== CHANGE PASSWORD SHEET ===================== -->
 <div class="hidden sheet-backdrop" id="passwordModal">
   <div class="sheet">
@@ -2708,6 +2687,32 @@ html.android .push-in, html.android .pop-in{ animation-duration:.2s; }
     <button class="btn btn-tinted" onclick="downloadBackup()" data-i18n="k6e788e2c">Сохранить файлом</button>
     <button class="btn btn-tinted" onclick="copyBackup(this)" data-i18n="k8d1d6881">Скопировать текст</button>
     <button class="btn btn-plain" onclick="closeBackupSheet()" data-i18n="k34e1413d">Готово</button>
+  </div>
+</div>
+
+<!-- ===================== ПОДТВЕРЖДЕНИЕ ОПАСНОГО ДЕЙСТВИЯ =====================
+     Сначала лицо или отпечаток — молча, окно при этом уже открыто, чтобы
+     человек понимал, на что отвечает системный запрос. Не вышло или нечем —
+     остаётся пароль от кошелька, и он проверяется настоящей расшифровкой
+     хранилища, а не сравнением строк.
+
+     ДЕРЖИМ ПОСЛЕДНИМ СРЕДИ ОКОН: у всех окон одна высота слоя, и сверху
+     лежит то, что ниже в файле. Раньше это окно стояло вторым, и при обмене
+     пароль спрашивали под листом обмена: человек жал «Обменять», и ничего
+     не происходило (найдено 24.12.2026). -->
+<div class="hidden sheet-backdrop" id="confirmModal">
+  <div class="sheet">
+    <div class="sheet-grab"></div>
+    <h2 data-i18n="k7d1d7749">Подтвердите действие</h2>
+    <p class="sheet-sub" id="confirmReason"></p>
+    <p class="sheet-sub hidden" id="confirmBioWait" data-i18n="k77684de0">Смотрим на телефон — система спрашивает лицо или отпечаток</p>
+    <div class="field hidden" id="confirmPassField">
+      <label class="field-label" data-i18n="kc89b501e">Пароль от кошелька</label>
+      <input id="confirmPass" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')confirmSubmit()">
+    </div>
+    <div class="notice notice-err hidden" id="confirmError"></div>
+    <button class="btn hidden" id="confirmBtn" onclick="confirmSubmit()" data-i18n="ke2603bcc">Подтвердить</button>
+    <button class="btn btn-plain" onclick="confirmCancel()" data-i18n="k987b33c6">Отмена</button>
   </div>
 </div>
 
