@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="theme-color" content="#101015">
+<title>Quantum check: is your crypto key still hidden? · NoN Wallet</title>
+<meta name="description" content="A quantum computer would need your public key. Most addresses hide it until the first payment you send. Paste an address and see if yours is still hidden. Free, no connection, no signature.">
+<link rel="canonical" href="https://tavarov.com/quantum">
+<link rel="icon" href="/assets/brand-mark.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://tavarov.com/quantum">
+<meta property="og:title" content="Can a quantum computer see your key?">
+<meta property="og:description" content="Paste a public address: Bitcoin, Ethereum, BNB Chain, Base, Solana, TRON, Aptos. No connection or signature.">
+<meta property="og:image" content="https://tavarov.com/social/quantum.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A cat looks out of a cardboard box. Can a quantum computer see your key?">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@TavarovWallet">
+<meta name="twitter:image" content="https://tavarov.com/social/quantum.jpg">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Quantum check","url":"https://tavarov.com/quantum","description":"Shows whether the public key of a crypto address has been revealed on the blockchain yet.","applicationCategory":"FinanceApplication","operatingSystem":"Any (web browser)","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"Tavarov","url":"https://tavarov.com"}}</script>
+<style>
+@font-face{font-family:Manrope;src:url(/fonts/manrope-latin.woff2);font-weight:200 800;font-display:swap}
+@font-face{font-family:Manrope;src:url(/fonts/manrope-latin-ext.woff2);font-weight:200 800;font-display:swap;unicode-range:U+0100-02AF,U+1E00-1EFF,U+20A0-20C0}
+@font-face{font-family:Manrope;src:url(/fonts/manrope-cyrillic.woff2);font-weight:200 800;font-display:swap;unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+*{box-sizing:border-box}
+body{--accent:#b9a2ff;--tone:#8de7c2;margin:0;background:#101015;color:#faf9ff;font:16px/1.55 Manrope,system-ui,sans-serif;color-scheme:dark}
+:lang(tg) body{font-family:system-ui,sans-serif}
+nav,main{width:min(100% - 40px,980px);margin:auto}
+nav{display:flex;align-items:center;gap:18px;padding:24px 0;font-size:14px}
+a{color:inherit;text-decoration:none}
+.brand{font-weight:800;font-size:20px;letter-spacing:-.7px;margin-right:auto}
+.brand span,h1 span{color:var(--accent)}
+select{background:#1c1b23;color:#d5d2de;border:1px solid #3c3947;border-radius:10px;font:inherit;padding:8px 6px;min-height:40px}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);column-gap:9%;align-items:start;padding:4vh 0 70px}
+h1{font-size:clamp(44px,6.4vw,78px);font-weight:800;line-height:1;letter-spacing:-.065em;margin:0 0 20px}
+:lang(ru) h1,:lang(tg) h1,:lang(es) h1,:lang(pt) h1{font-size:clamp(38px,5vw,60px)}
+.lead{color:#d0cdd9;margin:0 0 24px;max-width:470px}
+label{font-size:14px;color:#cbc8d5}
+input,button{width:100%;font:inherit;border:0;border-radius:14px;min-height:52px;padding:14px;color:inherit}
+input{font-size:16px;background:#1c1b23;border:1px solid #3c3947;margin:6px 0 10px}
+button{background:#26242f;font-weight:700;cursor:pointer}
+button:hover{filter:brightness(1.12)}
+button:disabled{opacity:.55;cursor:wait}
+form button{background:var(--accent);color:#171421}
+:is(a,button,input,select,summary):focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.note{font-size:13px;line-height:1.55;color:#aba7b9;margin:14px 0 0}
+#verdict:not(:empty){margin-top:26px;padding-top:24px;border-top:1px solid #2d2b37;scroll-margin-top:16px}
+#verdict h2{font-size:27px;font-weight:800;line-height:1.15;letter-spacing:-.035em;color:var(--tone);margin:0 0 10px}
+#verdict p{color:#dcd9e4;margin:0 0 12px}
+#verdict p.note{color:#aba7b9;margin:14px 0 0}
+#verdict div{display:flex;gap:10px;margin-top:14px}
+#verdict details{margin-top:18px}
+#verdict summary{padding:12px 0;font-size:14px;color:#dcd9e4}
+#verdict ul{list-style:none;margin:16px 0 0;padding:0;font-size:14px}
+#verdict li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid #23212b;color:#b7b3c4}
+#verdict li b{font-weight:700;color:#f2f0f8;font-variant-numeric:tabular-nums}
+#verdict details ul{margin:0 0 6px}
+#verdict details li:last-child{border:0}
+#verdict li.seen b{color:var(--tone)}
+.card{grid-column:2;grid-row:1/span 2;position:sticky;top:20px}
+canvas{display:block;width:100%;border-radius:24px}
+.busy canvas{animation:shake .45s ease-in-out infinite}
+@keyframes shake{25%{transform:rotate(-.7deg) translateX(-3px)}75%{transform:rotate(.7deg) translateX(3px)}}
+.row{display:flex;gap:10px;margin-top:10px}
+.row button{font-size:14px;padding:12px 6px;min-height:48px}
+#post{display:inline-block;color:var(--accent);font-size:14px;padding:12px 0}
+#demo{font-size:14px;color:#aba7b9;margin:12px 0 0}
+.more{margin-top:40px}
+details{border-top:1px solid #2d2b37}
+details:last-of-type{border-bottom:1px solid #2d2b37}
+summary{cursor:pointer;font-weight:700;padding:15px 0;display:flex;justify-content:space-between;gap:14px;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:'+';color:var(--accent);font-size:22px;line-height:1;font-weight:500}
+details[open] summary::after{content:'–'}
+details p{margin:0 0 18px;color:#c6c2d1;font-size:15px}
+details a,.cta{color:var(--accent);font-weight:700}
+.cta{display:inline-block;margin-top:24px;padding:4px 0}
+[hidden]{display:none!important}
+@media(max-width:760px){nav,main{max-width:460px}nav{padding:16px 0;gap:12px}.brand{font-size:18px}main{grid-template-columns:100%;padding-top:14px}.card{grid-column:1;grid-row:auto;position:static;margin-top:28px}h1 br{display:none}h1,:lang(ru) h1,:lang(tg) h1,:lang(es) h1,:lang(pt) h1{font-size:41px;margin-bottom:14px}}
+@media(max-width:360px){h1,:lang(ru) h1,:lang(tg) h1,:lang(es) h1,:lang(pt) h1{font-size:35px}}
+@media(prefers-reduced-motion:reduce){.busy canvas{animation:none;opacity:.6}}
+</style></head><body>
+<nav><a class="brand" href="/wallet">N<span>(•)</span>N Wallet</a><select id="lang" aria-label="Language"><option value="en">EN</option><option value="ru">RU</option><option value="es">ES</option><option value="pt">PT</option><option value="tr">TR</option><option value="tg">TG</option><option value="id">ID</option></select><a href="/games" data-w="games">Games ↗</a></nav>
+<main>
+<div>
+<h1>Quantum <br><span>check.</span></h1>
+<p class="lead" data-w="lead">A quantum computer would need your public key, and an address hides it until you send money for the first time. Is yours still hidden?</p>
+<form autocomplete="off" novalidate><label for="address" data-w="label">Public wallet address</label>
+<input id="address" type="text" spellcheck="false" autocapitalize="none" autocorrect="off" placeholder="0x…, bc1…, T… or Solana" maxlength="600">
+<button data-w="go">Check my address ↗</button></form>
+<p class="note" data-w="note">No connection, no signature. Your browser asks public nodes directly: the address never reaches us and stays off the picture. Never paste a private key or a seed phrase.</p>
+<section id="verdict" aria-live="polite"></section>
+</div>
+<section class="card" id="card"><canvas width="1080" height="1350" role="img"></canvas>
+<p id="demo" data-w="demo">This is an example. Paste an address to see yours.</p>
+<div id="give" hidden><div class="row"><button id="save" data-w="save">Save PNG ↓</button><button id="share" data-w="share" hidden>Share ↗</button></div><a id="post" target="_blank" rel="noopener noreferrer" data-w="post">Post on X ↗</a></div></section>
+<div class="more" id="more"></div>
+</main>
+<script src="/quantum-words.js?v=30c2b78089f3"></script><script src="/quantum-art.js?v=39fea84c9c06"></script><script src="/quantum.js?v=b7028117dc0f"></script><script src="/quantum-ui.js?v=8a2a4e273b7a"></script>
+</body></html>

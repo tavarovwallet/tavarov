@@ -20,5 +20,6 @@ for name in ['app.js', 'app.css', 'creator-translations.js']:
 import glob
 for page in sorted(glob.glob(str(R / 'site' / '**' / '*.html'), recursive=True)):
     rel = str(pathlib.Path(page).relative_to(R))
-    for name in ['translations.js', 'audience-translations.js', 'i18n.js', 'site.js', 'site.css', 'donate.js', 'donate.css']:
+    for name in ['translations.js', 'audience-translations.js', 'i18n.js', 'site.js', 'site.css', 'donate.js', 'donate.css',
+                 'quantum-words.js', 'quantum-art.js', 'quantum.js', 'quantum-ui.js']:
         sub(rel, '/' + name, 'site/' + name)
