@@ -9,7 +9,7 @@
       restoring from the 12 words elsewhere;   5. back to the ordinary key;
    6. refusals, lies, lost connections: nothing is signed that we would regret;
    7. a stranger's key on the account: warning, no sending;   8. no workers: still signs;
-   9. seven languages have every text.
+   9. seven languages have every text;   10. no warning about names, which Aptos does not have.
    Run: cd audit && AUDIT_WWW=$PWD/../www node t129-aptos-pq-wallet.mjs */
 import { boot, reporter, answerConfirm } from './boot.mjs';
 import { createRequire } from 'node:module';
@@ -133,6 +133,9 @@ const stranger = APT.addressOf(nacl.sign.keyPair().publicKey); net.key = strange
 R.ok('7. a stranger\'s key: warning on the main screen', /не пополняйте/.test(await chip(page) || ''), await chip(page));
 s = await pay(page); R.ok('7. a stranger\'s key: refused before anything is signed', !s.sent.length && /не из вашей фразы/.test(s.text), s.text.slice(0, 110));
 await open(page); R.ok('7. and there is nothing to press', (await buttons(page)).join() === 'Закрыть'); await page.evaluate(() => closePqSheet());
+
+const names = await page.evaluate(() => { tab = 'settings'; renderWalletState(); const seen = () => !document.getElementById('myNameGroup').classList.contains('hidden'); const here = seen(); switchNetwork('bnb'); renderWalletState(); const there = seen(); switchNetwork('aptos'); return [here, there]; });
+R.ok('10. settings on Aptos: no false alarm about names, which exist elsewhere', names[0] === false && names[1] === true, names.join());
 
 const gaps = await page.evaluate(() => Object.keys(LANGS).flatMap(l => Object.keys(PQ_TXT.ru).filter(k => !(PQ_TXT[l] && PQ_TXT[l][k]) || (/%f/.test(PQ_TXT.ru[k]) !== /%f/.test(PQ_TXT[l][k]))).map(k => l + '.' + k)));
 R.ok('9. every language has every text', !gaps.length, gaps.join(' '));

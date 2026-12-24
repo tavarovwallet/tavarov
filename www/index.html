@@ -12560,8 +12560,9 @@ async function refreshMyName(silent){
 function renderMyName(){
   /* Раздел показываем всегда, когда есть кошелёк. Прятать его в основной
      сети нельзя: человек ищет «где занять имя», не находит ничего и решает,
-     что сломано. Лучше показать и объяснить, почему пока не работает. */
-  const haveWallet = !!wallet && !!wallet.evm;
+     что сломано. Лучше показать и объяснить, почему пока не работает.
+     В Aptos имён нет вовсе, и «обновите страницу» там только пугало. */
+  const haveWallet = !!wallet && !!wallet.evm && network !== 'aptos';
   const on = !!namesAddress() && haveWallet;
   ['myNameTitle','myNameGroup','myNameNote'].forEach(id=>{
     const el = document.getElementById(id);
