@@ -59,9 +59,13 @@ is((await btc(0,0,'1BoatSLRHtKNngkdXEeobR76b53LETtpyT')).old,true,'old address: 
 const tron=async(acc,grid)=>{answer=url=>url.includes('/wallet/')?acc:grid;return (await Q.check({kind:'tron',address:'TH2f18WjXpquy5NuS4cUV2Yh79JJbHvzWY'})).verdict};
 is(await tron({},{success:true,data:[]}),'hidden');is(await tron({latest_opration_time:1},{success:true,data:[]}),'open');is(await tron({create_time:1},{success:true,data:[{}]}),'open','the second opinion counts');
 is(await tron({type:'Contract'},{}),'contract');is(await tron({create_time:1},{status:429}),'hidden','TronGrid may be busy, the node has answered');is(await tron({status:503},{}),'unknown');
-const apt=async(seq,{any=[],sig={type:'ed25519_signature'},idx=true}={})=>{calls=[];answer=url=>url.includes('graphql')?(idx?{data:{user_transactions:any}}:{status:429}):url.includes('/transactions')?[{signature:sig}]:seq===null?{status:500}:{sequence_number:seq};return (await Q.check({kind:'aptos',address:'0x'+'ab'.repeat(32)})).verdict};
-is(await apt('0'),'hidden');is(await apt('4'),'open');is(await apt('0',{any:[{version:5}]}),'open','orderless transactions leave the counter at zero');is(await apt('0',{idx:false}),'unknown','indexer silent: no verdict');
-is(await apt('4',{sig:{type:'single_sender',public_key:{type:'slh_dsa_sha2_128s'}}}),'pq');is(await apt(null),'unknown');
+const APT='0x'+'ab'.repeat(32),NEW='0x'+'cd'.repeat(32),ED={type:'ed25519_signature'},SLH={type:'single_sender',public_key:{type:'slh_dsa__sha2_128s'}},CALL='0x1::account::rotate_authentication_key_call';
+const apt=async(seq,{any=[],key=APT,sig=ED,fn='0x1::aptos_account::transfer',good=true,idx=true,list=true}={})=>{calls=[];answer=url=>url.includes('graphql')?(idx?{data:{user_transactions:any}}:{status:429}):url.includes('/transactions')?(list?[{signature:sig,success:good,payload:{function:fn}}]:{status:503}):seq===null?{status:500}:{sequence_number:seq,authentication_key:key};return Q.check({kind:'aptos',address:APT})};
+const aptv=async(...a)=>(await apt(...a)).verdict;
+is(await aptv('0'),'hidden');is(await aptv('4'),'open');is(calls.length,1,'the key is the first one: one question is enough');is(await aptv('0',{any:[{version:5}]}),'open','orderless transactions leave the counter at zero');is(await aptv('0',{idx:false}),'unknown','indexer silent: no verdict');is(await aptv(null),'unknown');
+is(await aptv('4',{key:NEW,sig:SLH}),'pq','on a post-quantum key');is(await aptv('4',{key:NEW}),'open','another ordinary key, already used');is(await aptv('4',{key:NEW,list:false}),'unknown','key changed, last transaction not known: no guess');
+{const r=await apt('5',{key:NEW,fn:CALL});is([r.verdict,r.changed],['hidden',true],'the key was just changed: nobody has seen the new one')}
+is(!!(await apt('5',{key:NEW,fn:CALL,good:false})).changed,false,'a failed change is not a change');is(await aptv('6',{sig:SLH,fn:CALL}),'open','back on the first key: it was shown long ago');
 calls=[];is((await Q.check({kind:'solana',address:'x'})).verdict,'always');is((await Q.check({kind:'taproot',address:'x'})).verdict,'always');is((await Q.check({kind:'program',address:'x'})).verdict,'contract');is(calls,[],'Solana and bc1p need no network');
 
 // ---- our own server is never asked, and the site's policy lets every node through

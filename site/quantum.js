@@ -142,21 +142,29 @@ async function tron(address){
  if(!sent)try{sent=await ask(TRON.slice(1,2),'/v1/accounts/'+address+'/transactions?only_from=true&limit=1',null,j=>need(j&&j.success&&Array.isArray(j.data),j.data.length>0))}catch{}
  return {verdict:sent?'open':'hidden',rows:[{name:'TRON',sent:sent?true:0n}]};
 }
-/* Aptos. The counter gives the answer when it is above zero, and the last
-   transaction tells what kind of key signed it: since December 2026 an account
-   can move to a post-quantum one (SLH-DSA). "Orderless" transactions leave the
-   counter at zero, so then the indexer is asked too. No order_by there: with
-   it the indexer reads the whole chain for an address that never sent. */
+/* Aptos. The counter gives the answer when it is above zero. "Orderless"
+   transactions leave it at zero, so then the indexer is asked too. No order_by
+   there: with it the indexer reads the whole chain for an address that never
+   sent.
+   The key can be changed without changing the address. While the key on the
+   account is the one the address was made of, it was shown by the first
+   payment. Otherwise the last transaction tells: signed with SLH-DSA, the
+   account is on a post-quantum key (possible since December 2026); or it was
+   the change itself, which names the new key only by its hash, so nobody has
+   seen that one yet. */
 async function aptos(address){
- const seq=await ask(APTOS,'/accounts/'+address,null,j=>need(j&&/^\d+$/.test(j.sequence_number),BigInt(j.sequence_number)));
+ const own='0x'+address.slice(2).toLowerCase().padStart(64,'0');
+ const [seq,key]=await ask(APTOS,'/accounts/'+address,null,j=>need(j&&/^\d+$/.test(j.sequence_number),[BigInt(j.sequence_number),String(j.authentication_key||own).toLowerCase()]));
+ const say=(verdict,sent,more)=>({verdict,rows:[{name:'Aptos',sent}],sent,...more});
  if(seq>0n){
-  let signed='';
-  try{signed=await ask(APTOS,'/accounts/'+address+'/transactions?limit=1',null,j=>need(Array.isArray(j),JSON.stringify(j[0]?.signature||'')))}catch{}
-  return /slh_?dsa/i.test(signed)?{verdict:'pq',rows:[{name:'Aptos',sent:seq}],sent:seq}:{verdict:'open',rows:[{name:'Aptos',sent:seq}],sent:seq};
+  if(key===own)return say('open',seq);
+  const last=await ask(APTOS,'/accounts/'+address+'/transactions?limit=1',null,j=>need(Array.isArray(j)&&j[0],j[0]));
+  if(last.success===true&&last.payload?.function==='0x1::account::rotate_authentication_key_call')return say('hidden',seq,{changed:true});
+  return say(/slh_?dsa/i.test(JSON.stringify(last.signature||''))?'pq':'open',seq);
  }
  const any=await ask(APTOS.slice(0,1),'/graphql',{query:'query($a:String!){user_transactions(where:{sender:{_eq:$a}},limit:1){version}}',variables:{a:address}},
   j=>need(j&&j.data&&Array.isArray(j.data.user_transactions),j.data.user_transactions.length>0));
- return any?{verdict:'open',rows:[{name:'Aptos',sent:true}]}:{verdict:'hidden',rows:[{name:'Aptos',sent:0n}],sent:0n};
+ return any?{verdict:'open',rows:[{name:'Aptos',sent:true}]}:say('hidden',0n);
 }
 const silentName={btc:'Bitcoin',tron:'TRON',aptos:'Aptos',evm:'Ethereum'};
 async function check(found,tell){

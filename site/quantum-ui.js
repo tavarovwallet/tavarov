@@ -54,9 +54,10 @@ function render(){
  }
  if(s.rows)say(t.busy,'','plain',[list(s.rows)]);
  if(s.res){
-  const r=s.res,kind=r.early?'early':r.verdict==='always'?(r.net==='Solana'?'solana':'taproot'):r.verdict,extra=[];
+  const r=s.res,kind=r.early?'early':r.changed?'changed':r.verdict==='always'?(r.net==='Solana'?'solana':'taproot'):r.verdict,extra=[];
   const words=t[kind],text=words[1].replace('%n',netsOf(r)).replace('%s',(r.silent||[]).join(', '));
   if(kind==='hidden')extra.push(small(t.caveat+(r.old?' '+t.old:'')));
+  if(kind==='open'&&r.rows[0]?.name==='Aptos')extra.push(small(t.move));
   if(r.rows.length>1){ // the full list is one tap away, so that the picture stays close
    const d=document.createElement('details'),c=document.createElement('summary');c.textContent=t.nets.replace('%n',num(r.rows.length));
    d.open=kind==='unknown';d.append(c,list(r.rows));extra.push(d);
