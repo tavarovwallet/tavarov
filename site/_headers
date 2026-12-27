@@ -61,6 +61,11 @@
   X-Frame-Options: DENY
 /social/*
   Cache-Control: public, max-age=86400
+# Pictures of the main pages. A changed picture gets a new name.
+/art/*
+  Cache-Control: public, max-age=604800
+/fonts/*
+  Cache-Control: public, max-age=2592000
 /en/*
   Cache-Control: no-cache
 
@@ -69,7 +74,11 @@
   Cache-Control: no-cache
 /wallet
   Cache-Control: no-cache
-/site.css
+/look.css
+  Cache-Control: no-cache
+/look-translations.js
+  Cache-Control: no-cache
+/instant.js
   Cache-Control: no-cache
 /site.js
   Cache-Control: no-cache
@@ -88,9 +97,6 @@
   Cache-Control: no-cache
 
 /donate.js
-  Cache-Control: no-cache
-
-/donate.css
   Cache-Control: no-cache
 
 /donate-core.mjs

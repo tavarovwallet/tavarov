@@ -43,7 +43,7 @@
   const $ = id => document.getElementById(id);
   const words = {
     en:['Accept crypto','payments.','Share a payment link and get USDT or USDC directly in your wallet.','Amount','Network','Your wallet address','Create payment link','No registration required','Enter a positive amount with up to % decimals.','Check the recipient address for this network.','Payment link','Copy link','Copied','New payment link','Expires in','Expired','Select and copy the link manually.','Currency'],
-    ru:['Принимайте','криптовалюту','Отправьте ссылку и получите USDT или USDC прямо на свой кошелёк.','Сумма','Сеть','Адрес вашего кошелька','Создать ссылку на оплату','Без регистрации','Введите сумму больше нуля, до % знаков после запятой.','Проверьте адрес получателя в выбранной сети.','Ссылка на оплату','Скопировать ссылку','Скопировано','Новая ссылка','Осталось','Срок истёк','Скопируйте ссылку вручную.','Валюта'],
+    ru:['Принимайте','криптовалюту.','Отправьте ссылку и получите USDT или USDC прямо на свой кошелёк.','Сумма','Сеть','Адрес вашего кошелька','Создать ссылку на оплату','Без регистрации','Введите сумму больше нуля, до % знаков после запятой.','Проверьте адрес получателя в выбранной сети.','Ссылка на оплату','Скопировать ссылку','Скопировано','Новая ссылка','Осталось','Срок истёк','Скопируйте ссылку вручную.','Валюта'],
     es:['Acepta pagos','en cripto.','Comparte un enlace y recibe USDT o USDC en tu billetera.','Importe','Red','Tu dirección','Crear enlace de pago','Sin registro','Importe positivo con hasta % decimales.','Revisa la dirección en esta red.','Enlace de pago','Copiar enlace','Copiado','Nuevo enlace','Caduca en','Caducado','Copia el enlace manualmente.','Moneda'],
     pt:['Aceite cripto','em pagamentos.','Envie um link e receba USDT ou USDC na sua carteira.','Valor','Rede','Endereço da carteira','Criar link de pagamento','Sem cadastro','Valor positivo com até % casas decimais.','Confira o endereço na rede escolhida.','Link de pagamento','Copiar link','Copiado','Novo link','Expira em','Expirado','Copie o link manualmente.','Moeda'],
     tr:['Kripto ödeme','alın.','Bağlantı paylaşarak cüzdanınıza USDT veya USDC alın.','Tutar','Ağ','Cüzdan adresiniz','Ödeme bağlantısı oluştur','Kayıt gerekmez','En fazla % ondalık basamaklı pozitif tutar girin.','Bu ağ için adresi kontrol edin.','Ödeme bağlantısı','Bağlantıyı kopyala','Kopyalandı','Yeni bağlantı','Kalan süre','Süre doldu','Bağlantıyı elle kopyalayın.','Para birimi'],
@@ -60,13 +60,6 @@
     const net = $('network').value;
     $('money').disabled = net === 'base';
     if (net === 'base') $('money').value='USDC';
-    const usd = $('money').value==='USDC';
-    $('unit').textContent=$('money').value;
-    const token=document.querySelector('.instant .token');
-    token.textContent=usd?'$':'₮';
-    token.style.background=usd?'#2775ca':'#26a17b';
-    $('chain').textContent=$('network').selectedOptions[0].text;
-    document.querySelector('.instant .field>svg').style.display=net==='bnb'?'':'none';
     $('address').placeholder=net==='solana'?'Solana':net==='aptos'?'Aptos · 0x…':'0x…';
     $('warning').hidden=true;
   }
@@ -74,11 +67,10 @@
     w=words[document.documentElement.lang]||words.en;
     const title=document.querySelector('.instant h1');
     title.replaceChildren(w[0],document.createElement('br'),w[1]);
-    for(const [i,selector] of Object.entries({2:'.intro p',3:'label[for=amount]',4:'label[for=network]',5:'label[for=address]',6:'#entry button span',7:'#entry p:last-child',10:'#out h2',11:'#copy',13:'#back'})){
+    for(const [i,selector] of Object.entries({2:'.intro p',3:'label[for=amount]',4:'label[for=network]',5:'label[for=address]',6:'#entry .go',7:'#free',10:'#out h2',11:'#copy',13:'#back',17:'label[for=money]'})){
       document.querySelector('.instant '+selector).textContent=w[i];
     }
     $('link').setAttribute('aria-label',w[10]);
-    $('money').setAttribute('aria-label',w[17]);
     $('notice').textContent='';
     sync();
     if(active){ tick(); paint(); }
@@ -108,7 +100,7 @@
     $('copy').hidden=$('deadline').hidden=paid;
     if(paid){
       $('notice').textContent='';
-      $('qr').hidden=$('link').hidden=$('copy').disabled=true;
+      $('qr').hidden=$('link-row').hidden=$('copy').disabled=true;
     }
   }
   function stop(){
@@ -162,7 +154,7 @@
     if(!left){
       clearInterval(timer);
       $('copy').disabled=true;
-      $('qr').hidden=$('link').hidden=true;
+      $('qr').hidden=$('link-row').hidden=true;
       paint();
     }
   }
@@ -201,11 +193,11 @@
     const payload=btoa(JSON.stringify(invoice)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
     const url='https://wallet.tavarov.com/pay#p='+payload;
     $('link').value=url;
-    $('detail').textContent=a+' '+c+' · '+$('chain').textContent;
+    $('detail').textContent=a+' '+c+' · '+$('network').selectedOptions[0].text;
     $('destination').textContent=m;
     $('notice').textContent='';
     $('qr').replaceChildren();
-    $('qr').hidden=$('link').hidden=$('out').hidden=$('copy').disabled=false;
+    $('qr').hidden=$('link-row').hidden=$('out').hidden=$('copy').disabled=false;
     $('entry').hidden=true;
     timer=setInterval(tick,1000);
     tick();

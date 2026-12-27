@@ -23,11 +23,16 @@ form.addEventListener('submit',event=>{
  byId('link-ready').focus();
 });
 byId('edit-donation-wallet').addEventListener('click',()=>{result.hidden=true;form.hidden=false;address.focus()});
-async function copy(id){
- const input=byId(id);try{await navigator.clipboard.writeText(input.value);byId('donate-status').textContent=t('Copied.')}catch{input.focus();input.select();byId('donate-status').textContent=t('Select and copy the link.')} 
+// The button itself says "Copied": the alerts field is far from the status line.
+function sayCopied(button){
+ const word=button.firstChild;word.data=t('Copied.').replace(/\.$/,'');
+ clearTimeout(button.timer);button.timer=setTimeout(()=>{word.data=t(button.dataset.name)},1800);
 }
-byId('copy-donation-link').addEventListener('click',()=>copy('donation-link'));
-byId('copy-alert-link').addEventListener('click',()=>copy('donation-alert-link'));
+async function copy(id,button){
+ const input=byId(id);try{await navigator.clipboard.writeText(input.value);sayCopied(button);byId('donate-status').textContent=t('Copied.')}catch{input.focus();input.select();byId('donate-status').textContent=t('Select and copy the link.')} 
+}
+byId('copy-donation-link').addEventListener('click',event=>copy('donation-link',event.currentTarget));
+byId('copy-alert-link').addEventListener('click',event=>copy('donation-alert-link',event.currentTarget));
 byId('site-language')?.addEventListener('change',()=>{render();if(!error.hidden)error.textContent=t('Enter a valid wallet address for the selected network.');byId('donate-status').textContent=''});
 address.addEventListener('input',()=>{error.hidden=true;address.removeAttribute('aria-invalid')});
 const revealAlerts=()=>{if(location.hash==='#stream-alerts')byId('stream-alerts').open=true};
