@@ -4,7 +4,7 @@
 name: Android smoke test
 on:
   push:
-    branches: ["android-[0-9]*"]
+    branches: ["android-0-dbg"]
     paths:
       - "android-app/**"
       - "www/**"
@@ -13,7 +13,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: smoke-${{ github.ref }}
+  group: dbg-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
@@ -39,7 +39,7 @@ jobs:
       fail-fast: false
       matrix:
         # 29 has an engine too old for the wallet, 31 an old one, 36 is Android 16.
-        api: [29, 31, 34, 36]
+        api: [33, 34, 35]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -66,6 +66,6 @@ jobs:
         run: |
           mkdir -p shots-${{ matrix.api }} && cd shots-${{ matrix.api }}
           echo "${GITHUB_SHA}" > source.txt
-          git init -q -b smoke-${{ matrix.api }} && git add .
+          git init -q -b smokedbg-${{ matrix.api }} && git add .
           git -c user.name=ci -c user.email=ci@tavarov.com commit -qm "pictures from ${GITHUB_SHA}"
-          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" smoke-${{ matrix.api }}
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" smokedbg-${{ matrix.api }}

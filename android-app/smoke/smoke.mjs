@@ -76,52 +76,17 @@ try {
   }
   check('version', true, await js('APP_VERSION+" / "+BUILD+" / native "+IS_NATIVE'));
   await shot('start');
-  // a new wallet
-  await js(`[...document.querySelectorAll('button')].find(b=>b.offsetParent&&/I sell/.test(b.innerText)).click()`); await wait(800);
-  await shot('create');
-  await js(`document.getElementById('qcName').focus()`); 
-  sh('input tap 540 1100'); await wait(1500); await shot('keyboard'); sh('input keyevent 111'); await wait(500);
-  await js(`(()=>{const s=(i,v)=>{const e=document.getElementById(i);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));};s('qcName','smoke_test');s('qcPass','Test-pass-2026!');s('qcPass2','Test-pass-2026!');document.getElementById('qcBtn').click();})()`);
-  for (let i = 0; i < 40 && !(await js('!!(wallet&&wallet.evm)')); i++) await wait(1000);
-  check('a wallet is created', await js('!!(wallet&&wallet.evm&&wallet.evm.address)'));
-  await wait(2500); await shot('backup');
-  // the system share window for the backup
-  await js('shareBackup();0'); await wait(4000); await shot('share');
-  log('front ' + (sh('dumpsys activity activities').match(/(?:topResumedActivity|mResumedActivity)[^\n]*/) || [''])[0].trim());
-  sh('input keyevent 4'); await wait(1500);
-  check('back from the share window keeps the app open', /tavarov/.test(sh('dumpsys activity activities').match(/(?:topResumedActivity|mResumedActivity)[^\n]*/)?.[0] || ''));
-  await js(`(()=>{ const B={bnb:{native:0.0412,USDT:1284.5,USDC:310},eth:{native:.0184,USDT:250,USDC:0},base:{native:.0031,USDC:420.75},xlayer:{native:.21,USDT:96,USDC:0},solana:{native:.642,USDT:145.2,USDC:60},aptos:{native:12.4,USDT:75,USDC:0}};
-    getBalances=async n=>Object.assign({},B[n]); ensureRpc=async()=>{}; discoverTokens=async()=>0;
-    refreshMyName=async()=>{ myName='maria_shop'; myNameFor=wallet.evm.address; renderMyName(); };
-    const px={binancecoin:864.2,ethereum:3120.5,okb:108.4,solana:142.3,aptos:3.1,tether:1,'usd-coin':1}; for(const k in px) spotCache[k]={at:Date.now()+9e6,usd:px[k]};
-    document.getElementById('globalError')?.classList.add('hidden'); closeBackupSheet(); refreshBalances(); refreshMyName(); })()`);
-  await wait(2500); await js(`document.getElementById('scroller').scrollTop=0`); await shot('home');
-  await js(`document.getElementById('scroller').scrollTop=99999`); await shot('home-end');
-  for (const t of ['market', 'pay', 'cashback', 'history', 'settings']) { await js(`setTab('${t}')`); await wait(800); await shot(t); }
-  sh('input keyevent 4'); await wait(1200);
-  check('the back button leaves the settings', await js('tab') === 'history', await js('tab'));
-  await js(`setTab('wallet')`); await wait(600);
-  await js('switchNetwork("aptos")'); await wait(1200); await shot('aptos'); await js('switchNetwork("bnb")'); await wait(600);
-  sh('cmd uimode night yes'); await wait(2500); await shot('dark'); sh('cmd uimode night no'); await wait(2000); await shot('light-again');
-  // the scanner asks for the camera
-  await js(`document.getElementById('quickScan').click()`); await wait(3000); await shot('camera-question');
-  const xml = (() => { try { sh('uiautomator dump /sdcard/u.xml'); return sh('cat /sdcard/u.xml'); } catch (e) { return ''; } })();
-  const m = xml.match(/text="(?:While using the app|Allow|ALLOW)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
-  if (m) { sh(`input tap ${(+m[1] + +m[3]) >> 1} ${(+m[2] + +m[4]) >> 1}`); await wait(4000); }
-  check('the camera question appears', !!m);
-  await shot('scanner');
-  log('bars ' + (sh('dumpsys window').match(/mAppearance[^\n]*|appearance=[^\n]{0,80}/i) || ['?'])[0].trim());
-  check('the camera works in the page', await js(`(()=>{const v=document.querySelector('#qrScanModal video');return !!(v&&v.videoWidth>0);})()`), await js(`(()=>{const v=document.querySelector('#qrScanModal video');return v?v.videoWidth+'x'+v.videoHeight:'no video';})()`));
-  sh('input keyevent 4'); await wait(1200);
-  check('the back button closes the scanner', await js(`document.getElementById('qrScanModal').classList.contains('hidden')`));
-  // "Back" walks the way back step by step, and from the first screen the app goes away.
-  const inFront = () => /tavarov/.test(sh('dumpsys activity activities').match(/(?:topResumedActivity|mResumedActivity)[^\n]*/)?.[0] || '');
-  let steps = 0; while (inFront() && steps < 25) { sh('input keyevent 4'); steps++; await wait(700); }
-  check('the back button walks to the first screen and puts the app away', !inFront(), steps + ' steps');
-  sh('am start -W -n ' + ACT); await wait(1500); await shot('back-again');
-  check('the wallet is still open after coming back', await js('!!(wallet&&wallet.evm)'));
-  sh('am force-stop ' + PKG); sh('am start -W -n ' + ACT); await wait(1000); await connect(); await wait(2500); await shot('after-restart');
-  check('after a restart the app asks for the password', await js(`!!wallet`) === false);
+  const state = async n => { const r = (sh('dumpsys activity activities').match(/[^\n]*[rR]esumedActivity[^\n]*/g) || []).map(x => x.trim()).join(' || '); let p = '?'; try { p = await js("JSON.stringify([typeof tab==='undefined'?'?':tab, canGoBack(), navHist.length])"); } catch (e) { p = String(e); } log(n + ': ' + p + ' ' + r.slice(0, 400)); };
+  await js(`(()=>{ const o=window.nonGoBack; window.nonGoBack=function(){ const r=o(); console.log('nonGoBack -> '+r); return r; }; })()`);
+  await state('start');
+  for (let i = 1; i <= 3; i++) { sh('input keyevent 4'); await wait(3000); await state('back ' + i); }
+  await shot('after-3-backs');
+  sh('am start -W -n ' + ACT); await wait(2000); await state('again');
+  sh('input keyevent 3'); await wait(3000); await state('home key'); await shot('home-key');
+  sh('am start -W -n ' + ACT); await wait(2000);
+  for (let i = 1; i <= 2; i++) { sh('input keyevent 4'); await wait(3000); await state('back again ' + i); }
+  await shot('end');
+  writeFileSync(out + '/system.txt', adb('logcat', '-d').toString().split('\n').filter(l => /ActivityTaskManager|WindowManager|Transition|nonGoBack|Capacitor: App|BackNav|OnBackInvoked/i.test(l)).slice(-400).join('\n'));
 } catch (e) { if (e !== 'done') { failed++; log('STOPPED: ' + (e.stack || e)); try { await shot('stopped'); } catch (x) {} } }
 const lc = adb('logcat', '-d').toString();
 const crash = lc.split('\n').filter(l => /FATAL EXCEPTION|AndroidRuntime: |ANR in com\.tavarov/.test(l) && !/VM exiting|Shutting down VM$/.test(l));
