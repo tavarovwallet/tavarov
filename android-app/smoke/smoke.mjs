@@ -116,8 +116,13 @@ try {
   check('the back button closes the scanner', await js(`document.getElementById('qrScanModal').classList.contains('hidden')`));
   // "Back" walks the way back step by step, and from the first screen the app goes away.
   const inFront = () => /tavarov/.test(sh('dumpsys activity activities').match(/(?:topResumedActivity|mResumedActivity)[^\n]*/)?.[0] || '');
-  let steps = 0; while (inFront() && steps < 25) { sh('input keyevent 4'); steps++; await wait(700); }
-  check('the back button walks to the first screen and puts the app away', !inFront(), steps + ' steps');
+  const way = [];
+  while (inFront() && way.length < 12) {
+    way.push(await js(`tab + (topModalId() ? '+' + topModalId() : '')`));
+    sh('input keyevent 4'); await wait(1200);
+  }
+  if (inFront()) log('focus ' + (sh('dumpsys window').match(/mCurrentFocus[^\n]*/g) || ['?']).join(' | '));
+  check('the back button walks to the first screen and puts the app away', !inFront(), way.join(' < '));
   sh('am start -W -n ' + ACT); await wait(1500); await shot('back-again');
   check('the wallet is still open after coming back', await js('!!(wallet&&wallet.evm)'));
   sh('am force-stop ' + PKG); sh('am start -W -n ' + ACT); await wait(1000); await connect(); await wait(2500); await shot('after-restart');
