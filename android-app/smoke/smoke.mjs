@@ -1,0 +1,106 @@
+// Drives the installed app on a virtual phone: adb for the system side, the
+// WebView's own debugging port for the page. The phone is offline.
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync, appendFileSync } from 'node:fs';
+const [, , apk, out] = process.argv;
+const PKG = 'com.tavarov.wallet', ACT = PKG + '/com.example.multichainwallet.MainActivity';
+mkdirSync(out, { recursive: true });
+const adb = (...a) => execFileSync('adb', a, { maxBuffer: 64 << 20 });
+const sh = c => adb('shell', c).toString().trim();
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const log = s => { console.log(s); appendFileSync(out + '/log.txt', s + '\n'); };
+let n = 0;
+const shot = async name => { await wait(900); writeFileSync(`${out}/${String(++n).padStart(2, '0')}-${name}.png`, adb('exec-out', 'screencap', '-p')); };
+
+let ws, id = 0; const waiting = new Map();
+async function connect() {
+  for (let i = 0; i < 40; i++) {
+    try {
+      const pid = sh('pidof ' + PKG).split(/\s+/)[0];
+      adb('forward', 'tcp:9222', 'localabstract:webview_devtools_remote_' + pid);
+      const list = await (await fetch('http://127.0.0.1:9222/json')).json();
+      const page = list.find(p => p.type === 'page' && /localhost/.test(p.url));
+      if (page) {
+        ws = new WebSocket(page.webSocketDebuggerUrl);
+        await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
+        ws.onmessage = m => { const d = JSON.parse(m.data); if (waiting.has(d.id)) { waiting.get(d.id)(d); waiting.delete(d.id); } };
+        return;
+      }
+    } catch (e) { /* not ready yet */ }
+    await wait(1500);
+  }
+  throw new Error('the page did not answer');
+}
+const js = async code => {
+  const k = ++id;
+  const d = await new Promise(r => { waiting.set(k, r); ws.send(JSON.stringify({ id: k, method: 'Runtime.evaluate', params: { expression: code, awaitPromise: true, returnByValue: true } })); });
+  if (d.result?.exceptionDetails) log('JS ERROR: ' + (d.result.exceptionDetails.exception?.description || d.result.exceptionDetails.text).slice(0, 300) + ' in ' + code.slice(0, 80));
+  return d.result?.result?.value;
+};
+
+let failed = 0;
+const check = (name, ok, extra = '') => { log((ok ? 'ok   ' : 'FAIL ') + name + (extra !== '' ? ' — ' + extra : '')); if (!ok) failed++; };
+
+try {
+  log('Android ' + sh('getprop ro.build.version.release') + ', API ' + sh('getprop ro.build.version.sdk'));
+  log((sh('dumpsys webviewupdate').match(/Current WebView package[^\n]*/) || ['WebView: ?'])[0].trim());
+  try { sh('cmd connectivity airplane-mode enable'); } catch (e) { sh('svc wifi disable; svc data disable'); }
+  sh('svc wifi disable; svc data disable');
+  sh('settings put system screen_off_timeout 1800000'); sh('cmd uimode night no');
+  adb('install', '-r', apk);
+  adb('logcat', '-c');
+  sh('am start -W -n ' + ACT);
+  await connect(); await wait(2500);
+  log('UA ' + await js('navigator.userAgent'));
+  log('insets ' + await js(`(()=>{const d=document.createElement('div');d.style.cssText='position:fixed;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';document.body.append(d);const c=getComputedStyle(d);const r='top '+c.paddingTop+', bottom '+c.paddingBottom+', window '+innerWidth+'x'+innerHeight;d.remove();return r;})()`));
+  check('the page opened', await js('document.title') === 'NoN Wallet', await js('document.title'));
+  check('version', true, await js('APP_VERSION+" / "+BUILD+" / native "+IS_NATIVE'));
+  await shot('start');
+  // a new wallet
+  await js(`[...document.querySelectorAll('button')].find(b=>b.offsetParent&&/I sell/.test(b.innerText)).click()`); await wait(800);
+  await shot('create');
+  await js(`document.getElementById('qcName').focus()`); 
+  sh('input tap 540 1100'); await wait(1500); await shot('keyboard'); sh('input keyevent 111'); await wait(500);
+  await js(`(()=>{const s=(i,v)=>{const e=document.getElementById(i);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));};s('qcName','smoke_test');s('qcPass','Test-pass-2026!');s('qcPass2','Test-pass-2026!');document.getElementById('qcBtn').click();})()`);
+  for (let i = 0; i < 40 && !(await js('!!(wallet&&wallet.evm)')); i++) await wait(1000);
+  check('a wallet is created', await js('!!(wallet&&wallet.evm&&wallet.evm.address)'));
+  await wait(2500); await shot('backup');
+  // the system share window for the backup
+  await js('shareBackup()'); await wait(3500); await shot('share');
+  log('front ' + (sh('dumpsys activity activities').match(/(?:topResumedActivity|mResumedActivity)[^\n]*/) || [''])[0].trim());
+  sh('input keyevent 4'); await wait(1500);
+  check('back from the share window keeps the app open', /tavarov/.test(sh('dumpsys activity activities').match(/(?:topResumedActivity|mResumedActivity)[^\n]*/)?.[0] || ''));
+  await js(`(()=>{ const B={bnb:{native:0.0412,USDT:1284.5,USDC:310},eth:{native:.0184,USDT:250,USDC:0},base:{native:.0031,USDC:420.75},xlayer:{native:.21,USDT:96,USDC:0},solana:{native:.642,USDT:145.2,USDC:60},aptos:{native:12.4,USDT:75,USDC:0}};
+    getBalances=async n=>Object.assign({},B[n]); ensureRpc=async()=>{}; discoverTokens=async()=>0;
+    refreshMyName=async()=>{ myName='maria_shop'; myNameFor=wallet.evm.address; renderMyName(); };
+    const px={binancecoin:864.2,ethereum:3120.5,okb:108.4,solana:142.3,aptos:3.1,tether:1,'usd-coin':1}; for(const k in px) spotCache[k]={at:Date.now()+9e6,usd:px[k]};
+    document.getElementById('globalError')?.classList.add('hidden'); closeBackupSheet(); refreshBalances(); refreshMyName(); })()`);
+  await wait(2500); await js(`document.getElementById('scroller').scrollTop=0`); await shot('home');
+  await js(`document.getElementById('scroller').scrollTop=99999`); await shot('home-end');
+  for (const t of ['market', 'pay', 'cashback', 'history', 'settings']) { await js(`setTab('${t}')`); await wait(800); await shot(t); }
+  sh('input keyevent 4'); await wait(1200);
+  check('the back button returns to the wallet', await js('tab') === 'wallet', await js('tab'));
+  await js('switchNetwork("aptos")'); await wait(1200); await shot('aptos'); await js('switchNetwork("bnb")'); await wait(600);
+  sh('cmd uimode night yes'); await wait(2500); await shot('dark'); sh('cmd uimode night no'); await wait(2000); await shot('light-again');
+  // the scanner asks for the camera
+  await js(`document.getElementById('quickScan').click()`); await wait(3000); await shot('camera-question');
+  const xml = (() => { try { sh('uiautomator dump /sdcard/u.xml'); return sh('cat /sdcard/u.xml'); } catch (e) { return ''; } })();
+  const m = xml.match(/text="(?:While using the app|Allow|ALLOW)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+  if (m) { sh(`input tap ${(+m[1] + +m[3]) >> 1} ${(+m[2] + +m[4]) >> 1}`); await wait(4000); }
+  check('the camera question appears', !!m);
+  await shot('scanner');
+  check('the camera works in the page', await js(`(()=>{const v=document.querySelector('#qrScanModal video');return !!(v&&v.videoWidth>0);})()`), await js(`(()=>{const v=document.querySelector('#qrScanModal video');return v?v.videoWidth+'x'+v.videoHeight:'no video';})()`));
+  sh('input keyevent 4'); await wait(800);
+  sh('input keyevent 4'); await wait(1200);
+  check('back on the main screen puts the app away', !/tavarov/.test(sh('dumpsys activity activities').match(/(?:topResumedActivity|mResumedActivity)[^\n]*/)?.[0] || ''));
+  sh('am start -W -n ' + ACT); await wait(1500); await shot('back-again');
+  check('the wallet is still open after coming back', await js('!!(wallet&&wallet.evm)'));
+  sh('am force-stop ' + PKG); sh('am start -W -n ' + ACT); await wait(1000); await connect(); await wait(2500); await shot('after-restart');
+  check('after a restart the app asks for the password', await js(`!!wallet`) === false);
+} catch (e) { failed++; log('STOPPED: ' + (e.stack || e)); try { await shot('stopped'); } catch (x) {} }
+const lc = adb('logcat', '-d').toString();
+const crash = lc.split('\n').filter(l => /FATAL EXCEPTION|AndroidRuntime: |ANR in com\.tavarov/.test(l) && !/VM exiting|Shutting down VM$/.test(l));
+check('no crash in the system log', !crash.some(l => /FATAL|ANR/.test(l)), crash.slice(0, 12).join(' | '));
+writeFileSync(out + '/console.txt', lc.split('\n').filter(l => /Capacitor|chromium/.test(l)).slice(0, 400).join('\n'));
+log(failed ? failed + ' check(s) failed' : 'all checks passed');
+process.exit(failed ? 1 : 0);
