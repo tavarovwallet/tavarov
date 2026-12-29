@@ -187,10 +187,8 @@ select.field:disabled{color:var(--soft);opacity:1;background-image:none;cursor:d
 .ways .row{margin:8px 0 22px}
 .stage{display:flex;align-items:center;justify-content:center;min-height:600px}
 .stage>*{display:none}
-[data-way=link] .s-link,[data-way=till] .s-till,[data-way=shop] .s-shop,[data-way=api] .s-api{display:block}
+[data-way=link] .s-link,[data-way=till] .s-till,[data-way=shop] .s-shop{display:block}
 .stage .picture{max-width:600px}
-.code{width:100%;max-width:620px;margin:0;padding:34px;border-radius:28px;background:#15102A;color:#E9E2FF;font:500 15px/1.8 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#4B3F78 transparent}
-.code i{color:var(--faint);font-style:normal}
 .sum{width:100%;border-collapse:collapse;font-size:clamp(18px,1.6vw,22px)}
 .sum th,.sum td{padding:20px 0;border-bottom:1px solid var(--line);text-align:left;font-weight:500;color:var(--soft)}
 .sum td{padding-left:16px;text-align:right;font-weight:700;color:#fff;white-space:nowrap}
@@ -296,7 +294,6 @@ select.field:disabled{color:var(--soft);opacity:1;background-image:none;cursor:d
  #qr{width:min(100%,300px)}
  .copybox{gap:8px;padding-left:16px}
  .copybox button{padding:0 14px;font-size:15px}
- .code{padding:24px 20px;font-size:14px}
 }
 @media(max-width:380px){
  .tile{grid-template-columns:112px minmax(0,1fr)}

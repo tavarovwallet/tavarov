@@ -167,7 +167,12 @@ jobs:
           fi
           if [ "${{ steps.c.outputs.till }}" = 1 ]; then
             for f in core.js app.js words.js sw.js till.css; do
-              curl -s "https://till.tavarov.com/$f" | cmp -s - "till/www/$f" && echo "till: $f" || { echo "::error::till.tavarov.com/$f is not the file from the repository"; fail=1; }
+              # A new file reaches every edge a little later than the page does.
+              for try in 1 2 3 4 5 6; do
+                if curl -s "https://till.tavarov.com/$f" | cmp -s - "till/www/$f"; then echo "till: $f"; continue 2; fi
+                sleep 10
+              done
+              echo "::error::till.tavarov.com/$f is not the file from the repository"; fail=1
             done
           fi
           exit $fail

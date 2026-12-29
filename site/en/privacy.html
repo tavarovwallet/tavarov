@@ -75,10 +75,10 @@ footer a{color:var(--label-2); font-size:15px; margin-right:20px}
 
 <main class="wrap">
   <h1>Privacy policy</h1>
-  <div class="date"><span>Updated</span>: 23.12.2026 · Tavarov Pay · NoN Wallet</div>
+  <div class="date"><span>Updated</span>: 30.12.2026 · Tavarov Pay · NoN Wallet</div>
 
   <div class="box">
-    <p><b>At a glance.</b> Your wallet keys are created and stored on your device. Payment pages, invoices and the API process the transaction information and hosting logs described below. The marketing website uses Cloudflare Web Analytics; the wallet and checkout do not include that analytics script.</p>
+    <p><b>At a glance.</b> Your wallet keys are created and stored on your device. Payment pages, invoices and store connections process the transaction information and hosting logs described below. The website and our payment, invoice and tip pages count visits with Cloudflare Web Analytics. The wallet and the web cashier do not run that script.</p>
   </div>
 
   <h2>What we keep, part one: the till sticker</h2>
@@ -88,13 +88,13 @@ footer a{color:var(--label-2); font-size:15px; margin-right:20px}
   <h2>What we keep, part two: messages attached to tips</h2>
   <p>On the tips page (wallet.tavarov.com/d/name) a viewer can leave the creator a nickname and a short message. We keep it under the invoice number and show it to the creator only after a payment to that very creator arrives on the blockchain under that number; unpaid messages are erased after two hours, paid ones after 180 days. Stored with the message are the amount, the currency and the payer address — the same things that are already public on the blockchain. Nothing else about the viewer is kept. The message is not private: the creator sees it and may later show it on stream. A creator can also put a greeting and a fundraising goal on their page — we keep them until the creator changes them, and anyone who opens the page can see them.</p>
 
-  <h2>What we keep, part three: shops using the API</h2>
-  <p>A shop that connects payments to its website signs in to the developer dashboard by signing with its wallet, or sends us its wallet address from the plugin settings. We keep: its wallet addresses; the site it connected from and the name of the plugin; fingerprints of its API keys (not the key itself — only the shop sees it, once); its webhook address and the secret we sign webhooks with; the invoices it created through the API — amount, currency, order number, description, its own metadata and, once paid, the payer address from the blockchain. Invoices are kept for 90 days, a dashboard sign-in lasts 12 hours. Beyond the payer address, which is public anyway, we know nothing about the customer.</p>
+  <h2>What we keep, part three: shops that connect their website</h2>
+  <p>A shop that connects payments to its website signs in to its dashboard by signing with its wallet, or sends us its wallet address from the plugin settings. We keep: its wallet addresses; the site it connected from and the name of the plugin; fingerprints of its access keys (not the key itself — only the shop sees it, once); the address where it receives payment notifications and the secret we sign them with; the invoices it created — amount, currency, order number, description, its own metadata and, once paid, the payer address from the blockchain. Invoices are kept for 90 days, a dashboard sign-in lasts 12 hours. Beyond the payer address, which is public anyway, we know nothing about the customer.</p>
 
   <p>For internal statistics, we record whether an invoice was created or confirmed, its internal reference, whether it was live or test, and a pseudonymous seller identifier. These counters do not store the customer’s address or the payment amount. The private operations dashboard displays the invoice amount, currency, network and status from our invoice records.</p>
 
   <h2>What we do not collect</h2>
-  <p>The wallet does not ask for identity documents, contacts or advertising identifiers. Your API integration may include order metadata; do not include unnecessary customer information. Contacting the project by email shares your address and the contents of your message so we can reply.</p>
+  <p>The wallet does not ask for identity documents, contacts or advertising identifiers. A shop can attach its own data to an order; do not include unnecessary customer information there. Contacting the project by email shares your address and the contents of your message so we can reply.</p>
 
   <h2>What is stored on your device</h2>
   <ul>
@@ -104,14 +104,14 @@ footer a{color:var(--label-2); font-size:15px; margin-right:20px}
   </ul>
   <p>All of it lives on the device only. It is not sent to our servers and not copied to any cloud. Delete the app and it goes with it, which is why a backup is worth making in advance.</p>
   <p><b>The NoN Wallet browser extension</b> works the same way: keys and settings are stored only in the extension's storage in your browser. The extension asks for access only to our server wallet.tavarov.com and does not read the pages you visit, your tabs or your history.</p>
-  <p><b>The website tavarov.com</b> counts page views with Cloudflare Web Analytics — no cookies and no tracking across sites. The wallet web app reports the creation of a wallet and the submission of a transfer with a random event ID and a mainnet or testnet category for transfers. The report contains no wallet address, amount, transaction hash, or device identifier. Native apps and the extension send these same event counts only if you enable sharing in Settings. Sharing is off by default and can be disabled at any time.</p>
+  <p><b>The website tavarov.com</b> and our payment, invoice and tip pages count page views with Cloudflare Web Analytics — no cookies and no tracking across sites. It gets the address of the page without the part after “#”, so the payment details stay out of it. The wallet web app reports the creation of a wallet and the submission of a transfer with a random event ID and a mainnet or testnet category for transfers. The report contains no wallet address, amount, transaction hash, or device identifier. Native apps and the extension send these same event counts only if you enable sharing in Settings. Sharing is off by default and can be disabled at any time.</p>
 
   <h2>Where requests go</h2>
   <p>A wallet cannot work without asking the blockchain. These requests go straight from your device, bypassing us, and their recipients can see your IP address and what you asked about:</p>
   <ul>
     <li><b>BNB Chain, Ethereum, Base, X Layer, Solana and Aptos nodes</b> (bsc-dataseed.binance.org, ethereum-rpc.publicnode.com, base-rpc.publicnode.com, rpc.xlayer.tech and xlayerrpc.okx.com run by OKX, solana-rpc.publicnode.com, fullnode.mainnet.aptoslabs.com and api.mainnet.aptoslabs.com run by Aptos Labs, and similar) — balances, fees, sending operations. Some Solana requests go through our server (wallet.tavarov.com/api/solrpc), which passes them to a Solana node and does not store them.</li>
     <li><b>CoinGecko</b> — coin rates, to show an approximate amount in dollars. Only coin names are requested; your address never goes there.</li>
-    <li><b>Our site</b> — the app page itself, the payment and tip pages, the developer dashboard. The web host’s logs (Cloudflare) then see what any site sees: IP, time, page address.</li>
+    <li><b>Our site</b> — the app page itself, the payment and tip pages, the shop dashboard. The web host’s logs (Cloudflare) then see what any site sees: IP, time, page address.</li>
     <li><b>Block explorers</b> (BscScan, Etherscan, Basescan, Solscan) — only if you press "view in the explorer" yourself.</li>
     <li><b>Wallet apps</b> (MetaMask, Trust Wallet, OKX) — only if you choose “open in an app” on the payment page yourself. Then the link to this payment — seller, amount and item — goes through their link service (metamask.app.link, link.trustwallet.com, web3.okx.com) so the page opens in their browser.</li>
     <li><b>Our gas help</b> (wallet.tavarov.com/api/drip-bnb and /api/relay-base) — only when you have no coins for the network fee and register a name or send USDT/USDC. The wallet sends our server your address and the operation you are about to sign; on Base, the transfer you signed. Our service wallet then pays the fee for that one operation. To enforce limits we keep, for 24 hours, how many times your address and your IP used it. We never receive your keys, phrase or password, and we cannot change the recipient or the amount.</li>
@@ -137,10 +137,10 @@ footer a{color:var(--label-2); font-size:15px; margin-right:20px}
   <p>What is on your device you delete yourself: remove the wallet in Settings or uninstall the app, and the keys, settings and history go with it. To delete what our servers keep about you:</p>
   <ol>
     <li>Write to <a href="mailto:hi@tavarov.com">hi@tavarov.com</a> with the subject “Delete my data”.</li>
-    <li>Give the wallet address the data is tied to: the payer address of a tip, the shop address in the developer dashboard, or the address that used our gas help.</li>
-    <li>We delete tip messages, API invoices, webhook settings and key fingerprints tied to that address within 30 days and reply when it is done.</li>
+    <li>Give the wallet address the data is tied to: the payer address of a tip, the shop address in the shop dashboard, or the address that used our gas help.</li>
+    <li>We delete tip messages, shop invoices, notification settings and key fingerprints tied to that address within 30 days and reply when it is done.</li>
   </ol>
-  <p>Some data deletes itself: unpaid tip messages after 2 hours, gas-help counters after 24 hours, till amounts after 10 minutes, API invoices after 90 days, paid tip messages after 180 days. What we cannot delete: records on the blockchain, including your payments and a name registered in the names contract (you can release the name yourself), and the hosting provider’s ordinary access logs, which Cloudflare keeps under its own policy.</p>
+  <p>Some data deletes itself: unpaid tip messages after 2 hours, gas-help counters after 24 hours, till amounts after 10 minutes, shop invoices after 90 days, paid tip messages after 180 days. What we cannot delete: records on the blockchain, including your payments and a name registered in the names contract (you can release the name yourself), and the hosting provider’s ordinary access logs, which Cloudflare keeps under its own policy.</p>
   <h2>Children</h2>
   <p>The app is not intended for children and is not aimed at them in content.</p>
 
@@ -149,7 +149,7 @@ footer a{color:var(--label-2); font-size:15px; margin-right:20px}
 
   <h2>Contact</h2>
   <p>Questions about this page: <a href="mailto:hi@tavarov.com">hi@tavarov.com</a>. We never ask for keys, the twelve-word phrase or your password — whoever asks, it is a fraud.</p>
-<h2>Browser cashier and desktop app</h2><p>The browser cashier keeps the API key in memory for the current page session. Checkout settings and payment history are saved in browser storage on that device. API requests pass through our cashier server to the invoice API. Closing or reloading the page may require entering the key again. The Windows app keeps checkout settings and history on the computer where it runs.</p><p>Data controller: Muslihiddin Tavarov, individual entrepreneur, Vahdat, Republic of Tajikistan, EIN 0530277202. Project contact: <a href="mailto:hi@tavarov.com">hi@tavarov.com</a>.</p></main>
+<h2>The web cashier</h2><p>The cashier at till.tavarov.com needs no account. The wallet address, the settings and the list of sales are saved in the browser on that device, and we do not receive them. To see a payment, the cashier asks public BNB Chain, Ethereum, Base and X Layer nodes directly. They can see its IP address, the payment number and the wallet address it asks about. Exchange rates come from open.er-api.com and frankfurter.dev. These services see the IP address, and nothing about the shop or the sale.</p><p>The code that the customer scans carries the seller’s address, the amount and the shop name in the part of the link after “#”. Browsers do not send that part to a server. The older Windows app keeps its settings and history on the computer where it runs.</p><p>Data controller: Muslihiddin Tavarov, individual entrepreneur, Vahdat, Republic of Tajikistan, EIN 0530277202. Project contact: <a href="mailto:hi@tavarov.com">hi@tavarov.com</a>.</p></main>
 
 <footer>
   <div class="wrap">

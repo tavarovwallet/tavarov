@@ -47,7 +47,7 @@ class Chain:
         if s.down: return await route.abort()
         hd={'access-control-allow-origin':'*','access-control-allow-headers':'*'}
         if route.request.method=='OPTIONS': return await route.fulfill(status=204,headers=hd)
-        if 'er-api' in u: return await route.fulfill(status=200 if s.rates else 500,headers=hd,content_type='application/json',body=json.dumps({'result':'success','time_last_update_unix':int(time.time())-3600,'rates':{'EUR':.93791,'TRY':42.7051,'IDR':18471,'BRL':5.6804,'TJS':10.61,'JPY':162.79}}))
+        if 'er-api' in u: return await route.fulfill(status=200 if s.rates else 500,headers=hd,content_type='application/json',body=json.dumps({'result':'success','time_last_update_unix':int(time.time())-3600,'rates':{'EUR':.93791,'UAH':42.7051,'IDR':18471,'BRL':5.6804,'TJS':10.61,'JPY':162.79}}))
         if 'frankfurter' in u: return await route.fulfill(status=500,headers=hd,body='{}')
         if route.request.method!='POST': s.outside.append(u); return await route.abort()
         q=json.loads(route.request.post_data); 
@@ -64,10 +64,10 @@ async def open_page(b,chain,w=1366,h=768,lang='ru-RU',cfg=None,store=None,scale=
     if init: await c.add_init_script('if(!sessionStorage.t){sessionStorage.t=1;'+''.join(f'localStorage.setItem({json.dumps(k)},{json.dumps(v)});' for k,v in init.items())+'}window.print=()=>{window.printed=(window.printed||0)+1}')
     else: await c.add_init_script('window.print=()=>{window.printed=(window.printed||0)+1}')
     await p.goto(f'http://127.0.0.1:{port}/index.html{hash}'); await p.wait_for_timeout(500); return p
-CFG={'address':A,'name':'','shop':'Кофейня на углу','routes':['bnb:USDT','bnb:USDC','base:USDC'],'cur':'TRY','goods':[{'n':'Капучино','p':'120.00'},{'n':'Латте','p':'140.00'},{'n':'Круассан','p':'95.00'},{'n':'Чизкейк','p':'180.00'},{'n':'Вода','p':'40.00'}],'sound':True}
+CFG={'address':A,'name':'','shop':'Кофейня на углу','routes':['bnb:USDT','bnb:USDC','base:USDC'],'cur':'UAH','goods':[{'n':'Капучино','p':'120.00'},{'n':'Латте','p':'140.00'},{'n':'Круассан','p':'95.00'},{'n':'Чизкейк','p':'180.00'},{'n':'Вода','p':'40.00'}],'sound':True}
 def day(n=9):
     import random; random.seed(4); r=[]; now=int(time.time()*1000)
     for i in range(n):
         a=random.choice([12000,14000,9500,21500,35500]); usd=-(-a*10000//427051)
-        r.append({'id':'0x'+hex(i+1)[2:].zfill(64),'no':n-i,'at':now-(i*7+2)*60000,'net':random.choice(['bnb','bnb','base']),'cur':'USDT','amount':f'{usd//100}.{usd%100:02d}','received':f'{usd*99/10000:.4f}','fee':f'{usd/10000:.4f}','via':'contract','tx':'0x'+'ab'*32,'from':'0x'+'77'*20,'to':A,'price':{'c':'TRY','a':f'{a//100}.{a%100:02d}','r':'42.7051'},'items':[{'n':random.choice(['Капучино','Латте','Круассан']),'q':1,'p':f'{a//100}.00'}]})
+        r.append({'id':'0x'+hex(i+1)[2:].zfill(64),'no':n-i,'at':now-(i*7+2)*60000,'net':random.choice(['bnb','bnb','base']),'cur':'USDT','amount':f'{usd//100}.{usd%100:02d}','received':f'{usd*99/10000:.4f}','fee':f'{usd/10000:.4f}','via':'contract','tx':'0x'+'ab'*32,'from':'0x'+'77'*20,'to':A,'price':{'c':'UAH','a':f'{a//100}.{a%100:02d}','r':'42.7051'},'items':[{'n':random.choice(['Капучино','Латте','Круассан']),'q':1,'p':f'{a//100}.00'}]})
     return json.dumps(r)

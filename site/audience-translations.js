@@ -1,6 +1,5 @@
 (()=>{const rows=[
 ["Creator dashboard","Кабинет автора","Panel del creador","Painel do criador","İçerik üreticisi paneli","Кабинети эҷодкор","Dasbor kreator"],
-["Developers","Разработчикам","Desarrolladores","Desenvolvedores","Geliştiriciler","Таҳиягарон","Developer"],
 ["TAVAROV PAY · NON WALLET · DONATE","TAVAROV PAY · NON WALLET · DONATE","TAVAROV PAY · NON WALLET · DONATE","TAVAROV PAY · NON WALLET · DONATE","TAVAROV PAY · NON WALLET · DONATE","TAVAROV PAY · NON WALLET · DONATE","TAVAROV PAY · NON WALLET · DONATE"],
 ["THREE WAYS TO START.","ТРИ СПОСОБА НАЧАТЬ.","TRES FORMAS DE EMPEZAR.","TRÊS FORMAS DE COMEÇAR.","BAŞLAMANIN ÜÇ YOLU.","СЕ РОҲИ ОҒОЗ.","TIGA CARA UNTUK MULAI."],
 ["DIFFERENT TOOLS. ONE SIMPLE IDEA.","РАЗНЫЕ ИНСТРУМЕНТЫ. ОДНА ПРОСТАЯ ИДЕЯ.","DISTINTAS HERRAMIENTAS. UNA IDEA SENCILLA.","FERRAMENTAS DIFERENTES. UMA IDEIA SIMPLES.","FARKLI ARAÇLAR. TEK BİR FİKİR.","АБЗОРҲОИ ГУНОГУН. ЯК ФИКРИ ОДӢ.","ALAT BERBEDA. SATU IDE SEDERHANA."],
@@ -24,7 +23,6 @@
 ["Explore NoN Wallet","О NoN Wallet","Descubre NoN Wallet","Conheça a NoN Wallet","NoN Wallet’ı keşfedin","Дар бораи NoN Wallet","Jelajahi NoN Wallet"],
 ["Explore Tavarov Donate","О Tavarov Donate","Descubre Tavarov Donate","Conheça o Tavarov Donate","Tavarov Donate’i keşfedin","Дар бораи Tavarov Donate","Jelajahi Tavarov Donate"],
 ["Ways to get paid","Способы приёма оплаты","Formas de cobrar","Formas de receber","Ödeme alma yolları","Роҳҳои қабули пардохт","Cara menerima bayaran"],
-["For developers","Разработчикам","Para desarrolladores","Para desenvolvedores","Geliştiriciler için","Барои таҳиягарон","Untuk developer"],
 ["Web cashier","Онлайн-касса","Caja web","Caixa web","Web kasası","Кассаи онлайн","Kasir web"],
 ["Payment links","Платёжные ссылки","Enlaces de pago","Links de pagamento","Ödeme bağlantıları","Пайвандҳои пардохт","Tautan pembayaran"],
 ["Windows app","Приложение Windows","App para Windows","App para Windows","Windows uygulaması","Барнома барои Windows","Aplikasi Windows"],

@@ -145,9 +145,9 @@ for (const f of ['core.js', 'app.js']) if (fs.existsSync(new URL('../till/www/' 
   ok(!/\bethers\b|privateKey|signMessage|sendTransaction|mnemonic|eth_send|eth_sign/.test(fs.readFileSync(new URL('../till/www/' + f, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')), f);
 
 /* ---------- the book ---------- */
-const day = [{ at: Date.parse('2026-12-30T10:05:00'), no: 7, cur: 'USDT', net: 'bnb', amount: '5.86', received: '5.8014', fee: '0.0586', price: { c: 'TRY', a: '250.00', r: '42.7' }, items: [{ n: '=cmd()', q: 2, p: '125.00' }], from: BUYER, to: TO, tx: '0xaa' },
+const day = [{ at: Date.parse('2026-12-30T10:05:00'), no: 7, cur: 'USDT', net: 'bnb', amount: '5.86', received: '5.8014', fee: '0.0586', price: { c: 'UAH', a: '250.00', r: '42.7' }, items: [{ n: '=cmd()', q: 2, p: '125.00' }], from: BUYER, to: TO, tx: '0xaa' },
              { at: Date.parse('2026-12-30T11:05:00'), no: 8, cur: 'USDC', net: 'base', amount: '10.00', received: '9.90', fee: '0.10', to: TO, item: 'tea, "big"' }];
-eq(C.totals(day), { n: 2, sum: [['USDT', '5.86'], ['USDC', '10.00']], got: [['USDT', '5.8014'], ['USDC', '9.90']], price: [['TRY', '250.00']] });
+eq(C.totals(day), { n: 2, sum: [['USDT', '5.86'], ['USDC', '10.00']], got: [['USDT', '5.8014'], ['USDC', '9.90']], price: [['UAH', '250.00']] });
 const table = C.csv(day, ['Date', 'Time']); ok(table.includes("'=cmd() x2")); ok(table.includes('"tea, ""big"""')); eq(table.split('\r\n').length, 4);
 
 /* ---------- PIN ---------- */

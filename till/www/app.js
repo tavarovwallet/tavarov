@@ -6,9 +6,9 @@
 const C = Core, $ = id => document.getElementById(id);
 const K = { cfg:'tavarov.pay.cfg.v1', book:'tavarov.pay.history.v1', open:'tavarov.pay.open.v1', lang:'tavarov.pay.lang.v1',
             left:'tavarov.pay.left.v1', rates:'tavarov.pay.rates.v1', tries:'tavarov.pay.pintries.v1', was:'tavarov.pay.address.v1' };
-/* Prices can be typed in any of these. The rouble is not here on purpose: in
-   Russia goods may not be paid for in crypto. */
-const MONEY = ('EUR GBP TRY AED AMD ARS AUD AZN BGN BHD BOB BRL CAD CHF CLP COP CRC CZK DKK DOP GEL GHS GTQ HKD HNL HUF IDR ILS INR ISK JPY KES KGS KHR ' +
+/* Prices can be typed in any of these. The rouble and the lira are not here on
+   purpose: in Russia and in Turkey goods may not be paid for in crypto. */
+const MONEY = ('EUR GBP AED AMD ARS AUD AZN BGN BHD BOB BRL CAD CHF CLP COP CRC CZK DKK DOP GEL GHS GTQ HKD HNL HUF IDR ILS INR ISK JPY KES KGS KHR ' +
   'KRW KZT LKR MDL MNT MXN MYR NGN NOK NZD OMR PAB PEN PHP PKR PLN PYG RON RSD SAR SEK SGD THB TJS TWD TZS UAH UGX UYU UZS VND XAF XOF ZAR ZMW').split(' ');
 const FIRST_ROUTES = ['bnb:USDT', 'bnb:USDC', 'base:USDC'];
 const HOUR = 3600e3, MAX_CENTS = 999999999n;
