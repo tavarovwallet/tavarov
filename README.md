@@ -11,6 +11,7 @@ The wallet is non-custodial. Keys stay on the device; we cannot reach them.
 
 * Website: <https://tavarov.com>
 * Wallet and till: <https://wallet.tavarov.com>
+* Till for a shop, no wallet inside and no API key: <https://till.tavarov.com> ([`till/www`](till/www))
 * Читать по-русски: [README.ru.md](README.ru.md)
 
 ---

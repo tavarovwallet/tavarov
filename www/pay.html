@@ -88,6 +88,13 @@ h1{font-size:21px; margin:0 0 4px; letter-spacing:-.015em; line-height:1.25}
 .netpick button{border:1.5px solid var(--sep); background:transparent; color:var(--label); border-radius:12px; padding:11px 8px;
   font:inherit; font-size:15px; font-weight:650; cursor:pointer}
 .netpick button[aria-pressed="true"]{border-color:var(--accent); background:var(--accent); color:#fff}
+/* Покупатель у прилавка уже навёл телефон на код: показывать ему тот же код
+   на его же экране незачем. На компьютере код остаётся. */
+@media (pointer:coarse){.counter .qr,.counter #qrHint,.counter #copyLink{display:none} .counter #expires{margin-bottom:18px}}
+#pickNets button{min-height:62px; font-size:17px; line-height:1.25}
+#pickNets small{display:block; margin-top:2px; font-size:13px; font-weight:500; opacity:.7}
+#pickBest{margin-top:8px; font-size:20px}
+#pickBest small{margin-left:9px; font-size:15px; font-weight:500; opacity:.8}
 /* Значка у «другого кошелька» нет нарочно: с ним подпись на узком телефоне
    переносилась или обрезалась многоточием, а без него помещается целиком. */
 .btn > span{min-width:0}
@@ -281,6 +288,19 @@ label, .lbl, .sec, .sum-row .k{ text-transform:none !important; letter-spacing:-
     </div>
   </div>
 
+  <!-- ===== Код с экрана кассы (till.tavarov.com) =====
+       Сумма уже названа, а платить можно в любой из сетей, которые принимает
+       магазин. Какая из них у покупателя, знает только он сам: раньше об этом
+       приходилось спрашивать кассиру. -->
+  <div class="card hidden" id="pickCard">
+    <h1 id="pickShop">—</h1>
+    <div class="sum" id="pickSum">—</div>
+    <div class="tiny" data-t="pickFirst">Магазину удобнее так:</div>
+    <button class="btn btn-main" id="pickBest" type="button"></button>
+    <div class="tiny" style="margin-top:20px" data-t="pickOther">Или выберите, где у вас доллары:</div>
+    <div class="netpick" id="pickNets"></div>
+  </div>
+
   <div class="card" id="main">
     <h1 id="shop">—</h1>
     <div class="muted" id="item"></div>
@@ -313,6 +333,7 @@ label, .lbl, .sec, .sum-row .k{ text-transform:none !important; letter-spacing:-
          как покупка. -->
     <button class="btn btn-ghost" id="openOther" type="button">
       <span data-t="openOther">Оплатить другим кошельком</span></button>
+    <button class="btn btn-ghost hidden" id="pickAgain" type="button" data-t="pickAgain">Другая сеть или монета</button>
     <!-- Solana с телефона: свой экран не отсканировать. Кнопка открывает эту
          же оплату в браузере Phantom или Solflare, а там — платит сразу. -->
     <div id="solWallets" class="hidden">
@@ -531,6 +552,8 @@ const RU = {
   tillChanged:'Продавец только что поменял сумму — проверьте её заново.',
   tillPayBtn:'Оплатить',
   tillNetL:'В какой сети платите — где у вас доллары:',
+  pickAgain:'Другая сеть или монета',
+  pickFirst:'Магазину удобнее так:', pickOther:'Или выберите, где у вас доллары:',
   solPayHere:'Оплатить этим кошельком',
   solPhantom:'Оплатить в Phantom',
   aptPetra:'Оплатить в Petra',
@@ -589,6 +612,8 @@ const T = {
     tillChanged:'The seller has just changed the amount — check it again.',
     tillPayBtn:'Pay',
     tillNetL:'Which network you pay on — where your dollars are:',
+    pickAgain:'Another network or coin',
+    pickFirst:'The shop prefers:', pickOther:'Or choose where your dollars are:',
     solPayHere:'Pay with this wallet',
     solPhantom:'Pay in Phantom',
     aptPetra:'Pay in Petra',
@@ -645,6 +670,8 @@ const T = {
     tillChanged:'El vendedor acaba de cambiar el importe: compruébelo otra vez.',
     tillPayBtn:'Pagar',
     tillNetL:'En qué red paga — donde tiene sus dólares:',
+    pickAgain:'Otra red o moneda',
+    pickFirst:'La tienda prefiere:', pickOther:'O elija dónde tiene sus dólares:',
     solPayHere:'Pagar con esta billetera',
     solPhantom:'Pagar en Phantom',
     aptPetra:'Pagar en Petra',
@@ -701,6 +728,8 @@ const T = {
     tillChanged:'Satıcı tutarı az önce değiştirdi — yeniden kontrol edin.',
     tillPayBtn:'Öde',
     tillNetL:'Hangi ağda ödüyorsunuz — dolarlarınız neredeyse:',
+    pickAgain:'Başka ağ veya coin',
+    pickFirst:'Mağazanın tercihi:', pickOther:'Ya da dolarlarınızın olduğu yeri seçin:',
     solPayHere:'Bu cüzdanla öde',
     solPhantom:'Phantom’da öde',
     aptPetra:'Petra’da öde',
@@ -757,6 +786,8 @@ const T = {
     tillChanged:'O vendedor acabou de mudar o valor — confira de novo.',
     tillPayBtn:'Pagar',
     tillNetL:'Em qual rede você paga — onde estão seus dólares:',
+    pickAgain:'Outra rede ou moeda',
+    pickFirst:'A loja prefere:', pickOther:'Ou escolha onde estão seus dólares:',
     solPayHere:'Pagar com esta carteira',
     solPhantom:'Pagar no Phantom',
     aptPetra:'Pagar no Petra',
@@ -813,6 +844,8 @@ const T = {
     tillChanged:'Penjual baru saja mengubah jumlahnya — periksa lagi.',
     tillPayBtn:'Bayar',
     tillNetL:'Jaringan pembayaran — tempat dolar Anda berada:',
+    pickAgain:'Jaringan atau koin lain',
+    pickFirst:'Pilihan toko:', pickOther:'Atau pilih tempat dolar Anda:',
     solPayHere:'Bayar dengan dompet ini',
     solPhantom:'Bayar di Phantom',
     aptPetra:'Bayar di Petra',
@@ -1692,6 +1725,75 @@ function readTill(){
   } catch(e){ return null; }
 }
 
+/* ---------- Код с экрана кассы: #k=… (30 декабря 2026) ----------
+   Тот же счёт, но байтами, а не текстом: сто знаков вместо трёхсот, и точки
+   QR-кода крупнее почти вдвое — его читает дешёвая камера издалека. Собирает
+   его касса (till/www/core.js, counterCode):
+     1 байт версия, 20 адрес продавца, 16 номер счёта (остальные 16 — нули),
+     4 «действует до», 1 способы оплаты (по биту на каждый, порядок — ниже,
+     только дописывать в конец), 1 способ, который удобнее магазину (номер в
+     том же списке), 1–5 сумма в центах, дальше имя магазина.
+   Незнакомый бит — способ оплаты, которого эта страница не знает: не
+   гадаем, код не принимаем. */
+const K_ROUTES = [['bnb','USDT'], ['bnb','USDC'], ['eth','USDT'], ['eth','USDC'], ['base','USDC'], ['xlayer','USDT'], ['xlayer','USDC']];
+let counter = null;
+function readCounter(){
+  const raw = payloadOf('k');
+  if (!raw) return null;
+  try{
+    const b = Uint8Array.from(atob(raw.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    if (b.length < 44 || b[0] !== 1 || (b[41] >> K_ROUTES.length)) return null;
+    const hx = (from, to) => Array.from(b.slice(from, to)).map(x => x.toString(16).padStart(2, '0')).join('');
+    const routes = K_ROUTES.filter((r, i) => b[41] & (1 << i)).filter(r => KNOWN_NETS.includes(r[0])), first = K_ROUTES[b[42]];
+    let c = 0, i = 43;
+    for (let m = 1; ; i++, m *= 128){ if (i >= b.length || i > 47) return null; c += (b[i] & 127) * m; if (!(b[i] & 128)) break; }
+    if (!routes.includes(first) || !(c > 0)) return null;
+    return { m: '0x' + hx(1, 21), h: '0x' + hx(21, 37) + '0'.repeat(32), o: hx(34, 37).toUpperCase(), routes, first,
+             a: Math.floor(c / 100) + '.' + String(c % 100).padStart(2, '0'),
+             t: b[37] * 16777216 + (b[38] << 16) + (b[39] << 8) + b[40],
+             n: new TextDecoder('utf-8', { fatal: true }).decode(b.slice(i + 1)).replace(/[\u0000-\u001F\u007F-\u009F\u2028\u2029\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '') };
+  } catch(e){ return null; }
+}
+/* Из кода кассы — обычный счёт в одной сети. Дальше всё как по ссылке. */
+function counterInv(r){
+  return { m: counter.m, a: counter.a, c: r[1], o: counter.o, n: counter.n, i: '', net: r[0], t: counter.t, h: counter.h, w: null, r: null };
+}
+const ROUTE_KEY = 'tavarov.pay.route';
+function startPick(){
+  document.title = t('titlePay', counter.a);
+  $('main').classList.add('hidden');
+  $('stateCard').classList.add('hidden');
+  $('pickCard').classList.remove('hidden');
+  $('pickShop').textContent = counter.n || t('payDefault');
+  $('pickSum').textContent = counter.a + ' $';
+  let last = null;
+  try{ last = localStorage.getItem(ROUTE_KEY); } catch(e){}
+  /* Большая кнопка — то, что удобнее магазину. Остальное ниже: первой сеть, в
+     которой открыт кошелёк этого браузера, потом та, что выбирали прошлый раз. */
+  const way = (b, r) => { const s = document.createElement('small'); b.textContent = r[1]; s.textContent = NET_NAMES[r[0]]; b.appendChild(s); b.onclick = () => pickRoute(r); };
+  way($('pickBest'), counter.first);
+  const draw = here => {
+    const rank = r => r[0] === here ? 0 : r.join(':') === last ? 1 : 2;
+    const list = counter.routes.filter(r => r !== counter.first).map((r, i) => [rank(r), i, r]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(x => x[2]);
+    const box = $('pickNets'); box.textContent = '';
+    list.forEach(r => { const b = document.createElement('button'); b.type = 'button'; way(b, r); box.appendChild(b); });
+  };
+  draw(null);
+  try{
+    if (window.ethereum && window.ethereum.request) window.ethereum.request({ method: 'eth_chainId' }).then(id => {
+      const here = Object.keys(CHAIN_IDS).find(k => CHAIN_IDS[k] === parseInt(id, 16));
+      if (here && !inv) draw(here);
+    }).catch(() => {});
+  } catch(e){}
+}
+function pickRoute(r){
+  try{ localStorage.setItem(ROUTE_KEY, r.join(':')); } catch(e){}
+  $('pickCard').classList.add('hidden');
+  $('pickAgain').classList.remove('hidden');
+  goPay(counterInv(r));
+}
+$('pickAgain').onclick = () => location.reload();
+
 function fail(text){
   $('main').classList.add('hidden');
   $('tillCard').classList.add('hidden');
@@ -1713,6 +1815,10 @@ if (inv && inv.flow) {
   }
 }
 if (!inv) till = readTill();
+if (!inv && !till) counter = readCounter();
+if (counter) document.body.classList.add('counter');
+/* Один способ оплаты или код уже не действует — выбирать нечего. */
+if (counter && (counter.routes.length < 2 || Math.floor(Date.now() / 1000) >= counter.t)) inv = counterInv(counter.first);
 /* Язык выбираем до первой отрисовки: сначала тот, что человек выбрал раньше,
    иначе — язык его браузера, и только потом английский. */
 let startLang = null;
@@ -3242,6 +3348,8 @@ if (inv) {
   if (AUTO_PICK && !isAptNet(inv.net)) setTimeout(openWalletSheet, 350);
 } else if (till) {
   startTill();
+} else if (counter) {
+  startPick();
 } else {
   fail();
 }

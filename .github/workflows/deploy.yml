@@ -2,6 +2,7 @@
 #   www/ + functions/  -> tavarov-wallet  (wallet.tavarov.com: wallet, pay & donate pages, API, Telegram bot)
 #   creator/           -> tavarov-creator (creator.tavarov.com: creator dashboard)
 #   site/              -> tavarov-site    (tavarov.com)
+#   till/www/          -> tavarov-pay-till (till.tavarov.com: the shop's till)
 # Manual run: Actions -> Deploy -> Run workflow.
 # Needs the repository secret CLOUDFLARE_API_TOKEN (Account · Cloudflare Pages · Edit).
 name: Deploy
@@ -11,10 +12,10 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: "all / wallet / creator / site"
+        description: "all / wallet / creator / site / till"
         default: all
         type: choice
-        options: [all, wallet, creator, site]
+        options: [all, wallet, creator, site, till]
 concurrency:
   group: deploy
   cancel-in-progress: false
@@ -44,24 +45,28 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           case "$TARGET" in
-            wallet|creator|site) echo "$TARGET=1" >> "$GITHUB_OUTPUT"; exit 0 ;;
+            wallet|creator|site|till) echo "$TARGET=1" >> "$GITHUB_OUTPUT"; exit 0 ;;
             ''|all) ;;
             *) echo "::error::Unknown deployment target"; exit 1 ;;
           esac
           if [ -z "$TARGET" ] && [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
             CH=$(git diff --name-only "$BEFORE" HEAD)
           else
-            CH=$(printf "www/\ncreator/\nsite/\n")
+            CH=$(printf "www/\ncreator/\nsite/\ntill/\n")
           fi
           echo "$CH"
           echo "$CH" | grep -qE '^(www/|functions/)' && echo "wallet=1" >> "$GITHUB_OUTPUT" || true
           echo "$CH" | grep -q '^creator/' && echo "creator=1" >> "$GITHUB_OUTPUT" || true
           echo "$CH" | grep -q '^site/' && echo "site=1" >> "$GITHUB_OUTPUT" || true
+          echo "$CH" | grep -q '^till/' && echo "till=1" >> "$GITHUB_OUTPUT" || true
       - name: Verify download labels and packaged plugin
         if: steps.c.outputs.site
         run: python3 scripts/releases.py
+      - name: The till's own copy and allowed addresses are up to date
+        if: steps.c.outputs.till
+        run: python3 scripts/till.py
       - name: Tests
-        if: steps.c.outputs.wallet || steps.c.outputs.creator
+        if: steps.c.outputs.wallet || steps.c.outputs.creator || steps.c.outputs.till
         shell: bash
         run: |
           for test in tests/*.mjs audit/t{88,111,112,119,122}-*.mjs; do node --experimental-vm-modules "$test"; done
@@ -127,13 +132,19 @@ jobs:
         if: steps.c.outputs.site
         working-directory: site
         run: npx --yes wrangler@4 pages deploy . --project-name tavarov-site --branch production --commit-dirty=true
+      # After the wallet on purpose: the payment page has to know the code before
+      # the till begins to show it.
+      - name: Deploy till.tavarov.com
+        if: steps.c.outputs.till
+        working-directory: till
+        run: npx --yes wrangler@4 pages deploy www --project-name tavarov-pay-till --branch main --commit-dirty=true
       - name: Check live
         env:
           CHECK_WALLET: ${{ steps.c.outputs.wallet }}
         run: |
           sleep 20
           fail=0
-          for u in https://wallet.tavarov.com/ https://wallet.tavarov.com/api/tg https://creator.tavarov.com/ https://tavarov.com/; do
+          for u in https://wallet.tavarov.com/ https://wallet.tavarov.com/api/tg https://creator.tavarov.com/ https://tavarov.com/ https://till.tavarov.com/; do
             c=$(curl -s -o /dev/null -w '%{http_code}' -L "$u"); echo "$c $u"; [ "$c" = 200 ] || fail=1
           done
           if [ "$CHECK_WALLET" = 1 ]; then
@@ -153,6 +164,11 @@ jobs:
           [ "$have" = "$want" ] || { echo "::error::tavarov.com/tavarov.apk is not the APK from site/apk.json"; fail=1; }
           if [ "${{ steps.c.outputs.site }}" = 1 ]; then
             python3 scripts/releases.py --live
+          fi
+          if [ "${{ steps.c.outputs.till }}" = 1 ]; then
+            for f in core.js app.js words.js sw.js till.css; do
+              curl -s "https://till.tavarov.com/$f" | cmp -s - "till/www/$f" && echo "till: $f" || { echo "::error::till.tavarov.com/$f is not the file from the repository"; fail=1; }
+            done
           fi
           exit $fail
 

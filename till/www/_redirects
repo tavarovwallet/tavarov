@@ -1,0 +1,3 @@
+# The old till that asked for an API key is gone (30 December 2026).
+/key / 302
+/key/* / 302

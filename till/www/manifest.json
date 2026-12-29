@@ -1,0 +1,18 @@
+{
+  "id": "/tavarov-pay/",
+  "name": "Tavarov Pay",
+  "short_name": "Tavarov Pay",
+  "description": "A till for your shop: type the amount, show the code, see “Paid”. USDT and USDC go straight to your own wallet.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "launch_handler": { "client_mode": "focus-existing" },
+  "background_color": "#F3F0FA",
+  "theme_color": "#F3F0FA",
+  "categories": ["business", "finance"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-full-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

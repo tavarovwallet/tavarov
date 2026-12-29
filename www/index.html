@@ -11760,6 +11760,8 @@ function payLinkFromUrl(text){
   if (!v && u.hash.indexOf('#pay=') === 0){ try{ v = decodeURIComponent(u.hash.slice(5)); } catch(e){ v = null; } }
   if (v && /^tavarov:pay\?/i.test(v.trim())) return v.trim();
   if (!/\/pay(\.html)?$/i.test(u.pathname)) return null;
+  const k = u.hash.match(/[#&]k=([A-Za-z0-9_-]+)/) || u.search.match(/[?&]k=([A-Za-z0-9_-]+)/);
+  if (k) return payLinkFromCounter(k[1]);
   const m = u.hash.match(/[#&]p=([A-Za-z0-9_-]+)/) || (u.search.match(/[?&]p=([A-Za-z0-9_-]+)/));
   if (!m) return null;
   try{
@@ -11777,6 +11779,34 @@ function payLinkFromUrl(text){
     const add = (k, x) => { if (x) p.push(k + '=' + encodeURIComponent(x)); };
     add('to', o.m); add('net', net); add('m', o.m); add('cur', o.c || 'USDT'); add('amt', String(o.a));
     add('item', typeof o.i === 'string' ? o.i.slice(0, 120) : ''); add('name', typeof o.n === 'string' ? o.n.slice(0, 64) : ''); add('inv', o.h);
+    return 'tavarov:pay?' + p.join('&');
+  } catch(e){ return null; }
+}
+
+/* Код с экрана кассы till.tavarov.com (30.12.2026): …/pay#k=… — тот же счёт,
+   но байтами. Собирает его till/www/core.js (counterCode), читает ещё и
+   pay.html; список способов оплаты у всех троих один и тот же, новые — только
+   в конец. Продавец назвал сумму, а сеть и монету выбирает покупатель: берём
+   ту, где у этого кошелька по последним остаткам хватает денег, начиная с
+   удобной магазину. Нигде не хватает — открытую сейчас сеть, а если магазин
+   в ней не принимает, — удобную магазину. */
+const COUNTER_ROUTES = [['bnb','USDT'], ['bnb','USDC'], ['eth','USDT'], ['eth','USDC'], ['base','USDC'], ['xlayer','USDT'], ['xlayer','USDC']];
+function payLinkFromCounter(raw){
+  try{
+    const b = Uint8Array.from(atob(raw.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    if (b.length < 44 || b[0] !== 1 || (b[41] >> COUNTER_ROUTES.length)) return null;
+    const hx = (from, to) => Array.from(b.slice(from, to)).map(x => x.toString(16).padStart(2, '0')).join('');
+    const routes = COUNTER_ROUTES.filter((r, i) => b[41] & (1 << i)), first = COUNTER_ROUTES[b[42]];
+    let c = 0, i = 43;
+    for (let m = 1; ; i++, m *= 128){ if (i >= b.length || i > 47) return null; c += (b[i] & 127) * m; if (!(b[i] & 128)) break; }
+    if (!routes.includes(first) || !(c > 0)) return null;
+    const name = new TextDecoder('utf-8', { fatal: true }).decode(b.slice(i + 1));
+    const enough = r => { const own = wallet && addressFor(r[0], wallet), hit = own && balCacheAll()[balCacheId(r[0], own)]; return !!(hit && hit.b) && parseFloat(hit.b[r[1]]) * 100 >= c; };
+    const order = [first].concat(routes.filter(r => r !== first));
+    const way = order.find(enough) || order.find(r => r[0] === network) || first;
+    const to = '0x' + hx(1, 21), p = [];
+    const add = (k, x) => { if (x) p.push(k + '=' + encodeURIComponent(x)); };
+    add('to', to); add('net', way[0]); add('m', to); add('cur', way[1]); add('amt', (c / 100).toFixed(2)); add('name', name); add('inv', '0x' + hx(21, 37) + '0'.repeat(32));
     return 'tavarov:pay?' + p.join('&');
   } catch(e){ return null; }
 }
@@ -14843,7 +14873,7 @@ async function askPersistentStorage(){
 
 /* Номер сборки. Нужен ровно для одного: понять, ту ли версию человек
    смотрит. Без него на вопрос «а вы обновились?» ответить нечем. */
-const BUILD = '2026-12-29.2';   // политика и условия открываются из приложения, импорт ключа только для наших сетей
+const BUILD = '2026-12-30.1';   // читает короткий код с экрана кассы till.tavarov.com
 /* Версия приложения — та же, что у Android-сборки (versionName). Её видно
    в подвале настроек; раньше там стояло «версия 1.0», вписанное прямо в
    перевод, и оно не менялось с выпусками. Номер сборки (дата) остаётся

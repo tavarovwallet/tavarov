@@ -12,6 +12,7 @@
 
 * Витрина: <https://tavarov.com>
 * Кошелёк и касса: <https://wallet.tavarov.com>
+* Касса для магазина, без кошелька внутри и без API-ключа: <https://till.tavarov.com> ([`till/www`](till/www))
 * In English: [README.md](README.md)
 
 ---

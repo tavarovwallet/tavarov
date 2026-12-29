@@ -1,0 +1,36 @@
+import os,sys; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+from harness import *
+CHECK="""(W)=>{const out=[];if(innerWidth>W)out.push("the page is wider than the phone: "+innerWidth);if(document.documentElement.scrollWidth>W+1)out.push('page '+document.documentElement.scrollWidth);
+for(const e of document.querySelectorAll('button,.chip,.bar,h1,h2,.figure,.label,.hint,.pair,.lead,summary,.seg button,.card p,.address')){const r=e.getBoundingClientRect();if(!r.width||e.closest('.goods'))continue;if(r.right>W+1||r.left<-1)out.push(e.tagName+'.'+e.className+' out '+Math.round(r.left)+'..'+Math.round(r.right)+' '+e.textContent.slice(0,40));if(e.scrollWidth>e.clientWidth+2&&getComputedStyle(e).overflow!=='hidden'&&getComputedStyle(e).display!=='inline')out.push(e.tagName+'.'+e.className+' cut '+e.scrollWidth+'>'+e.clientWidth+' '+e.textContent.slice(0,40))}
+const c=document.getElementById('charge');if(c){const r=c.getBoundingClientRect();if(r.bottom>innerHeight+1)out.push('charge below the screen '+Math.round(r.bottom)+'>'+innerHeight)}
+const q=document.querySelector('.card');if(q){const r=q.getBoundingClientRect();if(r.bottom>innerHeight+1&&innerHeight>600)out.push('code below the screen '+Math.round(r.bottom)+'>'+innerHeight)}
+return out}"""
+async def main():
+    port=8820+int(sys.argv[1]); serve(port); bad=0; n=0
+    async with async_playwright() as pw:
+        b=await pw.chromium.launch()
+        for (w,h) in (((320,568),(360,640),(390,844),(768,1024),(1024,768),(1366,768),(1920,1080))[int(sys.argv[1])],):
+            for l in ('en','ru','es','tr','pt','tg','id'):
+                ch=Chain(); big=dict(CFG,cur='IDR',shop='Café Aroma de la Esquina Vieja',pin=None,foot='Thank you!',changed=int(time.time()*1000)); touch=w<900
+                p=await open_page(b,ch,w,h,port=port,lang='en-US',store={'tavarov.pay.lang.v1':l},touch=touch)
+                async def look(name):
+                    nonlocal bad,n
+                    n+=1; o=await p.evaluate(CHECK,w)
+                    if o: bad+=1; print(w,h,l,name,o[:4]); await p.screenshot(path=f'/tmp/till-bad-{w}-{l}-{name}.png')
+                await look('s1'); await p.fill('#view input.field',A); await p.wait_for_timeout(650); await look('s1b'); await p.check('.tick input'); await p.click('#view .big'); await look('s2'); await p.context.close()
+                p=await open_page(b,ch,w,h,port=port,lang='en-US',cfg=big,store={'tavarov.pay.lang.v1':l,'tavarov.pay.history.v1':day(5)},touch=touch)
+                await look('till'); 
+                for k in '18471000': await p.click(f'.keys button:text-is("{k}")')
+                await look('till-typed'); await p.click('#charge'); await p.wait_for_timeout(150); await look('wait'); s=await p.evaluate("JSON.parse(localStorage.getItem('tavarov.pay.open.v1'))"); ch.pay(s)
+                for i in range(60):
+                    await p.wait_for_timeout(120); st=await p.evaluate('document.body.dataset.screen')
+                    if st=='seen' and i>=0: await look('seen'); break
+                for i in range(90):
+                    await p.wait_for_timeout(120)
+                    if await p.evaluate('document.body.dataset.screen')=='paid': break
+                await look('paid'); await p.click('.chip'); await look('day'); await p.click('.list button'); await p.click('.sheet .acts .ghost >> nth=1'); await look('sale'); await p.click('.sheet .big'); await p.click('#top .round'); await look('set')
+                for i in range(await p.locator('.settings summary').count()): await p.locator(".settings summary").nth(i).evaluate("e=>e.click()"); await p.wait_for_timeout(30); await look('set'+str(i))
+                if p.errs: print('ERR',p.errs[:2])
+                await p.context.close()
+        await b.close(); print(n,'screens,',bad,'with something wrong')
+asyncio.run(main())
