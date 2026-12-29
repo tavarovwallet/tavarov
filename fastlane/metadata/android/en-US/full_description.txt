@@ -48,7 +48,7 @@ NoN Wallet holds your USDT and USDC under your own keys. Send money to a short n
 <ul>
 <li>The payment contracts are open source (on BNB Chain the code is verified on BscScan), but no outside firm has audited them yet. Keep only what you can afford to lose</li>
 <li>A blockchain transfer cannot be cancelled. Check the name, the address and the network before you send</li>
-<li>Balances, prices, swaps and card top-ups come from third-party services: public blockchain nodes, CoinGecko, KyberSwap, Jupiter, Relay, MoonPay, Transak and Onramper</li>
+<li>Balances, prices and swaps come from third-party services: public blockchain nodes, CoinGecko, KyberSwap, Jupiter and Relay</li>
 <li>NoN Wallet is not a bank or an exchange and gives no investment advice</li>
 </ul>
 

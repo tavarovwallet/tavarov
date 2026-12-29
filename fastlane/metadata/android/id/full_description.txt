@@ -15,8 +15,8 @@ Kunci Anda tidak pernah keluar dari ponsel. Satu frasa pemulihan 12 kata memulih
 <b>Perlu diketahui</b>
 <ul>
 <li>Kontrak pembayaran bersifat open source (di BNB Chain terverifikasi di BscScan), tetapi belum diaudit secara independen. Simpan hanya jumlah yang siap Anda relakan.</li>
-<li>Saldo, harga, penukaran, dan isi saldo kartu opsional berasal dari layanan pihak ketiga (node blockchain publik, CoinGecko, KyberSwap, Jupiter, Relay, MoonPay, Transak, Onramper). Layanan ini tidak open source.</li>
-<li>Tanpa iklan dan tanpa pelacak. Cadangan aplikasi dimatikan, jadi kunci tidak bisa keluar dari ponsel lewat cadangan: simpan frasa pemulihan Anda di kertas.</li>
+<li>Saldo, harga, dan penukaran berasal dari layanan pihak ketiga (node blockchain publik, CoinGecko, KyberSwap, Jupiter, Relay). Layanan ini tidak open source.</li>
+<li>Tanpa iklan dan tanpa pelacak; statistik mati sampai Anda menyalakannya. Cadangan aplikasi dimatikan, jadi kunci tidak bisa keluar dari ponsel lewat cadangan: simpan frasa pemulihan Anda di kertas.</li>
 </ul>
 
 Kode sumber, alamat kontrak, dan daftar keterbatasan yang jujur: https://github.com/tavarovwallet/tavarov
