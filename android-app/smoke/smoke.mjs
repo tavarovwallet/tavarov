@@ -31,9 +31,22 @@ async function connect() {
   }
   throw new Error('the page did not answer');
 }
+// alert() is a window of the phone here, and the page stands still until it is closed.
+async function closeMessage() {
+  let xml = '';
+  try { sh('uiautomator dump /sdcard/d.xml'); xml = sh('cat /sdcard/d.xml'); } catch (e) { /* the screen is moving */ }
+  const text = (xml.match(/text="([^"]*)" resource-id="android:id\/message"/) || [])[1];
+  const m = xml.match(/resource-id="android:id\/button1"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+  if (text || m) log('message: ' + (text || '?'));
+  if (m) sh(`input tap ${(+m[1] + +m[3]) >> 1} ${(+m[2] + +m[4]) >> 1}`); else { sh('input keyevent 61'); sh('input keyevent 66'); }
+}
 const js = async code => {
   const k = ++id;
-  const d = await new Promise(r => { waiting.set(k, r); ws.send(JSON.stringify({ id: k, method: 'Runtime.evaluate', params: { expression: code, awaitPromise: true, returnByValue: true } })); });
+  const answer = new Promise(r => { waiting.set(k, r); ws.send(JSON.stringify({ id: k, method: 'Runtime.evaluate', params: { expression: code, awaitPromise: true, returnByValue: true } })); });
+  const soon = ms => Promise.race([answer, wait(ms).then(() => null)]);
+  let d = await soon(7000);
+  for (let i = 0; !d && i < 6; i++) { await shot('message'); await closeMessage(); d = await soon(7000); }
+  if (!d) throw new Error('no answer to ' + code.slice(0, 80));
   if (d.result?.exceptionDetails) log('JS ERROR: ' + (d.result.exceptionDetails.exception?.description || d.result.exceptionDetails.text).slice(0, 300) + ' in ' + code.slice(0, 80));
   return d.result?.result?.value;
 };
