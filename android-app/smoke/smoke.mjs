@@ -86,7 +86,7 @@ try {
   check('a wallet is created', await js('!!(wallet&&wallet.evm&&wallet.evm.address)'));
   await wait(2500); await shot('backup');
   // the system share window for the backup
-  await js('shareBackup()'); await wait(3500); await shot('share');
+  await js('shareBackup();0'); await wait(4000); await shot('share');
   log('front ' + (sh('dumpsys activity activities').match(/(?:topResumedActivity|mResumedActivity)[^\n]*/) || [''])[0].trim());
   sh('input keyevent 4'); await wait(1500);
   check('back from the share window keeps the app open', /tavarov/.test(sh('dumpsys activity activities').match(/(?:topResumedActivity|mResumedActivity)[^\n]*/)?.[0] || ''));
@@ -99,7 +99,8 @@ try {
   await js(`document.getElementById('scroller').scrollTop=99999`); await shot('home-end');
   for (const t of ['market', 'pay', 'cashback', 'history', 'settings']) { await js(`setTab('${t}')`); await wait(800); await shot(t); }
   sh('input keyevent 4'); await wait(1200);
-  check('the back button returns to the wallet', await js('tab') === 'wallet', await js('tab'));
+  check('the back button leaves the settings', await js('tab') === 'history', await js('tab'));
+  await js(`setTab('wallet')`); await wait(600);
   await js('switchNetwork("aptos")'); await wait(1200); await shot('aptos'); await js('switchNetwork("bnb")'); await wait(600);
   sh('cmd uimode night yes'); await wait(2500); await shot('dark'); sh('cmd uimode night no'); await wait(2000); await shot('light-again');
   // the scanner asks for the camera
@@ -111,9 +112,12 @@ try {
   await shot('scanner');
   log('bars ' + (sh('dumpsys window').match(/mAppearance[^\n]*|appearance=[^\n]{0,80}/i) || ['?'])[0].trim());
   check('the camera works in the page', await js(`(()=>{const v=document.querySelector('#qrScanModal video');return !!(v&&v.videoWidth>0);})()`), await js(`(()=>{const v=document.querySelector('#qrScanModal video');return v?v.videoWidth+'x'+v.videoHeight:'no video';})()`));
-  sh('input keyevent 4'); await wait(800);
   sh('input keyevent 4'); await wait(1200);
-  check('back on the main screen puts the app away', !/tavarov/.test(sh('dumpsys activity activities').match(/(?:topResumedActivity|mResumedActivity)[^\n]*/)?.[0] || ''));
+  check('the back button closes the scanner', await js(`document.getElementById('qrScanModal').classList.contains('hidden')`));
+  // "Back" walks the way back step by step, and from the first screen the app goes away.
+  const inFront = () => /tavarov/.test(sh('dumpsys activity activities').match(/(?:topResumedActivity|mResumedActivity)[^\n]*/)?.[0] || '');
+  let steps = 0; while (inFront() && steps < 25) { sh('input keyevent 4'); steps++; await wait(700); }
+  check('the back button walks to the first screen and puts the app away', !inFront(), steps + ' steps');
   sh('am start -W -n ' + ACT); await wait(1500); await shot('back-again');
   check('the wallet is still open after coming back', await js('!!(wallet&&wallet.evm)'));
   sh('am force-stop ' + PKG); sh('am start -W -n ' + ACT); await wait(1000); await connect(); await wait(2500); await shot('after-restart');
