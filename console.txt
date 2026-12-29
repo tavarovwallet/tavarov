@@ -1,0 +1,135 @@
+12-29 15:52:31.672  1754  2250 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:31.672  1754  2250 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:32.653  1754  2247 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:32.653  1754  2247 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:32.963  1754  2250 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:32.964  1754  2250 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:33.110  1754  2250 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:33.110  1754  2250 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:33.372   521   549 I ActivityManager: Start proc 3366:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {com.tavarov.wallet/org.chromium.content.app.SandboxedProcessService0:0}
+12-29 15:52:33.671  3366  3366 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+12-29 15:52:33.714  3219  3375 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-29 15:52:33.930  3219  3219 D Capacitor: Starting BridgeActivity
+12-29 15:52:33.957  3219  3219 D Capacitor: Registering plugin instance: CapacitorCookies
+12-29 15:52:33.961  3219  3219 D Capacitor: Registering plugin instance: WebView
+12-29 15:52:33.963  3219  3219 D Capacitor: Registering plugin instance: CapacitorHttp
+12-29 15:52:33.967  3219  3219 D Capacitor: Registering plugin instance: NonShare
+12-29 15:52:33.968  3219  3219 D Capacitor: Registering plugin instance: NonBars
+12-29 15:52:33.970  3219  3219 D Capacitor: Registering plugin instance: NativeBiometric
+12-29 15:52:34.017  3219  3219 E Capacitor: Unable to read public/cordova.js file, Cordova plugins will not work
+12-29 15:52:34.020  3219  3219 W Capacitor: Unable to read file at path public/plugins
+12-29 15:52:34.025  3219  3219 E Capacitor: Unable to read public/cordova_plugins.js file, Cordova plugins will not work
+12-29 15:52:34.029  3219  3219 D Capacitor: Loading app at https://localhost
+12-29 15:52:34.067  3219  3219 D Capacitor: App started
+12-29 15:52:34.089  2967  3112 W id.gms.unstable: Verification of void org.chromium.net.impl.CronetUrlRequestContext.<init>(hr) took 133.579ms (7561.06 bytecodes/s) (27720B approximate peak alloc)
+12-29 15:52:34.090  3219  3219 D Capacitor: App resumed
+12-29 15:52:34.117  3219  3382 D Capacitor: Handling local request: https://localhost/
+12-29 15:52:34.188  3219  3219 D Capacitor: App paused
+12-29 15:52:34.189  3219  3219 D Capacitor: App stopped
+12-29 15:52:34.189  3219  3219 D Capacitor: Saving instance state!
+12-29 15:52:34.190  3219  3219 D Capacitor: App destroyed
+12-29 15:52:34.285  3219  3219 D Capacitor: Starting BridgeActivity
+12-29 15:52:34.342  3219  3219 D Capacitor: Registering plugin instance: CapacitorCookies
+12-29 15:52:34.343  3219  3219 D Capacitor: Registering plugin instance: WebView
+12-29 15:52:34.344  3219  3219 D Capacitor: Registering plugin instance: CapacitorHttp
+12-29 15:52:34.349  3219  3219 D Capacitor: Registering plugin instance: NonShare
+12-29 15:52:34.351  3219  3219 D Capacitor: Registering plugin instance: NonBars
+12-29 15:52:34.352  3219  3219 D Capacitor: Registering plugin instance: NativeBiometric
+12-29 15:52:34.369  1754  2250 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:34.369  1754  2250 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:34.392  3219  3219 E Capacitor: Unable to read public/cordova.js file, Cordova plugins will not work
+12-29 15:52:34.394  3219  3219 W Capacitor: Unable to read file at path public/plugins
+12-29 15:52:34.397  3219  3219 E Capacitor: Unable to read public/cordova_plugins.js file, Cordova plugins will not work
+12-29 15:52:34.399  3219  3219 D Capacitor: Loading app at https://localhost
+12-29 15:52:34.406  3219  3375 D Capacitor: Handling local request: https://localhost/
+12-29 15:52:34.411  3219  3219 D Capacitor: App started
+12-29 15:52:34.415  3219  3219 D Capacitor: App resumed
+12-29 15:52:34.681  3219  3375 D Capacitor: Handling local request: https://localhost/lib/ethers.umd.min.js
+12-29 15:52:34.682  3219  3382 D Capacitor: Handling local request: https://localhost/lib/nacl-fast.min.js
+12-29 15:52:34.727  3219  3406 D Capacitor: Handling local request: https://localhost/lib/aptcore.js?v=2
+12-29 15:52:34.730  3219  3424 D Capacitor: Handling local request: https://localhost/lib/dna.js?v=3
+12-29 15:52:34.734  3219  3501 D Capacitor: Handling local request: https://localhost/lib/qrcode.min.js
+12-29 15:52:34.819  2967  3112 W id.gms.unstable: Long monitor contention with owner CronetInit (3465) at void il.run()(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):3) waiters=1 in long org.chromium.net.impl.CronetUrlRequestContext.c() for 395ms
+12-29 15:52:34.909  3219  3375 D Capacitor: Handling local request: https://localhost/lib/qr-scanner.umd.min.js
+12-29 15:52:34.909  3219  3375 D Capacitor: Handling local request: https://localhost/lib/tokens-top.js?v=f119add9c8
+12-29 15:52:34.910  3219  3375 D Capacitor: Handling local request: https://localhost/lib/coin-logos.js?v=73d144a04e
+12-29 15:52:34.910  3219  3375 D Capacitor: Handling local request: https://localhost/lib/ethers.umd.min.js
+12-29 15:52:34.911  3219  3375 D Capacitor: Handling local request: https://localhost/lib/nacl-fast.min.js
+12-29 15:52:34.911  3219  3375 D Capacitor: Handling local request: https://localhost/lib/aptcore.js?v=2
+12-29 15:52:34.912  3219  3375 D Capacitor: Handling local request: https://localhost/lib/dna.js?v=3
+12-29 15:52:34.912  3219  3375 D Capacitor: Handling local request: https://localhost/lib/qrcode.min.js
+12-29 15:52:34.915  3219  3406 D Capacitor: Handling local request: https://localhost/lib/qr-scanner.umd.min.js
+12-29 15:52:34.921  3219  3501 D Capacitor: Handling local request: https://localhost/lib/tokens-top.js?v=f119add9c8
+12-29 15:52:34.922  3219  3424 D Capacitor: Handling local request: https://localhost/lib/coin-logos.js?v=73d144a04e
+12-29 15:52:34.931  3219  3382 D Capacitor: Handling local request: https://localhost/creator/bridge.js?v=fbccfdfa0416
+12-29 15:52:35.052  3219  3382 D Capacitor: Handling local request: https://localhost/creator/bridge.js?v=fbccfdfa0416
+12-29 15:52:35.377   521   549 I ActivityManager: Start proc 3577:com.google.android.webview:webview_apk/u0a135 for service {com.google.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}
+12-29 15:52:36.048  3219  3375 D Capacitor: Handling local request: https://localhost/fonts/manrope-latin.woff2
+12-29 15:52:36.054  3219  3375 D Capacitor: Handling local request: https://localhost/fonts/unbounded-latin.woff2
+12-29 15:52:36.068  3219  3375 D Capacitor: Handling local request: https://localhost/fonts/manrope-cyrillic.woff2
+12-29 15:52:36.098   521   784 W JobServiceContext: Sending onNetworkChanged for a job that isn't started. JobStatus{b0493df #u0a135/110 com.google.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService u=0 s=10135 NET READY}
+12-29 15:52:36.105  3219  3375 D Capacitor: Handling local request: https://localhost/fonts/manrope-latin.woff2
+12-29 15:52:36.119  3219  3375 D Capacitor: Handling local request: https://localhost/fonts/unbounded-latin.woff2
+12-29 15:52:36.125  3219  3375 D Capacitor: Handling local request: https://localhost/fonts/manrope-cyrillic.woff2
+12-29 15:52:36.776  3219  3375 D Capacitor: Handling local request: https://localhost/creator/core.mjs?v=af131599c2d5
+12-29 15:52:36.783  3219  3375 D Capacitor: Handling local request: https://localhost/creator/core.mjs?v=af131599c2d5
+12-29 15:52:37.463  1409  1485 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:37.466  1409  1485 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:38.418  3219  3219 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 85011012, pluginId: NativeBiometric, methodName: isAvailable
+12-29 15:52:38.422  3219  3219 V Capacitor: callback: 85011012, pluginId: NativeBiometric, methodName: isAvailable, methodData: {}
+12-29 15:52:38.427  3219  3219 W MessageQueue: 	at org.chromium.support_lib_boundary.util.BoundaryInterfaceReflectionUtil$InvocationHandlerWithDelegateGetter.invoke(BoundaryInterfaceReflectionUtil.java:162)
+12-29 15:52:38.427  3219  3219 W MessageQueue: 	at org.chromium.android_webview.WebMessageListenerHolder.onPostMessage(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:53)
+12-29 15:52:38.436  3219  3219 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 51862221, pluginId: NativeBiometric, methodName: isAvailable
+12-29 15:52:38.436  3219  3219 V Capacitor: callback: 51862221, pluginId: NativeBiometric, methodName: isAvailable, methodData: {}
+12-29 15:52:38.494  3219  3219 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 85011013, pluginId: NonBars, methodName: look
+12-29 15:52:38.495  3219  3219 V Capacitor: callback: 85011013, pluginId: NonBars, methodName: look, methodData: {"dark":false,"color":"#F4F4F6"}
+12-29 15:52:38.496  3219  3219 W MessageQueue: 	at org.chromium.support_lib_boundary.util.BoundaryInterfaceReflectionUtil$InvocationHandlerWithDelegateGetter.invoke(BoundaryInterfaceReflectionUtil.java:162)
+12-29 15:52:38.496  3219  3219 W MessageQueue: 	at org.chromium.android_webview.WebMessageListenerHolder.onPostMessage(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:53)
+12-29 15:52:38.681  3219  3219 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 51862222, pluginId: NonBars, methodName: look
+12-29 15:52:38.683  3219  3219 V Capacitor: callback: 51862222, pluginId: NonBars, methodName: look, methodData: {"dark":false,"color":"#F4F4F6"}
+12-29 15:52:38.765  3219  3219 I Capacitor/Console: File:  - Line 353 - Msg: undefined
+12-29 15:52:38.940  1409  1485 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:38.941  1409  1485 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:39.129  1409  1485 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:43.771  3219  3219 I Capacitor/Console: File:  - Line 1 - Msg: nonGoBack -> false
+12-29 15:52:43.788  3219  3219 D Capacitor: App paused
+12-29 15:52:44.648  3219  3219 D Capacitor: App stopped
+12-29 15:52:44.649  3219  3219 D Capacitor: Saving instance state!
+12-29 15:52:45.080  1754  2250 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:45.080  1754  2250 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:45.345  1754  2250 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:48.144  1409  1485 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:51.434  1409  1475 I HeterodyneSyncScheduler: Scheduling Phenotype for a PhenotypeSyncImmediately(6, org.chromium.net.cronet) one off with window [1, 2] in seconds [CONTEXT service_id=51 ]
+12-29 15:52:51.602  1409  1475 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:51.638  1409  1475 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:51.829  1409  1475 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:51.840  1409  1475 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:51.959  1409  1475 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:51.961  1409  1475 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:52.061  1409  1475 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:52.065  1409  1475 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:52.121  1409  1481 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:52.126  1409  1481 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:52.238  1409  1481 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:52.258  1409  1481 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:52.314  1409  1481 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:52.316  1409  1481 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:54.651  3219  3219 D Capacitor: App restarted
+12-29 15:52:54.651  3219  3219 D Capacitor: App started
+12-29 15:52:54.653  3219  3219 D Capacitor: App resumed
+12-29 15:52:56.846  3219  3219 D Capacitor: App paused
+12-29 15:52:57.126  3219  3219 D Capacitor: App stopped
+12-29 15:52:57.127  3219  3219 D Capacitor: Saving instance state!
+12-29 15:52:57.390  1754  2247 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:57.390  1754  2247 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:52:57.439  1754  2250 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:53:01.674  3219  3219 D Capacitor: App restarted
+12-29 15:53:01.674  3219  3219 D Capacitor: App started
+12-29 15:53:01.676  3219  3219 D Capacitor: App resumed
+12-29 15:53:03.959  3219  3219 I Capacitor/Console: File:  - Line 1 - Msg: nonGoBack -> false
+12-29 15:53:03.964  3219  3219 D Capacitor: App paused
+12-29 15:53:04.144  3219  3219 D Capacitor: App stopped
+12-29 15:53:04.144  3219  3219 D Capacitor: Saving instance state!
+12-29 15:53:04.237  1754  2247 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:53:04.237  1754  2247 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+12-29 15:53:04.393  1754  2250 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)

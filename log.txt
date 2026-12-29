@@ -1,0 +1,16 @@
+Android 14, API 34
+Current WebView package (name, version): (com.google.android.webview, 113.0.5672.136)
+UA Mozilla/5.0 (Linux; Android 14; sdk_gphone64_x86_64 Build/UE1A.230829.050; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/113.0.5672.136 Mobile Safari/537.36
+insets top 0px, bottom 0px, window 412x842
+ok   the page opened — NoN Wallet
+ok   version — 1.1.9 / 2026-12-29.1 / native true
+start: ["wallet",false,0] topResumedActivity=ActivityRecord{c7b8e9d u0 com.tavarov.wallet/com.example.multichainwallet.MainActivity t8} || ResumedActivity: ActivityRecord{c7b8e9d u0 com.tavarov.wallet/com.example.multichainwallet.MainActivity t8}
+back 1: ["wallet",false,0] topResumedActivity=ActivityRecord{4275938 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7} || ResumedActivity: ActivityRecord{4275938 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}
+back 2: ["wallet",false,0] topResumedActivity=ActivityRecord{4275938 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7} || ResumedActivity: ActivityRecord{4275938 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}
+back 3: ["wallet",false,0] topResumedActivity=ActivityRecord{4275938 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7} || ResumedActivity: ActivityRecord{4275938 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}
+again: ["wallet",false,0] topResumedActivity=ActivityRecord{c7b8e9d u0 com.tavarov.wallet/com.example.multichainwallet.MainActivity t8} || ResumedActivity: ActivityRecord{c7b8e9d u0 com.tavarov.wallet/com.example.multichainwallet.MainActivity t8}
+home key: ["wallet",false,0] topResumedActivity=ActivityRecord{4275938 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7} || ResumedActivity: ActivityRecord{4275938 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}
+back again 1: ["wallet",false,0] topResumedActivity=ActivityRecord{4275938 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7} || ResumedActivity: ActivityRecord{4275938 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}
+back again 2: ["wallet",false,0] topResumedActivity=ActivityRecord{4275938 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7} || ResumedActivity: ActivityRecord{4275938 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}
+ok   no crash in the system log
+all checks passed
