@@ -1,1 +1,1 @@
-Dompet USDT dan USDC non-kustodial dan kasir: BNB Chain, Ethereum, Base, Solana
+Dompet dan kasir USDT serta USDC di enam jaringan. Kunci hanya di tangan Anda

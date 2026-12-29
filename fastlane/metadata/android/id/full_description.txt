@@ -1,6 +1,6 @@
-NoN Wallet adalah dompet non-kustodial untuk dua stablecoin dolar terbesar, USDT dan USDC, di BNB Chain, Ethereum, Base, dan Solana. Dompet ini juga berfungsi sebagai kasir: penjual menyebut jumlahnya, pembeli memindai kode dan membayar langsung ke dompet penjual.
+NoN Wallet adalah dompet non-kustodial untuk dua stablecoin dolar terbesar, USDT dan USDC, di BNB Chain, Ethereum, X Layer, Solana, dan Aptos. Di Base dompet ini memakai USDC. Dompet ini juga berfungsi sebagai kasir: penjual menyebut jumlahnya, pembeli memindai kode dan membayar langsung ke dompet penjual.
 
-Kunci Anda tidak pernah keluar dari ponsel. Satu frasa pemulihan 12 kata memulihkan dompet di keempat jaringan. Tidak ada orang lain, termasuk kami, yang bisa memindahkan atau membekukan uang Anda.
+Kunci Anda tidak pernah keluar dari ponsel. Satu frasa pemulihan 12 kata memulihkan dompet di keenam jaringan. Tidak ada orang lain, termasuk kami, yang bisa memindahkan atau membekukan uang Anda.
 
 <b>Fitur</b>
 <ul>
@@ -14,7 +14,7 @@ Kunci Anda tidak pernah keluar dari ponsel. Satu frasa pemulihan 12 kata memulih
 
 <b>Perlu diketahui</b>
 <ul>
-<li>Kontrak pembayaran bersifat open source dan terverifikasi di BscScan, tetapi belum diaudit secara independen. Simpan hanya jumlah yang siap Anda relakan.</li>
+<li>Kontrak pembayaran bersifat open source (di BNB Chain terverifikasi di BscScan), tetapi belum diaudit secara independen. Simpan hanya jumlah yang siap Anda relakan.</li>
 <li>Saldo, harga, penukaran, dan isi saldo kartu opsional berasal dari layanan pihak ketiga (node blockchain publik, CoinGecko, KyberSwap, Jupiter, Relay, MoonPay, Transak, Onramper). Layanan ini tidak open source.</li>
 <li>Tanpa iklan dan tanpa pelacak. Cadangan aplikasi dimatikan, jadi kunci tidak bisa keluar dari ponsel lewat cadangan: simpan frasa pemulihan Anda di kertas.</li>
 </ul>

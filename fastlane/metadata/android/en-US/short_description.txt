@@ -1,1 +1,1 @@
-Self-custody USDT and USDC wallet and till: BNB Chain, Ethereum, Base, Solana
+USDT and USDC under your own keys. Send to a name, take payments by QR code
