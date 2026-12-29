@@ -41,7 +41,7 @@ NoN Wallet holds your USDT and USDC under your own keys. Send money to a short n
 <li>Large transfers ask for one more confirmation</li>
 <li>An optional post-quantum key for your Aptos account</li>
 <li>System backups are off, so the keys cannot leave the phone through them</li>
-<li>No ads and no trackers</li>
+<li>No ads and no trackers. Usage statistics stay off unless you turn them on</li>
 </ul>
 
 <b>Good to know</b>
