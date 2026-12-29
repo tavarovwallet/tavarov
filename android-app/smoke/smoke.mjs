@@ -133,6 +133,24 @@ try {
   await js(`document.querySelector('#legalRows a').click()`); await wait(5000); await shot('policy');
   log('front ' + (sh('dumpsys activity activities').match(/(?:topResumedActivity|mResumedActivity)[^\n]*/) || [''])[0].trim());
   check('the policy opens outside the wallet', !inFront() && /localhost/.test(await js('location.href')), await js('location.href'));
+  // The way Google's reviewers come in: a clean phone, the Import tab, a phrase and a password typed twice.
+  // The phrase is the public one every Ethereum tool uses for tests; its first address is known.
+  sh('am force-stop ' + PKG); sh('pm clear ' + PKG); sh('am start -W -n ' + ACT); await wait(1500); await connect();
+  for (let i = 0; i < 30 && await js('document.readyState') !== 'complete'; i++) await wait(1000);
+  await wait(2500);
+  const press = (where, text) => js(`(()=>{const b=[...document.querySelectorAll('${where}')].find(b=>b.offsetParent&&b.innerText.trim().startsWith('${text}'));if(!b)return 'there is no ${text}';b.scrollIntoView({block:'center'});b.click();return 'ok';})()`);
+  const put = (id, v) => js(`(()=>{const e=document.getElementById('${id}');if(!e.offsetParent)return 'hidden ${id}';e.value='${v}';e.dispatchEvent(new Event('input',{bubbles:true}));return 'ok';})()`);
+  const steps = [await press('button', 'I sell')]; await wait(800);
+  steps.push(await press('.seg', 'Import')); await wait(500);
+  steps.push(await put('importSeedInput', 'test test test test test test test test test test test junk')); await shot('import');
+  steps.push(await press('#setupImport button', 'Import')); await wait(4000); await shot('import-password');
+  steps.push(await put('newPass', 'Test-pass-2026!'), await put('newPass2', 'Test-pass-2026!'), await press('button', 'Encrypt and continue'));
+  for (let i = 0; i < 40 && !(await js('!!(wallet&&wallet.evm)')); i++) await wait(1000);
+  await wait(2500); await shot('import-backup');
+  steps.push(await press('button', 'Done')); await wait(1200);
+  check('a wallet comes in by its phrase', steps.every(x => x === 'ok') && await js('wallet&&wallet.evm&&wallet.evm.address') === '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266', steps.join(', '));
+  for (const t of ['Market', 'Pay', 'Partners', 'History', 'Wallet']) { const r = await press('nav button, .tabbar button, [class*=tab] button', t); await wait(700); check('the ' + t + ' tab opens after the import', r === 'ok', r + ' ' + await js('tab')); }
+  await shot('import-home');
 } catch (e) { if (e !== 'done') { failed++; log('STOPPED: ' + (e.stack || e)); try { await shot('stopped'); } catch (x) {} } }
 const lc = adb('logcat', '-d').toString();
 const crash = lc.split('\n').filter(l => /FATAL EXCEPTION|AndroidRuntime: |ANR in com\.tavarov/.test(l) && !/VM exiting|Shutting down VM$/.test(l));
