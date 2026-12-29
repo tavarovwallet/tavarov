@@ -354,7 +354,7 @@
  "k80bfb205": "Bir kişiye gönder",
  "k80c3483b": "<div class=\"empty\">Kontrol ediliyor, 30 saniye kadar sürebilir…</div>",
  "k81c9dad1": "evet",
- "k82327bbb": "Tek anahtarla içe aktarma yalnızca bir ağ bağlar. Dördünü birden almak için kurtarma ifadesini kullanın.",
+ "k6b45f988": "Özel anahtar yalnızca uyduğu ağları açar. Altısını birden almak için kurtarma ifadesini içe aktarın.",
  "k825572c8": "İşlem ağ tarafından reddedildi",
  "k8282d58b": "Anahtarın ağı",
  "k82b331af": "Parola değişti. Yeni bir yedek alın — eskisi hâlâ önceki parolayla.",
@@ -1032,5 +1032,7 @@
  "kb1905097": "Bu bir bağış sayfası bağlantısı. Para doğrudan üreticiye gider: mesaj eklenmez ve bağış listesinde ya da yayın bildirimlerinde görünmez.",
  "k3b0ac341": "Anonim sayıları paylaş",
  "k60c7679e": "Bir cüzdan oluşturulduğunu veya transfer gönderildiğini bize bildirir. Adres ve tutar yok.",
- "k780ceb3e": "Açılan pencerede Google Drive'ı seçin. Böylece cüzdan herhangi bir telefonda geri yüklenebilir: yalnızca bu dosya ve şifre gerekir."
+ "k780ceb3e": "Açılan pencerede Google Drive'ı seçin. Böylece cüzdan herhangi bir telefonda geri yüklenebilir: yalnızca bu dosya ve şifre gerekir.",
+ "k55139034": "Gizlilik politikası",
+ "k0111de37": "Kullanım koşulları"
 }

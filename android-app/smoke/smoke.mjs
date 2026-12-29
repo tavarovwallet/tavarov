@@ -127,6 +127,12 @@ try {
   check('the wallet is still open after coming back', await js('!!(wallet&&wallet.evm)'));
   sh('am force-stop ' + PKG); sh('am start -W -n ' + ACT); await wait(1000); await connect(); await wait(2500); await shot('after-restart');
   check('after a restart the app asks for the password', await js(`!!wallet`) === false);
+  // Google Play asks for the privacy policy inside the app: the link opens outside and the wallet page stays where it was
+  const links = await js(`[...document.querySelectorAll('.legal-links a, #legalRows a')].map(a => a.href).join(' ')`);
+  check('the policy and the terms are linked', (links.match(/tavarov\.com\/privacy\.html/g) || []).length === 2 && (links.match(/tavarov\.com\/terms\.html/g) || []).length === 2, links);
+  await js(`document.querySelector('#legalRows a').click()`); await wait(5000); await shot('policy');
+  log('front ' + (sh('dumpsys activity activities').match(/(?:topResumedActivity|mResumedActivity)[^\n]*/) || [''])[0].trim());
+  check('the policy opens outside the wallet', !inFront() && /localhost/.test(await js('location.href')), await js('location.href'));
 } catch (e) { if (e !== 'done') { failed++; log('STOPPED: ' + (e.stack || e)); try { await shot('stopped'); } catch (x) {} } }
 const lc = adb('logcat', '-d').toString();
 const crash = lc.split('\n').filter(l => /FATAL EXCEPTION|AndroidRuntime: |ANR in com\.tavarov/.test(l) && !/VM exiting|Shutting down VM$/.test(l));

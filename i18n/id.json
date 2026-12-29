@@ -354,7 +354,7 @@
  "k80bfb205": "Kirim ke orang",
  "k80c3483b": "<div class=\"empty\">Memeriksa, ini butuh hingga 30 detik…</div>",
  "k81c9dad1": "ya",
- "k82327bbb": "Impor satu kunci hanya menghubungkan satu jaringan. Gunakan frasa pemulihan untuk keempatnya sekaligus.",
+ "k6b45f988": "Kunci privat hanya membuka jaringan yang cocok dengannya. Untuk mendapatkan keenamnya sekaligus, impor frasa pemulihan.",
  "k825572c8": "Jaringan menolak transaksi",
  "k8282d58b": "Jaringan kunci",
  "k82b331af": "Kata sandi sudah diganti. Buat cadangan baru — cadangan lama masih memakai kata sandi sebelumnya.",
@@ -1032,5 +1032,7 @@
  "kb1905097": "Ini tautan halaman donasi. Uang langsung ke kreator: tanpa pesan, dan tidak akan muncul di daftar donasi maupun notifikasi siaran.",
  "k3b0ac341": "Bagikan hitungan anonim",
  "k60c7679e": "Memberi tahu kami bahwa dompet dibuat atau transfer dikirim. Tanpa alamat dan jumlah.",
- "k780ceb3e": "Di jendela yang terbuka, pilih Google Drive. Dengan begitu dompet bisa dipulihkan di ponsel mana pun: cukup file ini dan kata sandinya."
+ "k780ceb3e": "Di jendela yang terbuka, pilih Google Drive. Dengan begitu dompet bisa dipulihkan di ponsel mana pun: cukup file ini dan kata sandinya.",
+ "k55139034": "Kebijakan privasi",
+ "k0111de37": "Ketentuan penggunaan"
 }

@@ -354,7 +354,7 @@
  "k80bfb205": "Enviar a una persona",
  "k80c3483b": "<div class=\"empty\">Comprobando, tarda hasta 30 segundos…</div>",
  "k81c9dad1": "sí",
- "k82327bbb": "Importar una sola clave conecta una sola red. Usa la frase semilla para tener las cuatro a la vez.",
+ "k6b45f988": "Una clave privada abre solo las redes a las que corresponde. Para tener las seis a la vez, importa la frase semilla.",
  "k825572c8": "La red rechazó la transacción",
  "k8282d58b": "Red de la clave",
  "k82b331af": "Contraseña cambiada. Haz una copia nueva: la anterior sigue con la contraseña vieja.",
@@ -1032,5 +1032,7 @@
  "kb1905097": "Es un enlace a una página de donaciones. El dinero va directo al autor: sin mensaje, y no aparecerá en su lista de donaciones ni en las alertas del directo.",
  "k3b0ac341": "Compartir recuentos anónimos",
  "k60c7679e": "Nos avisa de que se creó una billetera o se envió una transferencia. Sin direcciones ni importes.",
- "k780ceb3e": "En la ventana que se abre, elige Google Drive. Así podrás restaurar la billetera en cualquier teléfono: solo necesitas este archivo y la contraseña."
+ "k780ceb3e": "En la ventana que se abre, elige Google Drive. Así podrás restaurar la billetera en cualquier teléfono: solo necesitas este archivo y la contraseña.",
+ "k55139034": "Política de privacidad",
+ "k0111de37": "Términos de uso"
 }

@@ -354,7 +354,7 @@
  "k80bfb205": "Enviar a uma pessoa",
  "k80c3483b": "<div class=\"empty\">Verificando, leva até 30 segundos…</div>",
  "k81c9dad1": "sim",
- "k82327bbb": "Importar uma única chave conecta só uma rede. Use a frase-semente para ter as quatro de uma vez.",
+ "k6b45f988": "Uma chave privada abre só as redes a que corresponde. Para ter as seis de uma vez, importe a frase-semente.",
  "k825572c8": "A rede rejeitou a transação",
  "k8282d58b": "Rede da chave",
  "k82b331af": "Senha alterada. Faça um backup novo — o antigo continua com a senha anterior.",
@@ -1032,5 +1032,7 @@
  "kb1905097": "Este é um link de página de doações. O dinheiro vai direto para o criador: sem mensagem, e não aparecerá na lista de doações nem nos alertas da live.",
  "k3b0ac341": "Compartilhar contagens anônimas",
  "k60c7679e": "Avisa que uma carteira foi criada ou uma transferência foi enviada. Sem endereços nem valores.",
- "k780ceb3e": "Na janela que abrir, escolha Google Drive. Assim a carteira pode ser restaurada em qualquer celular: basta este arquivo e a senha."
+ "k780ceb3e": "Na janela que abrir, escolha Google Drive. Assim a carteira pode ser restaurada em qualquer celular: basta este arquivo e a senha.",
+ "k55139034": "Política de privacidade",
+ "k0111de37": "Termos de uso"
 }

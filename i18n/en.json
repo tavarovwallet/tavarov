@@ -354,7 +354,7 @@
  "k80bfb205": "Send to a person",
  "k80c3483b": "<div class=\"empty\">Checking, this takes up to 30 seconds…</div>",
  "k81c9dad1": "yes",
- "k82327bbb": "Importing a single key connects only one network. Use the seed phrase to get all four at once.",
+ "k6b45f988": "A private key opens only the networks it fits. To get all six at once, import the seed phrase.",
  "k825572c8": "The network rejected the transaction",
  "k8282d58b": "Key network",
  "k82b331af": "The password was changed. Make a new backup — the old one still uses the previous password.",
@@ -1032,5 +1032,7 @@
  "kb1905097": "This is a donation page link. The money goes straight to the creator: no message is attached, and it won’t show in their donation list or stream alerts.",
  "k3b0ac341": "Share anonymous counts",
  "k60c7679e": "Tells us that a wallet was created or a transfer was sent. No addresses, no amounts.",
- "k780ceb3e": "In the window that opens, choose Google Drive. Then the wallet can be restored on any phone: all it takes is this file and the password."
+ "k780ceb3e": "In the window that opens, choose Google Drive. Then the wallet can be restored on any phone: all it takes is this file and the password.",
+ "k55139034": "Privacy policy",
+ "k0111de37": "Terms of use"
 }
