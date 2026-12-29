@@ -50,10 +50,17 @@ try {
   adb('install', '-r', apk);
   adb('logcat', '-c');
   sh('am start -W -n ' + ACT);
-  await connect(); await wait(2500);
+  await connect();
+  for (let i = 0; i < 30 && await js('document.readyState') !== 'complete'; i++) await wait(1000);
+  await wait(2500);
   log('UA ' + await js('navigator.userAgent'));
   log('insets ' + await js(`(()=>{const d=document.createElement('div');d.style.cssText='position:fixed;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';document.body.append(d);const c=getComputedStyle(d);const r='top '+c.paddingTop+', bottom '+c.paddingBottom+', window '+innerWidth+'x'+innerHeight;d.remove();return r;})()`));
   check('the page opened', await js('document.title') === 'NoN Wallet', await js('document.title'));
+  const engine = +(/Chrome\/(\d+)/.exec(await js('navigator.userAgent')) || [0, 0])[1];
+  if (engine < 80) {
+    check('an engine too old for the wallet gets an explanation', /too old/.test(await js('document.body.innerText')));
+    await shot('too-old'); throw 'done';
+  }
   check('version', true, await js('APP_VERSION+" / "+BUILD+" / native "+IS_NATIVE'));
   await shot('start');
   // a new wallet
@@ -89,6 +96,7 @@ try {
   if (m) { sh(`input tap ${(+m[1] + +m[3]) >> 1} ${(+m[2] + +m[4]) >> 1}`); await wait(4000); }
   check('the camera question appears', !!m);
   await shot('scanner');
+  log('bars ' + (sh('dumpsys window').match(/mAppearance[^\n]*|appearance=[^\n]{0,80}/i) || ['?'])[0].trim());
   check('the camera works in the page', await js(`(()=>{const v=document.querySelector('#qrScanModal video');return !!(v&&v.videoWidth>0);})()`), await js(`(()=>{const v=document.querySelector('#qrScanModal video');return v?v.videoWidth+'x'+v.videoHeight:'no video';})()`));
   sh('input keyevent 4'); await wait(800);
   sh('input keyevent 4'); await wait(1200);
@@ -97,7 +105,7 @@ try {
   check('the wallet is still open after coming back', await js('!!(wallet&&wallet.evm)'));
   sh('am force-stop ' + PKG); sh('am start -W -n ' + ACT); await wait(1000); await connect(); await wait(2500); await shot('after-restart');
   check('after a restart the app asks for the password', await js(`!!wallet`) === false);
-} catch (e) { failed++; log('STOPPED: ' + (e.stack || e)); try { await shot('stopped'); } catch (x) {} }
+} catch (e) { if (e !== 'done') { failed++; log('STOPPED: ' + (e.stack || e)); try { await shot('stopped'); } catch (x) {} } }
 const lc = adb('logcat', '-d').toString();
 const crash = lc.split('\n').filter(l => /FATAL EXCEPTION|AndroidRuntime: |ANR in com\.tavarov/.test(l) && !/VM exiting|Shutting down VM$/.test(l));
 check('no crash in the system log', !crash.some(l => /FATAL|ANR/.test(l)), crash.slice(0, 12).join(' | '));

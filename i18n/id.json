@@ -718,7 +718,7 @@
  "kc89b501e": "Kata sandi dompet",
  "k77684de0": "Lihat ke ponsel — sistem meminta wajah atau sidik jari Anda",
  "k74b80276": "Konfirmasi dengan wajah tidak berhasil. Masukkan kata sandi dompet.",
- "k45a02366": "Face ID atau kata sandi akan diminta",
+ "k45a02366": "Perlu sidik jari, wajah, atau kata sandi",
  "ka124427c": "Menaikkan batas: konfirmasi tidak akan diminta di bawah ",
  "ke71e51a0": "Konfirmasi tindakan ini di dompet Anda",
  "kfcd5a22e": "Batas ini dalam dolar dan berlaku untuk USDT dan USDC. Transfer BNB dan koin lainnya selalu dikonfirmasi: harganya bergerak, dan 100 BNB sama sekali tidak sama dengan 100 dolar. Isi 0 agar konfirmasi diminta di setiap transfer.",
@@ -974,8 +974,8 @@
  "k9c4ae94f": "Lanjut ke MoonPay",
  "k5657cd41": "Buka MoonPay",
  "kc43056df": "Alamat tersalin. Di MoonPay pilih {coin} di {net} lalu tempel alamatnya. Jaringannya harus sama, atau koin akan masuk ke jaringan lain.",
- "kc60614b3": "Dompet untuk pembayaran USDT dan USDC di BNB Chain, Ethereum, Base, X Layer, dan Solana. Kunci Anda tetap di tangan Anda.",
- "kae798d60": "Frasa 12 kata adalah kunci dompet Anda di semua jaringan sekaligus: BNB Chain, Ethereum, Base, X Layer, dan Solana. Tulis di kertas — frasa ini memulihkan dompet di perangkat mana pun.",
+ "kc60614b3": "Dompet untuk pembayaran USDT dan USDC di BNB Chain, Ethereum, Base, X Layer, Solana, dan Aptos. Kunci Anda tetap di tangan Anda.",
+ "kae798d60": "Frasa 12 kata adalah kunci dompet Anda di semua jaringan sekaligus: BNB Chain, Ethereum, Base, X Layer, Solana, dan Aptos. Tulis di kertas — frasa ini memulihkan dompet di perangkat mana pun.",
  "k964a0a39": ", dan kasir tidak berjalan di sana",
  "k04914359": "Beralih ke BNB Chain, Ethereum, Base, X Layer, atau Solana.",
  "k2fc41392": "Favorit",
@@ -1029,5 +1029,7 @@
  "k3e8679c3": "Pilih nama: 6 sampai 20 karakter, huruf Latin, angka, dan _, diawali huruf.",
  "kf0a946b1": "NoN Wallet · versi",
  "kfd9a8a48": "Ini bukan alamat atau nama. Pastikan alamatnya untuk jaringan ini dan tempel selengkapnya.",
- "kb1905097": "Ini tautan halaman donasi. Uang langsung ke kreator: tanpa pesan, dan tidak akan muncul di daftar donasi maupun notifikasi siaran."
+ "kb1905097": "Ini tautan halaman donasi. Uang langsung ke kreator: tanpa pesan, dan tidak akan muncul di daftar donasi maupun notifikasi siaran.",
+ "k3b0ac341": "Bagikan hitungan anonim",
+ "k60c7679e": "Memberi tahu kami bahwa dompet dibuat atau transfer dikirim. Tanpa alamat dan jumlah."
 }

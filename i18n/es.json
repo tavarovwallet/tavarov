@@ -718,7 +718,7 @@
  "kc89b501e": "Contraseña del monedero",
  "k77684de0": "Mire el teléfono: el sistema pide su rostro o su huella",
  "k74b80276": "No se confirmó con el rostro. Introduzca la contraseña del monedero.",
- "k45a02366": "Hará falta Face ID o la contraseña",
+ "k45a02366": "Hará falta tu huella, tu rostro o la contraseña",
  "ka124427c": "Subir el umbral: no se pedirá confirmación por debajo de ",
  "ke71e51a0": "Confirme esta acción en su monedero",
  "kfcd5a22e": "El umbral está en dólares y se aplica a USDT y USDC. Las transferencias de BNB y de cualquier otra moneda se confirman siempre: su precio cambia, y 100 BNB no son 100 dólares. Ponga 0 para que se pregunte en cada transferencia.",
@@ -974,8 +974,8 @@
  "k9c4ae94f": "Continuar en MoonPay",
  "k5657cd41": "Abrir MoonPay",
  "kc43056df": "Dirección copiada. En MoonPay elige {coin} en la red {net} y pega la dirección. La red debe coincidir; si no, las monedas irán a otra red.",
- "kc60614b3": "Billetera para pagos en USDT y USDC en BNB Chain, Ethereum, Base, X Layer y Solana. Las llaves son solo tuyas.",
- "kae798d60": "La frase de 12 palabras es la llave de tu billetera en todas las redes a la vez: BNB Chain, Ethereum, Base, X Layer y Solana. Escríbela en papel: con ella recuperas la billetera en cualquier dispositivo.",
+ "kc60614b3": "Billetera para pagos en USDT y USDC en BNB Chain, Ethereum, Base, X Layer, Solana y Aptos. Las llaves son solo tuyas.",
+ "kae798d60": "La frase de 12 palabras es la llave de tu billetera en todas las redes a la vez: BNB Chain, Ethereum, Base, X Layer, Solana y Aptos. Escríbela en papel: con ella recuperas la billetera en cualquier dispositivo.",
  "k964a0a39": ", y la caja no funciona en ella",
  "k04914359": "Cambia a BNB Chain, Ethereum, Base, X Layer o Solana.",
  "k2fc41392": "Favoritos",
@@ -1029,5 +1029,7 @@
  "k3e8679c3": "Elige un nombre: de 6 a 20 caracteres, letras latinas, cifras y _, empezando por una letra.",
  "kf0a946b1": "NoN Wallet · versión",
  "kfd9a8a48": "Esto no es una dirección ni un nombre. Comprueba que la dirección sea de esta red y pégala completa.",
- "kb1905097": "Es un enlace a una página de donaciones. El dinero va directo al autor: sin mensaje, y no aparecerá en su lista de donaciones ni en las alertas del directo."
+ "kb1905097": "Es un enlace a una página de donaciones. El dinero va directo al autor: sin mensaje, y no aparecerá en su lista de donaciones ni en las alertas del directo.",
+ "k3b0ac341": "Compartir recuentos anónimos",
+ "k60c7679e": "Nos avisa de que se creó una billetera o se envió una transferencia. Sin direcciones ni importes."
 }

@@ -38,7 +38,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [29, 36]
+        # 29 has an engine too old for the wallet, 31 an old one, 36 is Android 16.
+        api: [29, 31, 34, 36]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

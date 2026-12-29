@@ -718,7 +718,7 @@
  "kc89b501e": "Cüzdan parolası",
  "k77684de0": "Telefona bakın — sistem yüzünüzü veya parmak izinizi istiyor",
  "k74b80276": "Yüzle onaylanmadı. Cüzdan parolasını girin.",
- "k45a02366": "Face ID veya parola gerekecek",
+ "k45a02366": "Parmak izi, yüz veya parola gerekecek",
  "ka124427c": "Eşiği yükseltme: şu tutarın altında onay sorulmayacak: ",
  "ke71e51a0": "Bu işlemi cüzdanınızda onaylayın",
  "kfcd5a22e": "Eşik dolar cinsindendir ve USDT ile USDC için geçerlidir. BNB ve diğer tüm paraların transferleri her zaman onaylanır: fiyatları değişir ve 100 BNB, 100 dolar değildir. Her transferde sorulması için 0 yazın.",
@@ -974,8 +974,8 @@
  "k9c4ae94f": "MoonPay'de devam et",
  "k5657cd41": "MoonPay'i aç",
  "kc43056df": "Adres kopyalandı. MoonPay'de {net} ağında {coin} seçin ve adresi yapıştırın. Ağ aynı olmalı, yoksa coinler başka ağa gider.",
- "kc60614b3": "BNB Chain, Ethereum, Base, X Layer ve Solana'da USDT ve USDC ödemeleri için cüzdan. Anahtarlar yalnızca sizde.",
- "kae798d60": "12 kelimelik ifade, cüzdanınızın tüm ağlardaki anahtarıdır: BNB Chain, Ethereum, Base, X Layer ve Solana. Kâğıda yazın: cüzdan onunla her cihazda geri gelir.",
+ "kc60614b3": "BNB Chain, Ethereum, Base, X Layer, Solana ve Aptos'ta USDT ve USDC ödemeleri için cüzdan. Anahtarlar yalnızca sizde.",
+ "kae798d60": "12 kelimelik ifade, cüzdanınızın tüm ağlardaki anahtarıdır: BNB Chain, Ethereum, Base, X Layer, Solana ve Aptos. Kâğıda yazın: cüzdan onunla her cihazda geri gelir.",
  "k964a0a39": ", kasa bu ağda çalışmıyor",
  "k04914359": "BNB Chain, Ethereum, Base, X Layer veya Solana'ya geçin.",
  "k2fc41392": "Favoriler",
@@ -1029,5 +1029,7 @@
  "k3e8679c3": "Bir ad seçin: 6–20 karakter, Latin harfleri, rakamlar ve _, harfle başlamalı.",
  "kf0a946b1": "NoN Wallet · sürüm",
  "kfd9a8a48": "Bu bir adres ya da ad değil. Adresin bu ağa ait olduğunu kontrol edin ve tamamını yapıştırın.",
- "kb1905097": "Bu bir bağış sayfası bağlantısı. Para doğrudan üreticiye gider: mesaj eklenmez ve bağış listesinde ya da yayın bildirimlerinde görünmez."
+ "kb1905097": "Bu bir bağış sayfası bağlantısı. Para doğrudan üreticiye gider: mesaj eklenmez ve bağış listesinde ya da yayın bildirimlerinde görünmez.",
+ "k3b0ac341": "Anonim sayıları paylaş",
+ "k60c7679e": "Bir cüzdan oluşturulduğunu veya transfer gönderildiğini bize bildirir. Adres ve tutar yok."
 }

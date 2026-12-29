@@ -718,7 +718,7 @@
  "kc89b501e": "Senha da carteira",
  "k77684de0": "Olhe para o telemóvel — o sistema está a pedir o rosto ou a impressão digital",
  "k74b80276": "Não deu para confirmar pelo rosto. Digite a senha da carteira.",
- "k45a02366": "Será preciso Face ID ou a senha",
+ "k45a02366": "Será preciso a digital, o rosto ou a senha",
  "ka124427c": "Aumentar o limite: não será pedida confirmação abaixo de ",
  "ke71e51a0": "Confirme esta ação na sua carteira",
  "kfcd5a22e": "O limite é em dólares e vale para USDT e USDC. Transferências de BNB e de qualquer outra moeda são sempre confirmadas: o preço delas muda, e 100 BNB não são 100 dólares. Coloque 0 para ser perguntado em qualquer transferência.",
@@ -974,8 +974,8 @@
  "k9c4ae94f": "Continuar na MoonPay",
  "k5657cd41": "Abrir a MoonPay",
  "kc43056df": "Endereço copiado. Na MoonPay escolha {coin} na rede {net} e cole o endereço. A rede precisa ser a mesma; senão as moedas vão para outra rede.",
- "kc60614b3": "Carteira para pagamentos em USDT e USDC na BNB Chain, Ethereum, Base, X Layer e Solana. As chaves ficam só com você.",
- "kae798d60": "A frase de 12 palavras é a chave da sua carteira em todas as redes ao mesmo tempo: BNB Chain, Ethereum, Base, X Layer e Solana. Anote-a no papel: com ela a carteira volta em qualquer aparelho.",
+ "kc60614b3": "Carteira para pagamentos em USDT e USDC na BNB Chain, Ethereum, Base, X Layer, Solana e Aptos. As chaves ficam só com você.",
+ "kae798d60": "A frase de 12 palavras é a chave da sua carteira em todas as redes ao mesmo tempo: BNB Chain, Ethereum, Base, X Layer, Solana e Aptos. Anote-a no papel: com ela a carteira volta em qualquer aparelho.",
  "k964a0a39": ", e o caixa não funciona nela",
  "k04914359": "Mude para BNB Chain, Ethereum, Base, X Layer ou Solana.",
  "k2fc41392": "Favoritos",
@@ -1029,5 +1029,7 @@
  "k3e8679c3": "Escolha um nome: de 6 a 20 caracteres, letras latinas, números e _, começando com uma letra.",
  "kf0a946b1": "NoN Wallet · versão",
  "kfd9a8a48": "Isto não é um endereço nem um nome. Confira se o endereço é desta rede e cole-o por inteiro.",
- "kb1905097": "Este é um link de página de doações. O dinheiro vai direto para o criador: sem mensagem, e não aparecerá na lista de doações nem nos alertas da live."
+ "kb1905097": "Este é um link de página de doações. O dinheiro vai direto para o criador: sem mensagem, e não aparecerá na lista de doações nem nos alertas da live.",
+ "k3b0ac341": "Compartilhar contagens anônimas",
+ "k60c7679e": "Avisa que uma carteira foi criada ou uma transferência foi enviada. Sem endereços nem valores."
 }
