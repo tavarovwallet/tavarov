@@ -14846,6 +14846,8 @@ async function renderEnvInfo(){
   let persisted = false;
   try{ persisted = !!(navigator.storage && navigator.storage.persisted && await navigator.storage.persisted()); } catch(e){}
   document.getElementById('envPersist').textContent = persisted ? t('k81c9dad1') : t('kdf28b6f9');
+  /* В приложении данные лежат в его собственной папке, и система их не вычищает: строка про браузер там только пугает. */
+  document.getElementById('envPersist').parentElement.classList.toggle('hidden', IS_NATIVE);
   const note = document.getElementById('envNote');
   if (IS_NATIVE){
     note.textContent = t('k86b9bf75');
