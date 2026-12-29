@@ -1,0 +1,86 @@
+12-29 15:52:13.611  1326  1978 W chromium: [1229/155213.611312:WARNING:dns_config_service_android.cc(81)] Failed to read DnsConfig.
+12-29 15:52:15.322  1994  1994 D nativeloader: Load /system/lib64/libwebviewchromium_plat_support.so using ns clns-9 from class loader (caller=/data/app/~~aFFxwvyrG6R6wrAduAiqzA==/com.google.android.webview-QMxFQhDL-m7jNRwGo1SCcw==/WebViewGoogle.apk): ok
+12-29 15:52:15.353  1994  2096 I chromium: [1229/155215.344604:INFO:variations_seed_loader.cc(66)] Failed to open file for reading.: No such file or directory (2)
+12-29 15:52:15.358  1994  2096 I chromium: [1229/155215.358306:INFO:variations_seed_loader.cc(66)] Failed to open file for reading.: No such file or directory (2)
+12-29 15:52:15.820   557   592 I ActivityManager: Start proc 2109:com.google.android.webview:webview_service/u0a151 for service {com.google.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
+12-29 15:52:16.096   557   592 I ActivityManager: Start proc 2133:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {com.tavarov.wallet/org.chromium.content.app.SandboxedProcessService0:0}
+12-29 15:52:16.224  1994  2125 W chromium: [WARNING:dns_config_service_android.cc(81)] Failed to read DnsConfig.
+12-29 15:52:16.284  1994  2152 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.tavarov.wallet/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-29 15:52:16.284  1994  2152 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-29 15:52:16.287  1994  2127 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.tavarov.wallet/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-29 15:52:16.287  1994  2127 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-29 15:52:16.295  2133  2133 I cr_WebViewApkApp: Launched version=124.0.6367.219 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+12-29 15:52:16.432  1994  1994 D Capacitor: Starting BridgeActivity
+12-29 15:52:16.448  1994  1994 D Capacitor: Registering plugin instance: CapacitorCookies
+12-29 15:52:16.451  1994  1994 D Capacitor: Registering plugin instance: WebView
+12-29 15:52:16.452  1994  1994 D Capacitor: Registering plugin instance: CapacitorHttp
+12-29 15:52:16.453  1994  1994 D Capacitor: Registering plugin instance: NonShare
+12-29 15:52:16.456  1994  1994 D Capacitor: Registering plugin instance: NonBars
+12-29 15:52:16.456  1994  1994 D Capacitor: Registering plugin instance: NativeBiometric
+12-29 15:52:16.468  1994  1994 E Capacitor: Unable to read public/cordova.js file, Cordova plugins will not work
+12-29 15:52:16.471  1994  1994 W Capacitor: Unable to read file at path public/plugins
+12-29 15:52:16.472  1994  1994 E Capacitor: Unable to read public/cordova_plugins.js file, Cordova plugins will not work
+12-29 15:52:16.477  1994  1994 D Capacitor: Loading app at https://localhost
+12-29 15:52:16.522  1994  1994 D Capacitor: App started
+12-29 15:52:16.529  1994  1994 D Capacitor: App resumed
+12-29 15:52:16.606  1994  2124 D Capacitor: Handling local request: https://localhost/
+12-29 15:52:17.001  2133  2166 W chromium: [WARNING:runtime_features.cc(694)] SharedStorage for M118+ cannot be enabled in this configuration. Use --enable-features=SharedStorageAPI,SharedStorageAPIM118 in addition.
+12-29 15:52:17.001  2133  2166 W chromium: [WARNING:runtime_features.cc(730)] AttributionReportingCrossAppWeb cannot be enabled in this configuration. Use --enable-features=ConversionMeasurement,AttributionReportingCrossAppWeb in addition.
+12-29 15:52:17.458  1994  2127 D Capacitor: Handling local request: https://localhost/lib/ethers.umd.min.js
+12-29 15:52:17.467  1994  2151 D Capacitor: Handling local request: https://localhost/lib/aptcore.js?v=2
+12-29 15:52:17.467  1994  2152 D Capacitor: Handling local request: https://localhost/lib/dna.js?v=3
+12-29 15:52:17.467  1994  2125 D Capacitor: Handling local request: https://localhost/lib/qrcode.min.js
+12-29 15:52:17.467  1994  2153 D Capacitor: Handling local request: https://localhost/lib/nacl-fast.min.js
+12-29 15:52:17.693  2133  2166 I chromium: [INFO:viewport_data.cc(133)] E2E_Used ViewportFitCover
+12-29 15:52:17.980  1994  2127 D Capacitor: Handling local request: https://localhost/lib/qr-scanner.umd.min.js
+12-29 15:52:17.981  1994  2127 D Capacitor: Handling local request: https://localhost/lib/tokens-top.js?v=f119add9c8
+12-29 15:52:18.001  1994  2151 D Capacitor: Handling local request: https://localhost/creator/bridge.js?v=fbccfdfa0416
+12-29 15:52:18.015  1994  2127 D Capacitor: Handling local request: https://localhost/lib/coin-logos.js?v=73d144a04e
+12-29 15:52:18.651  1994  2125 D Capacitor: Handling local request: https://localhost/fonts/manrope-latin.woff2
+12-29 15:52:18.653  1994  2127 D Capacitor: Handling local request: https://localhost/fonts/unbounded-latin.woff2
+12-29 15:52:18.786  1994  2125 D Capacitor: Handling local request: https://localhost/fonts/manrope-cyrillic.woff2
+12-29 15:52:18.955  2133  2166 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-29 15:52:19.360  2133  2166 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-29 15:52:19.388  1994  2125 D Capacitor: Handling local request: https://localhost/creator/core.mjs?v=af131599c2d5
+12-29 15:52:20.107  1183  2374 W chromium: [1229/155220.065286:WARNING:dns_config_service_android.cc(81)] Failed to read DnsConfig.
+12-29 15:52:20.867  1183  1905 W FontLog : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@242335041@24.23.35 (190800-0):4)
+12-29 15:52:23.751  1994  1994 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 76147831, pluginId: NativeBiometric, methodName: isAvailable
+12-29 15:52:23.751  1994  1994 V Capacitor: callback: 76147831, pluginId: NativeBiometric, methodName: isAvailable, methodData: {}
+12-29 15:52:23.763  1994  1994 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 76147832, pluginId: NonBars, methodName: look
+12-29 15:52:23.763  1994  1994 V Capacitor: callback: 76147832, pluginId: NonBars, methodName: look, methodData: {"dark":false,"color":"#F4F4F6"}
+12-29 15:52:24.088  1994  1994 I Capacitor/Console: File:  - Line 353 - Msg: undefined
+12-29 15:52:25.431   557   592 I ActivityManager: Start proc 2656:com.google.android.webview:webview_apk/u0a151 for service {com.google.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}
+12-29 15:52:25.513   557   652 W JobServiceContext: Sending onNetworkChanged for a job that isn't started. JobStatus{ad77369 #u0a151/110 com.google.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService u=0 s=10151 NET READY}
+12-29 15:52:25.513   557   652 W JobServiceContext: Sending onNetworkChanged for a job that isn't started. JobStatus{6eafeef #u0a151/83 com.google.android.webview/org.chromium.android_webview.services.AwVariationsSeedFetcher u=0 s=10151 NET CHARGING READY}
+12-29 15:52:27.070  2133  2166 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-29 15:52:27.219   557   849 W JobServiceContext: Sending onNetworkChanged for a job that isn't started. JobStatus{ad77369 #u0a151/110 com.google.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService u=0 s=10151 NET READY}
+12-29 15:52:28.153  2732  2786 D nativeloader: Load /data/app/~~4bCQ93LieuBEz744TnBJ5A==/com.android.chrome-C1K-XBVWgv4geXH21UrNgA==/Chrome.apk!/lib/x86_64/libchromium_android_linker.so using ns clns-8 from class loader (caller=/data/app/~~4bCQ93LieuBEz744TnBJ5A==/com.android.chrome-C1K-XBVWgv4geXH21UrNgA==/Chrome.apk): ok
+12-29 15:52:28.770  2656  2767 W cr_AWNetworkFetcherTask: 	at org.chromium.android_webview.nonembedded.NetworkFetcherTask.download(chromium-TrichromeWebViewGoogle6432.apk-stable-636771938:56)
+12-29 15:52:31.198  1994  1994 I Capacitor/Console: File:  - Line 1 - Msg: nonGoBack -> false
+12-29 15:52:31.227  1994  1994 D Capacitor: App paused
+12-29 15:52:33.613  1923  2051 W earchbox:search: Long monitor contention with owner BG Thread #2 (2044) at boolean org.chromium.net.impl.CronetLibraryLoader.c(android.content.Context, org.chromium.net.impl.p, boolean)(PG:141) waiters=0 in boolean org.chromium.net.impl.CronetLibraryLoader.c(android.content.Context, org.chromium.net.impl.p, boolean) for 315ms
+12-29 15:52:33.737  1994  1994 D Capacitor: App stopped
+12-29 15:52:33.783  1994  1994 D Capacitor: Saving instance state!
+12-29 15:52:34.052  1923  2909 W chromium: [1229/155234.052156:WARNING:url_request_context_config.cc(716)] Unrecognized Cronet experimental option "enable_telemetry" with params "false
+12-29 15:52:34.052  1923  2909 W chromium: 
+12-29 15:52:34.109  1923  2910 W chromium: [1229/155234.109690:WARNING:url_request_context_config.cc(716)] Unrecognized Cronet experimental option "enable_telemetry" with params "false
+12-29 15:52:34.109  1923  2910 W chromium: 
+12-29 15:52:35.940  1923  2039 D nativeloader: Load /system/lib64/libwebviewchromium_plat_support.so using ns clns-9 from class loader (caller=/data/app/~~aFFxwvyrG6R6wrAduAiqzA==/com.google.android.webview-QMxFQhDL-m7jNRwGo1SCcw==/WebViewGoogle.apk): ok
+12-29 15:52:35.947  1923  3001 I chromium: [1229/155235.947927:INFO:variations_seed_loader.cc(66)] Failed to open file for reading.: No such file or directory (2)
+12-29 15:52:35.948  1923  3001 I chromium: [1229/155235.948115:INFO:variations_seed_loader.cc(66)] Failed to open file for reading.: No such file or directory (2)
+12-29 15:52:36.111   557   592 I ActivityManager: Start proc 3024:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i1 for  {com.google.android.googlequicksearchbox/org.chromium.content.app.SandboxedProcessService0:0}
+12-29 15:52:36.226  3024  3024 I cr_WebViewApkApp: Launched version=124.0.6367.219 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+12-29 15:52:44.514  1994  1994 D Capacitor: App restarted
+12-29 15:52:44.516  1994  1994 D Capacitor: App started
+12-29 15:52:44.522  1994  1994 D Capacitor: App resumed
+12-29 15:52:47.456  1994  1994 D Capacitor: App paused
+12-29 15:52:48.288  1994  1994 D Capacitor: App stopped
+12-29 15:52:48.300  1994  1994 D Capacitor: Saving instance state!
+12-29 15:52:55.506  1994  1994 D Capacitor: App restarted
+12-29 15:52:55.507  1994  1994 D Capacitor: App started
+12-29 15:52:55.511  1994  1994 D Capacitor: App resumed
+12-29 15:52:57.950  1994  1994 I Capacitor/Console: File:  - Line 1 - Msg: nonGoBack -> false
+12-29 15:52:58.004  1994  1994 D Capacitor: App paused
+12-29 15:52:58.302  3720  3749 D nativeloader: Load /data/app/~~4bCQ93LieuBEz744TnBJ5A==/com.android.chrome-C1K-XBVWgv4geXH21UrNgA==/Chrome.apk!/lib/x86_64/libchromium_android_linker.so using ns clns-8 from class loader (caller=/data/app/~~4bCQ93LieuBEz744TnBJ5A==/com.android.chrome-C1K-XBVWgv4geXH21UrNgA==/Chrome.apk): ok
+12-29 15:52:59.218  1994  1994 D Capacitor: App stopped
+12-29 15:52:59.228  1994  1994 D Capacitor: Saving instance state!
