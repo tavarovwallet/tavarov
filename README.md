@@ -228,9 +228,11 @@ falls back to the on-chain charge, or to typing the amount by hand.
 ## Android app
 
 NoN Wallet for Android is the same `www/` packaged with Capacitor
-(`android-app/`). Download it from <https://tavarov.com/tavarov.apk> or from
-[GitHub Releases](https://github.com/tavarovwallet/tavarov/releases); both are
-the same file.
+(`android-app/`). Install it from
+[Google Play](https://play.google.com/store/apps/details?id=com.tavarov.wallet).
+Without Google Play, take the same version from <https://tavarov.com/tavarov.apk>
+or from [GitHub Releases](https://github.com/tavarovwallet/tavarov/releases); both
+are the same file.
 
 * **Check the file.** Its SHA-256 is printed on tavarov.com/wallet, in
   `site/apk.json` and in the release notes. The deploy refuses to publish an

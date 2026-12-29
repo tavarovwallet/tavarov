@@ -31,6 +31,7 @@
 ["WooCommerce plugin","Плагин WooCommerce","Plugin de WooCommerce","Plugin WooCommerce","WooCommerce eklentisi","Плагини WooCommerce","Plugin WooCommerce"],
 ["Pricing","Комиссия","Precios","Preços","Ücretler","Ҳаққи хизмат","Biaya"],
 ["Open or download","Открыть или скачать","Abrir o descargar","Abrir ou baixar","Açın veya indirin","Кушодан ё боргирӣ","Buka atau unduh"],
+["Get it on Google Play","Скачать в Google Play","Descargar en Google Play","Baixar no Google Play","Google Play’den indirin","Аз Google Play гиред","Unduh di Google Play"],
 ["Download for Android","Скачать для Android","Descargar para Android","Baixar para Android","Android için indirin","Боргирӣ барои Android","Unduh untuk Android"],
 ["Receive donations","Получать донаты","Recibir donaciones","Receber doações","Bağış alın","Қабули донатҳо","Terima donasi"],
 ["Create your donation link","Создать ссылку для донатов","Crea tu enlace de donaciones","Crie seu link de doações","Bağış bağlantınızı oluşturun","Сохтани пайванди донат","Buat tautan donasi Anda"],

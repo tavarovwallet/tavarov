@@ -206,6 +206,10 @@ select.field:disabled{color:var(--soft);opacity:1;background-image:none;cursor:d
 .lined>*+*{margin-top:28px;padding-top:28px;border-top:1px solid var(--line)}
 .lined p{max-width:480px;margin-top:8px}
 .lined code{display:block;margin-top:10px;color:var(--faint);font:500 13px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.lined details{margin-top:4px}
+.lined summary{display:inline-flex;align-items:center;gap:9px;min-height:44px;color:var(--faint);font-size:15px}
+.lined summary:hover{color:#B79CFF}
+.lined details[open]{padding-bottom:6px}
 .try{display:block;padding:24px 0;border-top:1px solid var(--line);text-decoration:none}
 .try b{color:#fff;font-size:21px;font-weight:700;text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:1.5px}
 .try:hover b{color:#B79CFF}

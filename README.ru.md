@@ -219,8 +219,10 @@ cd audit && ./runall31.sh
 ## Приложение для Android
 
 NoN Wallet для Android — тот же `www/`, упакованный Capacitor (`android-app/`).
-Скачать: <https://tavarov.com/tavarov.apk> или
-[релизы на GitHub](https://github.com/tavarovwallet/tavarov/releases) — это
+Установить:
+[Google Play](https://play.google.com/store/apps/details?id=com.tavarov.wallet).
+Без Google Play та же версия лежит на <https://tavarov.com/tavarov.apk> и в
+[релизах на GitHub](https://github.com/tavarovwallet/tavarov/releases) — это
 один и тот же файл.
 
 * **Проверьте файл.** Его SHA-256 написан на tavarov.com/wallet, в
