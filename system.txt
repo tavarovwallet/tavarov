@@ -1,0 +1,41 @@
+12-29 15:52:50.934   484  1532 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.tavarov.wallet/com.example.multichainwallet.MainActivity} from uid 2000
+12-29 15:52:51.326   484  1891 D CoreBackPreview: Window{f8f1d87 u0 Splash Screen com.tavarov.wallet}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@8314711, mPriority=0}
+12-29 15:52:52.481  3089  3433 I CarrierServices: [54] fcw.d: (PEv2-SM-76115750): transitionViaMessage, srcState=EnabledState, destState = DisabledState [d9c57936-8e9e-4369-a5e2-7e10ccfe8265]
+12-29 15:52:52.481  3089  3433 I CarrierServices: [54] fcw.d: (PEv2-SM-76115750): EnabledState: Transition to disabled [d9c57936-8e9e-4369-a5e2-7e10ccfe8265]
+12-29 15:52:52.481  3089  3433 I CarrierServices: [54] fcw.d: (PEv2-SM-76115750): transitionTo: destState=DisabledState [d9c57936-8e9e-4369-a5e2-7e10ccfe8265]
+12-29 15:52:52.481  3089  3433 I CarrierServices: [54] fcw.d: (PEv2-SM-76115750): onTransitionRequested EnabledState [d9c57936-8e9e-4369-a5e2-7e10ccfe8265]
+12-29 15:52:53.731  3481  3481 D Capacitor: App started
+12-29 15:52:53.734  3481  3481 W OnBackInvokedCallback: OnBackInvokedCallback is not enabled for the application.
+12-29 15:52:53.734  3481  3481 W OnBackInvokedCallback: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+12-29 15:52:53.735  3481  3481 D Capacitor: App resumed
+12-29 15:52:53.833   484  1885 D CoreBackPreview: Window{84776b7 u0 com.tavarov.wallet/com.example.multichainwallet.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@152c753, mPriority=0}
+12-29 15:52:54.528   484   504 I ActivityTaskManager: Displayed com.tavarov.wallet/com.example.multichainwallet.MainActivity: +3s524ms
+12-29 15:52:57.918   484  1903 I SoundTriggerMiddlewareLogging: listModules[this=com.android.server.soundtrigger_middleware.SoundTriggerMiddlewareImpl@b3a144d, client=android.media.permission.Identity{uid: 10119, pid: 1697, packageName: com.google.android.googlequicksearchbox, attributionTag: null}]() -> [ android.media.soundtrigger_middleware.SoundTriggerModuleDescriptor{handle: 0, properties: android.media.soundtrigger.Properties{implementor: The Android Open Source Project, description: The Andtoid Studio Emulator Soundtrigger no-op implementation, version: 254868980, uuid: 04030201-0605-0807-0a09-72616e636875, supportedModelArch: , maxSoundModels: 42, maxKeyPhrases: 4242, maxUsers: 7, recognitionModes: 9, captureTransition: false, maxBufferMs: 0, concurrentCapture: false, triggerInEvent: true, powerConsumptionMw: 42, audioCapabilities: 0}} ]
+12-29 15:53:03.683   484   515 D SystemServerTimingAsync: ssm.onUnlockedUser-0_com.android.server.wm.ActivityTaskManagerService$Lifecycle
+12-29 15:53:03.700   484   515 V SystemServerTimingAsync: ssm.onUnlockedUser-0_com.android.server.wm.ActivityTaskManagerService$Lifecycle took to complete: 17ms
+12-29 15:53:04.664  3481  3481 I Capacitor/Console: File:  - Line 1 - Msg: nonGoBack -> false
+12-29 15:53:04.671   484  1890 I ActivityTaskManager: moveTaskToBack: Task{c9c40c1 #9 type=standard A=10174:com.tavarov.wallet}
+12-29 15:53:04.874  3481  3481 D Capacitor: App paused
+12-29 15:53:05.516  3481  3481 D Capacitor: App stopped
+12-29 15:53:08.768   484  4320 D SystemServerTimingAsync: ssm.onCompletedEventUser-0_{|Unlocked|}_com.android.server.wm.ActivityTaskManagerService$Lifecycle
+12-29 15:53:08.768   484  4320 V SystemServerTimingAsync: ssm.onCompletedEventUser-0_{|Unlocked|}_com.android.server.wm.ActivityTaskManagerService$Lifecycle took to complete: 0ms
+12-29 15:53:17.029   484   837 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.tavarov.wallet/com.example.multichainwallet.MainActivity} from uid 2000
+12-29 15:53:17.220  3481  3481 D Capacitor: App restarted
+12-29 15:53:17.249  3481  3481 D Capacitor: App started
+12-29 15:53:17.254  3481  3481 W OnBackInvokedCallback: OnBackInvokedCallback is not enabled for the application.
+12-29 15:53:17.254  3481  3481 W OnBackInvokedCallback: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+12-29 15:53:17.308  3481  3481 D Capacitor: App resumed
+12-29 15:53:17.422   484  1895 W system_server: Long monitor contention with owner binder:484_2 (502) at int com.android.server.wm.WindowManagerService.relayoutWindow(com.android.server.wm.Session, android.view.IWindow, android.view.WindowManager$LayoutParams, int, int, int, int, int, int, android.window.ClientWindowFrames, android.util.MergedConfiguration, android.view.SurfaceControl, android.view.InsetsState, android.view.InsetsSourceControl[], android.os.Bundle)(WindowManagerService.java:2630) waiters=2 in java.util.List com.android.server.wm.ActivityTaskManagerService.getTasks(int, boolean, boolean, int) for 114ms
+12-29 15:53:20.089   484   505 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} from uid 0
+12-29 15:53:20.102  3481  3481 D Capacitor: App paused
+12-29 15:53:20.690  3481  3481 D Capacitor: App stopped
+12-29 15:53:25.963   484  1903 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.tavarov.wallet/com.example.multichainwallet.MainActivity} from uid 2000
+12-29 15:53:25.979  3481  3481 D Capacitor: App restarted
+12-29 15:53:25.979  3481  3481 D Capacitor: App started
+12-29 15:53:25.995  3481  3481 W OnBackInvokedCallback: OnBackInvokedCallback is not enabled for the application.
+12-29 15:53:25.995  3481  3481 W OnBackInvokedCallback: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+12-29 15:53:25.997  3481  3481 D Capacitor: App resumed
+12-29 15:53:28.430  3481  3481 I Capacitor/Console: File:  - Line 1 - Msg: nonGoBack -> false
+12-29 15:53:28.432   484  1050 I ActivityTaskManager: moveTaskToBack: Task{c9c40c1 #9 type=standard A=10174:com.tavarov.wallet}
+12-29 15:53:28.460  3481  3481 D Capacitor: App paused
+12-29 15:53:28.827  3481  3481 D Capacitor: App stopped
