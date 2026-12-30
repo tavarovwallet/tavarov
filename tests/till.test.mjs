@@ -41,31 +41,40 @@ for (let i = 0; i < 300; i++){ const p = BigInt(1 + Math.floor(Math.random() * 1
   ok(Number(d) >= Number(p) / Number(r) - 1e-6 && Number(d) - Number(p) / Number(r) < 1.00001, `${p} at ${r}: ${d}`); }
 
 /* ---------- the scanned code ---------- */
+/* Three readers: the payment page, NoN Wallet of today and the oldest NoN
+   Wallet on people's phones. Each one is given the same line. */
 const TO = U.getAddress('0x5e11e7c0ffee000000000000000000000000beef');
-for (const [routes, cents, name] of [[['bnb:USDT'], 1n, ''], [C.ROUTES, 999999999n, 'Кофейня на углу и ещё длиннее'], [['base:USDC', 'xlayer:USDT'], 586n, 'Corner Coffee'], [['eth:USDC'], 128n, '☕️ Café']]){
-  const first = routes.at(-1), id = C.newId(), t = 1798600000, code = C.counterCode({ to: TO, id, t, routes, first, cents, name }), back = C.readCounterCode(code);
-  eq({ ...back, to: back.to.toLowerCase() }, { to: TO.toLowerCase(), id, t, routes: C.ROUTES.filter(r => routes.includes(r)), first, cents, name: C.shortName(name) });
-  eq(C.readCounterCode(C.counterCode({ to: TO, id, t, routes, first: 'eth:USDT', cents, name })).first, routes.includes('eth:USDT') ? 'eth:USDT' : routes[0], 'a wish the shop no longer accepts');
-  ok(/^[A-Za-z0-9_-]+$/.test(code)); ok(C.counterLink({ to: TO, id, routes, cents, name }).length <= 160, 'length');
-}
-eq(C.shortName('Кофейня на углу большой площади'), 'Кофейня на углу…'); eq(C.shortName('  Corner Coffee '), 'Corner Coffee'); ok(new TextEncoder().encode(C.shortName('☕️'.repeat(30))).length <= 40);
-for (const bad of ['', 'AAAA', '!!!', 'Af__', C.counterCode({ to: TO, id: C.newId(), t: 1, routes: ['bnb:USDT'], cents: 0n, name: '' })]) eq(C.readCounterCode(bad), null, bad);
-
-/* The payment page and NoN Wallet read the same code, each with its own reader. */
 const page = fs.readFileSync(new URL('../www/pay.html', import.meta.url), 'utf8'), wallet = fs.readFileSync(new URL('../www/index.html', import.meta.url), 'utf8');
 const cut = (src, from, to) => { const a = src.indexOf(from), b = src.indexOf(to, a); assert.ok(a > 0 && b > a, from); return src.slice(a, b); };
-const { readCounter, setRaw } = new Function("let raw; const payloadOf = () => raw, KNOWN_NETS = ['bnb','eth','base','xlayer'];" + cut(page, 'const K_ROUTES', '/* Из кода кассы') + 'return { readCounter, setRaw: r => { raw = r; } };')();
+const onPage = url => new Function('location', "const payloadOf = k => (location.hash.match(new RegExp('[#&]' + k + '=([A-Za-z0-9_-]+)')) || [])[1] || null, KNOWN_NETS = ['bnb','eth','base','xlayer'];"
+  + cut(page, 'const K_ROUTES', '/* Из кода кассы') + 'return readCounter();')({ hash: new URL(url).hash });
 const cache = {}; let openNet = 'bnb';
-const fromCounter = () => new Function('wallet', 'addressFor', 'balCacheAll', 'balCacheId', 'network', cut(wallet, 'const COUNTER_ROUTES', '/* Ссылка на страницу донатов автора') + 'return payLinkFromCounter;')({}, () => '0xme', () => cache, (n, a) => n + ':' + a, openNet);
-const asked1 = { to: TO, id: C.newId(), t: 1798600000, routes: ['bnb:USDT', 'bnb:USDC', 'base:USDC', 'xlayer:USDT'], first: 'base:USDC', cents: 123456n, name: 'Кофейня' }, line = C.counterCode(asked1);
-setRaw(line); const pg = readCounter();
-eq([pg.m, pg.h, pg.t, pg.a, pg.n, pg.routes.map(r => r.join(':')), pg.first.join(':')], [TO.toLowerCase(), asked1.id, asked1.t, '1234.56', 'Кофейня', asked1.routes, 'base:USDC'], 'the payment page');
-const inWallet = () => Object.fromEntries(new URLSearchParams(fromCounter()(line).split('?')[1]));
-eq(inWallet(), { to: TO.toLowerCase(), net: 'bnb', m: TO.toLowerCase(), cur: 'USDT', amt: '1234.56', name: 'Кофейня', inv: asked1.id }, 'the wallet: no balances known, the open network');
-openNet = 'solana'; eq([inWallet().net, inWallet().cur], ['base', 'USDC'], 'the open network is not taken here: the way the shop likes best');
-cache['xlayer:0xme'] = { b: { USDT: '2000.5' } }; eq([inWallet().net, inWallet().cur], ['xlayer', 'USDT'], 'where the money is');
-cache['base:0xme'] = { b: { USDC: 1234.56 } }; eq(inWallet().net, 'base', 'enough on both: the shop\'s way first');
-for (const bad of ['', 'AAAA', line.slice(0, 40)]){ setRaw(bad); eq(readCounter(), null); eq(fromCounter()(bad), null); }
+const inWallet = url => new Function('wallet', 'addressFor', 'balCacheAll', 'balCacheId', 'network', 'ourLinkHost', 'parseEip681', 'parseSolanaPay', 'parseStickerLink', 'SOL',
+  cut(wallet, 'function payLinkFromUrl', '/* Ссылка на страницу донатов автора') + cut(wallet, 'function parsePayLink', '/* ---------- Оплата по ссылке из интернет-магазина') + 'return parsePayLink;')
+  ({}, () => '0xme', () => cache, (n, a) => n + ':' + a, openNet, h => h === 'wallet.tavarov.com', () => null, () => null, () => null, { isAddress: () => false })(url);
+const inOldApp = require('./released-scanner.cjs');
+for (const [routes, cents, name] of [[['bnb:USDT'], 1n, ''], [C.ROUTES, 99999999999n, 'Кофейня на углу и ещё гораздо длиннее'], [['base:USDC', 'xlayer:USDT'], 586n, 'Corner Coffee'],
+  [['eth:USDC'], 128n, '☕️ Café'], [['bnb:USDT'], 5n, 'A & B = 100% + C # 5?'], [['bnb:USDC'], 700n, 'Қаҳвахонаи кунҷ'], [['bnb:USDT'], 9n, '%41%zz&m=0x1&amt=9']]){
+  const first = routes.at(-1), id = C.newId(), t = 1798600000, url = C.counterLink({ to: TO, id, t, routes, first, cents, name }), [net, cur] = first.split(':'), amt = C.centsStr(cents);
+  ok(url.length <= 321 && /^[\x21-\x7e]+$/.test(url), url.length + ' ' + url);
+  const p = onPage(url), shown = p.n; ok(name.startsWith(shown.replace(/\u2026$/, '')) && (shown === name || shown.endsWith('\u2026')) && (name === '') === (shown === ''), shown);
+  eq({ ...p, routes: p.routes.map(String), first: String(p.first) }, { m: TO.toLowerCase(), h: id, o: id.slice(28, 34).toUpperCase(), routes: C.ROUTES.filter(r => routes.includes(r)).map(r => r.replace(':', ',')), first: net + ',' + cur, a: amt, t, n: shown }, 'the payment page');
+  const same = { to: '', net, m: TO.toLowerCase(), cur, amt, item: '', name: shown, inv: id, structured: true };
+  openNet = 'solana'; eq(inWallet(url), same, 'NoN Wallet'); eq(inOldApp(url), same, 'NoN Wallet 1.1.0');
+}
+eq(C.shortName('Кофейня на углу большой площади', 100), 'Кофейня на углу\u2026'); eq(C.shortName('  Corner   Coffee ', 90), 'Corner Coffee'); eq(C.shortName('a\ud800b', 90), 'ab'); eq(C.shortName('Кофе', 3), '');
+eq(new URL(C.counterLink({ to: TO, id: C.newId(), routes: ['bnb:USDT', 'base:USDC'], first: 'eth:USDT', cents: 1n })).hash.includes('&net=bnb&cur=USDT&'), true, 'a wish the shop no longer accepts');
+/* The customer has a choice, so NoN Wallet takes the way there is money for. */
+const asked1 = { to: TO, id: C.newId(), t: 1798600000, routes: ['bnb:USDT', 'bnb:USDC', 'base:USDC', 'xlayer:USDT'], first: 'base:USDC', cents: 123456n, name: 'Кофейня' }, line = C.counterLink(asked1), way = () => { const d = inWallet(line); return d.net + ':' + d.cur; };
+openNet = 'bnb'; eq(way(), 'bnb:USDT', 'no balances known: the open network'); openNet = 'solana'; eq(way(), 'base:USDC', 'the open network is not taken here: the way the shop likes best');
+cache['xlayer:0xme'] = { b: { USDT: '2000.5' } }; eq(way(), 'xlayer:USDT', 'where the money is'); cache['base:0xme'] = { b: { USDC: 1234.56 } }; eq(way(), 'base:USDC', 'enough on both: the shop\'s way first');
+eq(inWallet(line.replace(/&w=\d+/, '')).net, 'base', 'no list of ways: exactly what is written'); eq(inWallet(line.replace(/&w=\d+/, '&w=1')).net, 'base', 'a list without the named way is not trusted');
+/* The page refuses a spoilt line instead of guessing. */
+for (const [a, b] of [[/&w=\d+/, ''], [/&w=\d+/, '&w=0'], [/&w=\d+/, '&w=255'], [/&w=\d+/, '&w=1'], [/amt=[\d.]+/, 'amt=1,5'], [/amt=[\d.]+/, 'amt=0.00'], [/amt=[\d.]+/, 'amt=1e3'], [/m=0x../, 'm=0x'], [/inv=0x../, 'inv=0x'], [/&t=\w+/, ''], [/net=base/, 'net=tron'], [/cur=USDC/, 'cur=DAI'], ['tavarov:pay?', 'other:pay?'], ['%', '%%']])
+  { const spoilt = line.replace(a, b); assert.notEqual(spoilt, line, String(a)); eq(onPage(spoilt), null, spoilt.slice(30, 200)); }
+/* One day, 30 December 2026, the till drew the code as bytes. A till that has not updated yet still does. */
+const bytes = 'https://wallet.tavarov.com/pay#k=AV4R58D_7gAAAAAAAAAAAAAAAL7vASNFZ4mrze8BI0VniavN72s0iQATBMDEB9Ca0L7RhNC1', old = onPage(bytes);
+eq([old.m, old.a, old.n, old.first.join(':'), old.routes.length], [TO.toLowerCase(), '1234.56', 'Кофе', 'base:USDC', 3], 'the code of one day'); openNet = 'solana'; eq([inWallet(bytes).net, inWallet(bytes).amt], ['base', '1234.56']);
 
 /* ---------- a make-believe network ---------- */
 const sales = {}, height = {}, logs = {}, down = new Set(), liar = {}, receipts = {}, asked = [];
