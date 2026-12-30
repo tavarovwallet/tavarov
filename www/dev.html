@@ -180,10 +180,10 @@ footer{text-align:center; color:var(--label-3); font-size:13.5px; margin-top:26p
       <button class="btn btn-main" id="nonLogin"><span class="ru">Войти через NoN Wallet</span><span class="en">Sign in with NoN Wallet</span></button>
       <button class="btn btn-ghost" id="mmLogin"><span class="ru">Войти через MetaMask</span><span class="en">Sign in with MetaMask</span></button>
     </div>
-    <div class="note hidden" id="nonHow">
-      <span class="ru">Откройте NoN Wallet → вкладка <b>«Оплата»</b> → внизу <b>«Приём оплаты на сайте (API)»</b> → <b>«Открыть кабинет»</b>. Кошелёк подпишет вход сам и откроет эту страницу уже внутри кабинета.</span>
-      <span class="en">Open NoN Wallet → <b>Payments</b> tab → at the bottom, <b>Accept payments on a website (API)</b> → <b>Open dashboard</b>. The wallet signs in for you and opens this page already signed in.</span>
-    </div>
+    <p class="tiny" id="nonHow" style="margin-top:14px">
+      <span class="ru">NoN Wallet откроется здесь, в браузере. Разблокируйте его и подтвердите вход. Кошелёк только в приложении? Напишите на <a href="mailto:hi@tavarov.com?subject=Dashboard">hi@tavarov.com</a>.</span>
+      <span class="en">NoN Wallet opens here, in the browser. Unlock it and confirm the sign-in. Is your wallet only in the phone app? Write to <a href="mailto:hi@tavarov.com?subject=Dashboard">hi@tavarov.com</a>.</span>
+    </p>
     <div class="note errbox hidden" id="loginErr"></div>
   </div>
 
@@ -658,7 +658,7 @@ $('mmLogin').onclick = async () => {
     showLoginError(e && e.code === 4001 ? new Error(tr('Подпись отменена.', 'Signature cancelled.')) : e);
   } finally { btn.disabled = false; }
 };
-$('nonLogin').onclick = () => $('nonHow').classList.toggle('hidden');
+$('nonLogin').onclick = () => { location.href = '/#dev'; };
 
 /* ---------- вход из NoN Wallet: #login=адрес.номер.время.подпись ----------
    Кошелёк сам подписал вход и открыл эту страницу. Подпись лежит после

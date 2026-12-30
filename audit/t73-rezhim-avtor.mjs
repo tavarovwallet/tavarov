@@ -1,7 +1,7 @@
 /* Режим «Автор» в приложении.
 
    Проверяется: третий режим есть при первом запуске и в настройках; у
-   автора на «Оплате» — донаты первыми и ничего лишнего, у продавца — API и
+   автора на «Оплате» — донаты первыми и ничего лишнего, у продавца —
    касса без донатов, у покупателя — ни того ни другого; итоги считаются по
    местному времени; приветствие и цель подписаны этим кошельком РОВНО тем
    текстом, который проверяет сервер. */
@@ -51,7 +51,7 @@ R.ok('донаты — первыми, выше «Что нужно сделат
   const d = document.getElementById('donBox'), h = document.getElementById('hubSend');
   return !!(d.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING);
 }));
-R.ok('у автора нет «Оплатить покупку» и нет API для сайта', !(await vis('#hubBuy')) && !(await vis('#apiBox')));
+R.ok('у автора нет «Оплатить покупку»', !(await vis('#hubBuy')));
 R.ok('«Отправить» и «Принять» остались (вывести на биржу, принять перевод)', await vis('#hubSend') && await vis('#hubReceive'));
 
 R.ok('СОБРАНО СЕГОДНЯ 25 $', (await page.textContent('#donStatDay')).replace(/\s/g, '') === '25$', await page.textContent('#donStatDay'));
@@ -98,10 +98,10 @@ R.ok('«Открыть мою страницу доната» — ссылка �
 /* другие режимы */
 await page.evaluate(() => { setRole('seller'); setTab('pay'); });
 await page.waitForTimeout(300);
-R.ok('У ПРОДАВЦА: донатов нет, API есть, касса есть', !(await vis('#donBox')) && await vis('#apiBox') && await vis('#hubKassa'));
+R.ok('У ПРОДАВЦА: донатов нет, касса есть', !(await vis('#donBox')) && await vis('#hubKassa'));
 await page.evaluate(() => { setRole('buyer'); setTab('pay'); });
 await page.waitForTimeout(300);
-R.ok('У ПОКУПАТЕЛЯ: ни донатов, ни API', !(await vis('#donBox')) && !(await vis('#apiBox')) && await vis('#hubBuy'));
+R.ok('У ПОКУПАТЕЛЯ: донатов нет', !(await vis('#donBox')) && await vis('#hubBuy'));
 await page.evaluate(() => { setRole('author'); setTab('settings'); });
 await page.waitForTimeout(300);
 R.ok('в настройках режим «Автор» отмечен', await page.evaluate(() => document.getElementById('segRoleAuthor').classList.contains('active')));
