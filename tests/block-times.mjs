@@ -73,4 +73,11 @@ r = await S('net=bnb&to=' + M.toUpperCase().replace('0X', '0x') + '&offset=10');
 r = await S('net=base&to=' + M); assert.deepEqual(r.j.sales.map(x => x.tx), [tx(99)]);
 assert.equal((await S('net=tron&to=' + M)).s, 400); assert.equal((await S('net=bnb&to=0x12')).s, 400);
 assert.deepEqual((await (await sales({ env: {}, request: new Request('https://x/api/sales?to=' + M) })).json()), { sales: [], more: false });
+/* The shop dashboard: every network at once, a stretch of time, newest first. */
+r = await S('net=all&limit=100&to=' + M); assert.equal(r.j.sales.length, 14); assert.deepEqual(Object.keys(r.j.sales[0]).sort(), ['at', 'net', 'tx']); assert.deepEqual([r.j.sales[0].net, r.j.sales[0].tx], ['base', tx(99)]); assert.equal(r.j.more, false);
+const t0 = now - 86400 * 20; r = await S('net=all&to=' + M + '&since=' + (t0 + 3) + '&until=' + (t0 + 6)); assert.deepEqual(r.j.sales.map(x => x.tx), [tx(5), tx(4), tx(3)], 'the end of the stretch is not in it');
+r = await S('net=all&limit=5&offset=5&to=' + M); assert.equal(r.j.sales.length, 5); assert.equal(r.j.more, true);
+assert.ok((await S('net=all&limit=100&to=' + BUYER)).j.sales.every(x => x.tx === tx(77)), 'one shop never sees another');
+const cors = async o => (await sales({ env: senv, request: new Request('https://x/api/sales?net=all&to=' + M, { headers: { Origin: o } }) })).headers.get('access-control-allow-origin');
+assert.equal(await cors('https://till.tavarov.com'), 'https://till.tavarov.com'); assert.equal(await cors('https://till.tavarov.com.evil.com'), null);
 console.log('block-times: ok');
