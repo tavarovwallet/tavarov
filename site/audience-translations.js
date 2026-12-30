@@ -1,4 +1,5 @@
 (()=>{const rows=[
+["Shop dashboard","Кабинет магазина","Panel de la tienda","Painel da loja","Mağaza paneli","Кабинети мағоза","Dasbor toko"],
 ["Creator dashboard","Кабинет автора","Panel del creador","Painel do criador","İçerik üreticisi paneli","Кабинети эҷодкор","Dasbor kreator"],
 ["TAVAROV PAY · NON WALLET · DONATE","TAVAROV PAY · NON WALLET · DONATE","TAVAROV PAY · NON WALLET · DONATE","TAVAROV PAY · NON WALLET · DONATE","TAVAROV PAY · NON WALLET · DONATE","TAVAROV PAY · NON WALLET · DONATE","TAVAROV PAY · NON WALLET · DONATE"],
 ["THREE WAYS TO START.","ТРИ СПОСОБА НАЧАТЬ.","TRES FORMAS DE EMPEZAR.","TRÊS FORMAS DE COMEÇAR.","BAŞLAMANIN ÜÇ YOLU.","СЕ РОҲИ ОҒОЗ.","TIGA CARA UNTUK MULAI."],

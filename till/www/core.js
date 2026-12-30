@@ -108,59 +108,49 @@ function toDollars(price, rate, plus){
   return (top + low - 1n) / low;
 }
 
-/* ---------- Bytes, hex, base64url ---------- */
+/* ---------- Bytes, hex ---------- */
 const hex = n => '0x' + Math.max(0, Math.floor(n)).toString(16);
 const word = (data, i) => '0x' + String(data).slice(2 + i * 64, 66 + i * 64);
 const wordAddr = (data, i) => '0x' + String(data).slice(26 + i * 64, 66 + i * 64).toLowerCase();
 const pad32 = a => '0x' + '0'.repeat(24) + String(a).toLowerCase().replace(/^0x/, '');
 const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
-function b64url(bytes){ let s = ''; bytes.forEach(b => { s += String.fromCharCode(b); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
-function unb64url(s){ return Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)); }
 const hexBytes = h => String(h).replace(/^0x/, '').match(/../g).map(x => parseInt(x, 16));
 const bytesHex = b => [...b].map(x => x.toString(16).padStart(2, '0')).join('');
 
 /* ---------- The code the customer scans ----------
-   The older code was the whole invoice as text, about 320 characters: a grid
-   of 69 dots that cheap cameras read badly. This one holds the same facts as
-   bytes, about 130 characters, 41 dots, so each dot is almost twice as big.
-     1 version, 20 the seller's address, 16 the invoice number (the other 16
-     bytes of the contract's number are zeros), 4 "valid until", 1 the ways to
-     pay (a bit each, see ROUTES), 1 the way the shop likes best (its number in
-     ROUTES; the customer sees it first and may take any other), 1-5 the amount
-     in cents (7 bits a byte), and the shop's name in what is left.
-     www/pay.html and www/index.html read it back. */
-const NAME_BYTES = 40;
-/* A name that does not fit is cut after a whole word, with dots. */
-function shortName(name){
-  const enc = new TextEncoder(), full = String(name || '').trim(), size = t => enc.encode(t).length; let out = '';
-  if (size(full) <= NAME_BYTES) return full;
-  for (const ch of full){ if (size(out + ch) > NAME_BYTES - 3) break; out += ch; }
-  const at = out.lastIndexOf(' ');
-  return (at > out.length / 2 ? out.slice(0, at) : out).trim() + '\u2026';
-}
-function counterCode(o){
-  const mask = o.routes.reduce((m, r) => m | (1 << ROUTES.indexOf(r)), 0);
-  const amount = []; let a = BigInt(o.cents);
-  do { amount.push(Number(a & 127n) | (a > 127n ? 128 : 0)); a >>= 7n; } while (a > 0n);
-  const t = o.t >>> 0;
-  return b64url([1, ...hexBytes(o.to), ...hexBytes(o.id).slice(0, 16), t >>> 24, (t >>> 16) & 255, (t >>> 8) & 255, t & 255,
-                 mask, ROUTES.indexOf(o.routes.includes(o.first) ? o.first : o.routes[0]), ...amount, ...new TextEncoder().encode(shortName(o.name))]);
-}
-function readCounterCode(code){
-  let b; try { b = unb64url(code); } catch (e) { return null; }
-  if (b.length < 44 || b[0] !== 1) return null;
-  const routes = ROUTES.filter((r, i) => b[41] & (1 << i)), first = ROUTES[b[42]];
-  let c = 0n, i = 43, s = 0n;
-  for (;; i++, s += 7n){ if (i >= b.length || s > 28n) return null; c |= BigInt(b[i] & 127) << s; if (!(b[i] & 128)) break; }
-  if (!routes.includes(first) || (b[41] >> ROUTES.length) || c <= 0n) return null;
-  let name = ''; try { name = new TextDecoder('utf-8', { fatal:true }).decode(b.slice(i + 1)); } catch (e) { return null; }
-  return { to:'0x' + bytesHex(b.slice(1, 21)), id:'0x' + bytesHex(b.slice(21, 37)) + '0'.repeat(32),
-           t: b[37] * 16777216 + (b[38] << 16) + (b[39] << 8) + b[40], routes, first, cents:c, name };
-}
-/* The payment page stops taking a payment fifteen minutes after the code was
+   One code for everybody, and nobody has to update anything first:
+     a phone camera opens the payment page (www/pay.html), where the customer
+       picks the coin and the network;
+     NoN Wallet reads it with its own scanner. Every version since 1.1.0 knows
+       #pay=tavarov:pay?…, takes the network and the coin the shop likes best
+       and skips the fields it has never heard of.
+   So the first five fields must stay as they are for as long as old versions
+   are on people's phones. A shorter code of bytes (#k=…) lived here for one
+   day: no installed app could read it.
+     m the seller, net and cur the way the shop likes best, amt dollars, inv the
+     invoice number; for the payment page and new versions also w, the ways to
+     pay (a bit each, see ROUTES), t, "valid until" in seconds, in base 36, and
+     name, the shop.
+   The payment page stops taking a payment fifteen minutes after the code was
    drawn; a waiting till draws a fresh one long before that. */
-const LINK_TTL = 900;
-function counterLink(o){ return SITE + '/pay#k=' + counterCode({ ...o, t: o.t || Math.floor(Date.now() / 1000) + LINK_TTL }); }
+const LINK_TTL = 900, LINK_MAX = 321;           // 321 characters: a grid of 61 dots
+/* The reader decodes the line twice, so the signs that would break it go in twice. */
+const forLink = s => encodeURIComponent(s.replace(/[%&+]/g, c => encodeURIComponent(c)));
+/* A name that does not fit is cut after a whole word, with dots. */
+function shortName(name, room){
+  const full = String(name || '').replace(/\p{Surrogate}/gu, '').replace(/\s+/g, ' ').trim(); let out = '';
+  if (forLink(full).length <= room) return full;
+  for (const ch of full){ if (forLink(out + ch + '\u2026').length > room) break; out += ch; }
+  const at = out.lastIndexOf(' ');
+  return out && (at > out.length / 2 ? out.slice(0, at) : out).trim() + '\u2026';
+}
+function counterLink(o){
+  const [net, cur] = (o.routes.includes(o.first) ? o.first : o.routes[0]).split(':'), mask = o.routes.reduce((m, r) => m | (1 << ROUTES.indexOf(r)), 0);
+  const url = SITE + '/pay#pay=tavarov:pay?m=' + o.to.toLowerCase() + '&net=' + net + '&cur=' + cur + '&amt=' + centsStr(o.cents) + '&inv=' + o.id
+    + '&w=' + mask + '&t=' + (o.t || Math.floor(Date.now() / 1000) + LINK_TTL).toString(36);
+  const name = shortName(o.name, LINK_MAX - url.length - 6);
+  return name ? url + '&name=' + forLink(name) : url;
+}
 function newId(){ const b = new Uint8Array(16); crypto.getRandomValues(b); return '0x' + bytesHex(b) + '0'.repeat(32); }
 
 /* ---------- keccak256, only for the capital letters in an address ----------
@@ -452,7 +442,7 @@ function csv(list, head){
 }
 
 return { VERSION, SITE, NETS, ROUTES, NAME_RE, ZERO, SEL, TOPIC, LINK_TTL, RATE_OLD, READ_ONLY, netsOf, coinsOn, cents, centsStr, toUnits, unitsStr, micro, toDollars,
-         shortName, counterCode, readCounterCode, counterLink, newId, keccak, checkAddress, ownerOf, rpc, blockNumber, resolveName, isContract, saleOf, coinOf,
+         shortName, counterLink, newId, keccak, checkAddress, ownerOf, rpc, blockNumber, resolveName, isContract, saleOf, coinOf,
          look, confirm, paidEvent, strangers, payments, paidIn, fromTill, givenBack, fetchRates, pinHash, newSalt, totals, csv };
 })();
 if (typeof module !== 'undefined') module.exports = Core;

@@ -81,8 +81,18 @@ async def main():
         ok('the seller still has Receive and the till', await p.evaluate("!document.getElementById('hubKassa').classList.contains('hidden')"))
         if len(sys.argv) > 1: await p.screenshot(path=os.path.join(sys.argv[1], 'wallet-pay.png'))
 
+        # The programmers' page: a shop owner is sent to the simple dashboard, the keys wait folded at the end.
+        for l, name in (('ru', 'Кабинет магазина'), ('en', 'Shop dashboard')):
+            await p.goto('about:blank'); await p.goto(base + '/dev?lang=' + l); await p.wait_for_timeout(300)
+            o = p.locator('.owner a'); ok(f'/dev {l}: the first button leads to the simple dashboard', await o.get_attribute('href') == 'https://till.tavarov.com/shop' and (await o.inner_text()).strip() == name)
+            ok(f'/dev {l}: no dashboard with keys in sight', not await p.is_visible('#nonLogin') and not re.search(r'cabinet|developer dashboard|Кабинет(?! магазина)|кабинет', await p.evaluate("document.body.innerText")))
+        for h in ('#keys', '#cabinet'):
+            await p.goto('about:blank'); await p.goto(base + '/dev' + h); await p.wait_for_timeout(300); ok(f'/dev{h} opens the keys', await p.is_visible('#nonLogin'))
+        await p.goto('about:blank'); await p.goto(base + '/dev#login=' + '0x' + 'ab' * 20 + '.' + 'n' * 24 + '.1798000000.0x' + 'cd' * 65); await p.wait_for_timeout(900)
+        ok('coming back from the wallet opens the keys, an error is in sight, the signature leaves the address', await p.is_visible('#nonLogin') and await p.is_visible('#loginErr') and p.url.endswith('/dev#keys'), p.url)
+
         async def come():
-            await p.goto(base + '/dev'); await p.wait_for_timeout(300); await p.click('#nonLogin')
+            await p.goto('about:blank'); await p.goto(base + '/dev'); await p.wait_for_timeout(300); await p.click('nav a[href="#keys"]'); await p.wait_for_timeout(1500); await p.click('#nonLogin')
             await until(p, "typeof renderWalletState === 'function' && flowStage === 'lock'")
             ok('the dashboard page opens the wallet, and the address is clean again', p.url.rstrip('#') == base + '/', p.url)
             ok('locked: nothing is asked yet', await p.evaluate("document.getElementById('confirmModal').classList.contains('hidden')"))

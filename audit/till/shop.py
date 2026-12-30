@@ -20,12 +20,12 @@ async def main():
         ch.event('bnb:USDT',77700,t-90,to='0x'+'ab'*20)                                     # somebody else's
         ch.event('bnb:USDT',55500,t-95,to='0x'+'cd'*20,hint=A)                              # a wrong hint of the server: paid to another address
         p=await open_page(b,ch,390,844,touch=True,home=True,path='/shop',scale=2)
-        ok('a new device starts with one field',await at(p)=='look' and await p.locator('#view input').count()==1,await at(p)); v=(await text(p)).lower(); ok('no word about keys',not any(x in v for x in('api','ключ','key')),v); ok('the title of the page',await p.title()=='Кабинет магазина · Tavarov Pay',await p.title())
+        ok('a new device starts with one field',await at(p)=='look' and await p.locator('#view input').count()==1,await at(p)); v=(await text(p)).lower(); ok('the name at the top is whole',await p.evaluate("(e=>e.scrollWidth<=e.clientWidth)(document.querySelector('.brand b'))")); ok('no word about keys',not any(x in v for x in('api','ключ','key')),v); ok('the title of the page',await p.title()=='Кабинет магазина · Tavarov Pay',await p.title())
         if OUT: await p.screenshot(path=OUT+'/1-start.png')
         for v,want in (('0x5e11e7C0FfeE000000000000000000000000BEef','опечатка'),('7EcDhSYGxXyscszYEp35KHN8vvw3svAuLKTzXwCFLtV','Solana'),('0x'+'ab'*32,'Aptos'),('!!','не имя NoN'),('nobody_here','ни у кого нет')):
             await p.fill('#view input',v); await p.click('#view .big'); await p.wait_for_timeout(250); ok('refuses '+v[:14],want in await text(p) and await at(p)=='look',await text(p))
         await p.fill('#view input','kofeinya'); await p.click('#view .big'); await p.wait_for_timeout(1500)
-        v=await text(p); ok('opens by a NoN name',await at(p)=='shop',await at(p)); ok('the sum of all networks','$153,49' in v,v[:200]); ok('what came to the seller','$151,95' in v or '$151,96' in v,v[:200]); ok('four payments, not somebody else\'s','Продаж: 4' in v and '555' not in v and '777' not in v,v[:400])
+        v=await text(p); ok('opens by a NoN name',await at(p)=='shop',await at(p)); ok('the name at the top is whole here too',await p.evaluate("(e=>e.scrollWidth<=e.clientWidth)(document.querySelector('.brand b'))")); ok('the language is at hand',await p.locator('.ways select').count()==1); ok('the sum of all networks','$153,49' in v,v[:200]); ok('what came to the seller','$151,95' in v or '$151,96' in v,v[:200]); ok('four payments, not somebody else\'s','Продаж: 4' in v and '555' not in v and '777' not in v,v[:400])
         ok('where each one came from',v.count('Касса · BNB Chain')==1 and v.count('Ссылка или сайт')==3,v[:500]); ok('three ways to be paid','Открыть кассу' in v and 'Сделать ссылку' in v and 'WooCommerce' in v); ok('the address stays in the line of the browser',p.url.endswith('/shop'),p.url)
         if OUT: await p.screenshot(path=OUT+'/2-month.png',full_page=True)
         asked=ch.asked; await p.reload(); await p.wait_for_timeout(1300); ok('a reload comes back here and remembers the shop',await at(p)=='shop' and '$153,49' in await text(p)); ok('a transaction is read from the network once, the empty hint too',ch.asked==asked,(asked,ch.asked))
@@ -65,8 +65,15 @@ async def main():
             await p.wait_for_timeout(250); v=await text(p)
             if f'Продаж: {N}' in v and 'Ищем' not in v: break
         total=sum(100+i for i in range(N))/100; ok(f'{N} payments, the sum is right',f'${total:.2f}'.replace('.',',') in v,v[:120]); print(f'   {N} payments read in {time.time()-t0:.1f} s'); ok('no errors',not p.errs,p.errs[:3]); await p.context.close()
+        ch=Chain()
+        for i in range(1040): ch.event('bnb:USDT',100,max(first,now-60-i*(now-first-120)/1040))
+        p=await open_page(b,ch,1366,900,cfg=CFG,home=True,path='/shop')
+        for _ in range(160):
+            await p.wait_for_timeout(250); v=await text(p)
+            if 'Продаж: 1000' in v and 'Ищем' not in v: break
+        ok('more than a thousand: says that it is not everything','Здесь последние 1000 оплат' in v,v[:200]); await p.context.close()
         # 7. the example
-        ch=Chain(); p=await open_page(b,ch,390,844,touch=True,home=True,path='/shop'); await p.click('#view .ghost'); await p.wait_for_timeout(500); v=await text(p); ok('the example is a shop with payments, marked as not real',await at(p)=='shop' and 'Касса ·' in v and 'не настоящие' in await text(p,'#bars'),v[:200]); ok('the example asks nobody',ch.asked==0); await p.click('.list button >> nth=0'); await p.wait_for_timeout(200); ok('a payment of the example opens','BNB' in await text(p,'.sheet') or 'Base' in await text(p,'.sheet') or 'X Layer' in await text(p,'.sheet') or 'Ethereum' in await text(p,'.sheet')); await p.click('.sheet .big'); await p.click('#bars button'); await p.wait_for_timeout(300); ok('finishing it returns to the question',await at(p)=='look'); await p.context.close()
+        ch=Chain(); p=await open_page(b,ch,390,844,touch=True,home=True,path='/shop'); await p.click('#view .ghost'); await p.wait_for_timeout(500); v=await text(p); ok('the example is a shop with payments, marked as not real',await at(p)=='shop' and 'Касса ·' in v and 'Это пример' in await text(p,'#bars'),v[:200]); ok('the example asks nobody',ch.asked==0); await p.click('.list button >> nth=0'); await p.wait_for_timeout(200); ok('a payment of the example opens','BNB' in await text(p,'.sheet') or 'Base' in await text(p,'.sheet') or 'X Layer' in await text(p,'.sheet') or 'Ethereum' in await text(p,'.sheet')); await p.click('.sheet .big'); await p.click('#bars button'); await p.wait_for_timeout(300); ok('finishing it returns to the question',await at(p)=='look'); await p.context.close()
         p=await open_page(b,ch,390,844,touch=True,home=True,path='/shop',hash='#try'); await p.wait_for_timeout(400); ok('a link opens the example at once',await at(p)=='shop' and 'не настоящие' in await text(p,'#bars'),await at(p)); await p.context.close()
         await b.close()
     print(f'\n{n} checks, {len(bad)} failed'); sys.exit(1 if bad else 0)

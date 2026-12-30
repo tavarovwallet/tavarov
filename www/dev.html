@@ -7,7 +7,7 @@
 <meta name="description" content="Приём USDT и USDC на вашем сайте: ключ, счёт одним запросом, вебхук об оплате. Деньги идут сразу на ваш кошелёк.">
 <link rel="icon" href="/dev-brand.svg" type="image/svg+xml">
 <style>
-/* Кабинет разработчика и документация API — одна страница.
+/* Документация API и ключи — одна страница.
 
    Кто её читает: программист магазина, чаще всего с компьютера. Поэтому
    она шире страницы оплаты и в ней много кода. Цвета — те же, что у
@@ -133,7 +133,7 @@ pre .c{color:var(--code-dim)}
 .endpoint{font-family:var(--mono); font-size:14.5px; margin:14px 0 6px; font-weight:600}
 footer{text-align:center; color:var(--label-3); font-size:13.5px; margin-top:26px}
 </style>
-<link rel="stylesheet" href="/dev-design.css?v=20261030"><meta name="theme-color" content="#ffffff"></head>
+<link rel="stylesheet" href="/dev-design.css?v=20261231"><meta name="theme-color" content="#ffffff"></head>
 <body>
 <div class="wrap">
 
@@ -143,15 +143,18 @@ footer{text-align:center; color:var(--label-3); font-size:13.5px; margin-top:26p
     <span>Tavarov Pay API<small><span class="ru">для разработчиков</span><span class="en">for developers</span></small></span>
   </a>
   <nav>
-    <a href="#cabinet"><span class="ru">Кабинет</span><span class="en">Dashboard</span></a>
     <a href="#start"><span class="ru">Быстрый старт</span><span class="en">Quick start</span></a>
     <a href="#invoices"><span class="ru">Счета</span><span class="en">Invoices</span></a>
     <a href="#webhooks"><span class="ru">Вебхуки</span><span class="en">Webhooks</span></a>
     <a href="#test"><span class="ru">Тест</span><span class="en">Testing</span></a>
     <a href="#errors"><span class="ru">Ошибки</span><span class="en">Errors</span></a>
+    <a href="#keys"><span class="ru">Ключи</span><span class="en">Keys</span></a>
   </nav>
   <div class="langs" id="langs"><button data-l="ru">RU</button><button data-l="en">EN</button></div>
 </header>
+
+<!-- ===================== Владельцу магазина ===================== -->
+<div class="owner"><p><b><span class="ru">У вас магазин?</span><span class="en">Do you own a shop?</span></b> <span class="ru">Все оплаты видно на простой странице, без входа и ключей.</span><span class="en">All your payments are on one simple page, with no sign-in and no keys.</span></p><a class="btn btn-main" href="https://till.tavarov.com/shop"><span class="ru">Кабинет магазина</span><span class="en">Shop dashboard</span></a></div>
 
 <!-- ===================== Витрина ===================== -->
 <div class="card api-hero">
@@ -167,87 +170,21 @@ footer{text-align:center; color:var(--label-3); font-size:13.5px; margin-top:26p
   </div>
 </div>
 
-<!-- ===================== Кабинет ===================== -->
-<div class="api-disclosure"><span class="ru">Текущая комиссия 1%. В сетях EVM владелец контракта может повысить её до 2%. Независимый аудит контрактов не проводился.</span><span class="en">Current fee: 1%. On EVM networks, the contract owner can change it up to 2%. Contracts have not been independently audited.</span></div><div class="card" id="cabinet">
-  <h2><span class="ru">Кабинет</span><span class="en">Dashboard</span></h2>
-
-  <div id="cabOut">
-    <p class="muted">
-      <span class="ru">Вход — это подпись сообщения кошельком, на который вы хотите получать деньги. Подпись бесплатна и деньги не двигает. Паролей и регистрации нет.</span>
-      <span class="en">Signing in means signing a message with the wallet you want to get paid to. It is free and moves no money. No passwords, no sign-up.</span>
-    </p>
-    <div class="btns">
-      <button class="btn btn-main" id="nonLogin"><span class="ru">Войти через NoN Wallet</span><span class="en">Sign in with NoN Wallet</span></button>
-      <button class="btn btn-ghost" id="mmLogin"><span class="ru">Войти через MetaMask</span><span class="en">Sign in with MetaMask</span></button>
-    </div>
-    <p class="tiny" id="nonHow" style="margin-top:14px">
-      <span class="ru">NoN Wallet откроется здесь, в браузере. Разблокируйте его и подтвердите вход. Кошелёк только в приложении? Напишите на <a href="mailto:hi@tavarov.com?subject=Dashboard">hi@tavarov.com</a>.</span>
-      <span class="en">NoN Wallet opens here, in the browser. Unlock it and confirm the sign-in. Is your wallet only in the phone app? Write to <a href="mailto:hi@tavarov.com?subject=Dashboard">hi@tavarov.com</a>.</span>
-    </p>
-    <div class="note errbox hidden" id="loginErr"></div>
-  </div>
-
-  <div id="cabIn" class="hidden">
-    <div class="row">
-      <div><div class="tiny"><span class="ru">Кошелёк для приёма денег</span><span class="en">Payout wallet</span></div><div class="mono" id="meWallet"></div></div>
-      <button class="btn btn-ghost btn-sm" id="logout"><span class="ru">Выйти</span><span class="en">Sign out</span></button>
-    </div>
-
-    <h3><span class="ru">Ключи API</span><span class="en">API keys</span></h3>
-    <p class="tiny"><span class="ru">Боевой ключ — настоящие деньги: по умолчанию в BNB Chain, другую сеть задаёт поле <code>network</code> счёта. Тестовый — тестовая сеть BNB, деньги ненастоящие. Ключ показывается один раз; храните его на сервере, не в коде страницы.</span><span class="en">A live key means real money: on BNB Chain by default, or on the network set in the invoice’s <code>network</code> field. A test key uses the BNB testnet with play money. A key is shown only once; keep it on your server, never in front-end code.</span></p>
-    <div id="keysBox"></div>
-    <div class="note warn hidden" id="newKeyBox">
-      <b><span class="ru">Ваш новый ключ — скопируйте сейчас, второй раз мы его не покажем:</span><span class="en">Your new key. Copy it now, we will not show it again:</span></b>
-      <div class="secret"><span class="mono" id="newKey"></span><button class="btn btn-ghost btn-sm" data-copy="newKey"><span class="ru">Копировать</span><span class="en">Copy</span></button></div>
-    </div>
-
-    <h3><span class="ru">Вебхук</span><span class="en">Webhook</span></h3>
-    <p class="tiny"><span class="ru">Адрес на вашем сервере, куда мы пришлём «оплачено». Только https:// и только ваш домен.</span><span class="en">An address on your server where we POST “paid”. https:// only, on your own domain.</span></p>
-    <div class="field">
-      <input type="url" id="whUrl" placeholder="https://your-shop.com/tavarov/webhook" autocomplete="off" spellcheck="false">
-      <button class="btn btn-main" id="whSave"><span class="ru">Сохранить</span><span class="en">Save</span></button>
-    </div>
-    <div id="whSecretBox" class="hidden">
-      <div class="tiny"><span class="ru">Секрет подписи — им вы проверяете, что вебхук пришёл от нас:</span><span class="en">Signing secret, used to check that a webhook really came from us:</span></div>
-      <div class="secret">
-        <span class="mono" id="whSecret">whsec_…</span>
-        <button class="btn btn-ghost btn-sm hidden" id="whCopy"><span class="ru">Копировать</span><span class="en">Copy</span></button>
-        <button class="btn btn-ghost btn-sm btn-danger" id="whRotate"><span class="ru">Заменить</span><span class="en">Roll</span></button>
-      </div>
-      <div class="btns">
-        <button class="btn btn-ghost btn-sm" id="whTest"><span class="ru">Отправить проверку</span><span class="en">Send a test event</span></button>
-        <button class="btn btn-ghost btn-sm btn-danger" id="whRemove"><span class="ru">Убрать вебхук</span><span class="en">Remove webhook</span></button>
-      </div>
-    </div>
-    <div class="note hidden" id="whOnce"><span class="ru">Скопируйте секрет сейчас и положите на свой сервер: целиком мы его показываем только один раз. Потерялся — нажмите «Заменить».</span><span class="en">Copy the secret now and put it on your server: we show it in full only once. Lost it? Press Roll.</span></div>
-    <div class="note hidden" id="whMsg"></div>
-
-    <h3 style="display:flex; align-items:center; gap:10px; flex-wrap:wrap">
-      <span><span class="ru">Последние счета</span><span class="en">Recent invoices</span></span>
-      <span class="seg" id="invMode"><button data-m="live" aria-pressed="true"><span class="ru">Боевые</span><span class="en">Live</span></button><button data-m="test" aria-pressed="false"><span class="ru">Тестовые</span><span class="en">Test</span></button></span>
-      <button class="btn btn-ghost btn-sm" id="invReload"><span class="ru">Обновить</span><span class="en">Refresh</span></button>
-    </h3>
-    <div class="tbl"><table>
-      <thead><tr><th><span class="ru">Когда</span><span class="en">When</span></th><th><span class="ru">Заказ</span><span class="en">Order</span></th><th><span class="ru">Сумма</span><span class="en">Amount</span></th><th><span class="ru">Статус</span><span class="en">Status</span></th><th><span class="ru">Вебхук</span><span class="en">Webhook</span></th><th></th></tr></thead>
-      <tbody id="invRows"></tbody>
-    </table></div>
-    <p class="tiny" id="invEmpty"></p>
-  </div>
-</div>
+<div class="api-disclosure"><span class="ru">Текущая комиссия 1%. В сетях EVM владелец контракта может повысить её до 2%. Независимый аудит контрактов не проводился.</span><span class="en">Current fee: 1%. On EVM networks, the contract owner can change it up to 2%. Contracts have not been independently audited.</span></div>
 
 <!-- ===================== Быстрый старт ===================== -->
 <div class="card" id="start">
   <h2><span class="ru">Быстрый старт</span><span class="en">Quick start</span></h2>
   <ol class="steps">
-    <li><span class="ru">Войдите в кабинет выше и возьмите <b>тестовый ключ</b> <code>tp_test_…</code>. Впишите адрес вебхука.</span><span class="en">Sign in above and create a <b>test key</b> <code>tp_test_…</code>. Enter your webhook URL.</span></li>
+    <li><span class="ru">Получите ключ <a href="#connect">одним запросом</a>: адрес кошелька туда, <code>tp_live_…</code> обратно. Вход и регистрация не нужны.</span><span class="en">Get a key with <a href="#connect">one request</a>: your wallet address goes in, <code>tp_live_…</code> comes back. No sign-in, no account.</span></li>
     <li><span class="ru">На странице оформления заказа ваш сервер выставляет счёт и уводит покупателя по <code>payment_url</code>.</span><span class="en">At checkout your server creates an invoice and redirects the customer to <code>payment_url</code>.</span></li>
-    <li><span class="ru">Покупатель платит. Через несколько секунд на ваш вебхук приходит <code>invoice.paid</code> — отдаёте товар. Покупатель возвращается на ваш <code>success_url</code>.</span><span class="en">The customer pays. Within seconds your webhook receives <code>invoice.paid</code>, so you fulfil the order. The customer comes back to your <code>success_url</code>.</span></li>
-    <li><span class="ru">Всё работает — замените тестовый ключ на боевой <code>tp_live_…</code>. Больше ничего менять не нужно.</span><span class="en">Once it all works, swap the test key for a live one, <code>tp_live_…</code>. Nothing else changes.</span></li>
+    <li><span class="ru">Покупатель платит. Через несколько секунд на ваш вебхук приходит <code>invoice.paid</code>: отдаёте товар. Покупатель возвращается на ваш <code>success_url</code>.</span><span class="en">The customer pays. Within seconds your webhook receives <code>invoice.paid</code>, so you fulfil the order. The customer comes back to your <code>success_url</code>.</span></li>
+    <li><span class="ru">Хотите сначала проверить без денег? Создайте <a href="#keys">тестовый ключ</a> <code>tp_test_…</code>.</span><span class="en">Want to try it without real money first? Create a <a href="#keys">test key</a>, <code>tp_test_…</code>.</span></li>
   </ol>
   <p class="muted"><span class="ru">Адрес API:</span><span class="en">Base URL:</span> <code>https://wallet.tavarov.com/api/v1</code>. <span class="ru">Ключ передаётся заголовком</span><span class="en">Send your key in the header</span> <code>Authorization: Bearer tp_live_…</code>. <span class="ru">Запросы и ответы — JSON.</span><span class="en">Requests and responses are JSON.</span></p>
   <p class="muted"><span class="ru">Магазин на WordPress? Готовый <a href="https://tavarov.com/woocommerce">плагин для WooCommerce</a> делает всё это сам: вставьте адрес своего кошелька — и всё.</span><span class="en">On WordPress? The ready-made <a href="https://tavarov.com/en/woocommerce">WooCommerce plugin</a> does all of this for you: paste your wallet address, and you are done.</span></p>
 
-  <h3 id="connect"><span class="ru">Ключ без кабинета</span><span class="en">A key without the cabinet</span></h3>
+  <h3 id="connect"><span class="ru">Ключ одним запросом</span><span class="en">A key with one request</span></h3>
   <p><span class="ru">Один запрос с адресом вашего кошелька — и в ответе боевой ключ с секретом вебхука. Без подписи и регистрации.</span><span class="en">One request with your wallet address returns a live key and a webhook secret. No signature, no account.</span></p>
   <div class="endpoint"><span class="method m-post">POST</span>/api/v1/connect</div>
   <div class="codebox"><pre>curl https://wallet.tavarov.com/api/v1/connect \
@@ -265,7 +202,7 @@ footer{text-align:center; color:var(--label-3); font-size:13.5px; margin-top:26p
   "api_key": "tp_live_…",             <span class="c">// shown once, keep it on your server</span>
   "webhook": { "url": "https://your-shop.com/tavarov-webhook", "secret": "whsec_…" }
 }</pre></div>
-  <p class="muted"><span class="ru">Для Solana и Aptos добавьте <code>solana_address</code> и <code>aptos_address</code>; <code>address</code> тогда необязателен. Такой ключ выставляет счета только на присланные адреса и видит только свои счета; в кабинет они не попадают. Сменить адрес у готового ключа нельзя — подключитесь ещё раз. Адрес с опечаткой, адрес монеты или контракта сервер не примет.</span><span class="en">For Solana and Aptos add <code>solana_address</code> and <code>aptos_address</code>; <code>address</code> is optional then. Such a key takes payments only to the addresses you sent and sees only its own invoices; they are not listed in the cabinet. The addresses of a key cannot be changed: connect again to get a new one. Addresses with a typo and addresses of coins or contracts are refused.</span></p>
+  <p class="muted"><span class="ru">Для Solana и Aptos добавьте <code>solana_address</code> и <code>aptos_address</code>; <code>address</code> тогда необязателен. Такой ключ выставляет счета только на присланные адреса и видит только свои счета; в списке внизу этой страницы их нет. Сменить адрес у готового ключа нельзя — подключитесь ещё раз. Адрес с опечаткой, адрес монеты или контракта сервер не примет.</span><span class="en">For Solana and Aptos add <code>solana_address</code> and <code>aptos_address</code>; <code>address</code> is optional then. Such a key takes payments only to the addresses you sent and sees only its own invoices; they are not in the list at the end of this page. The addresses of a key cannot be changed: connect again to get a new one. Addresses with a typo and addresses of coins or contracts are refused.</span></p>
 </div>
 
 <!-- ===================== Счета ===================== -->
@@ -498,7 +435,7 @@ def tavarov_webhook():
     <li><span class="ru">Ответьте кодом 2xx за 10 секунд. Иначе повторим через 1 мин, 5 мин, 15 мин, 1 ч, 3 ч, 6 ч, 12 ч и 24 ч.</span><span class="en">Answer with a 2xx within 10 seconds. Otherwise we retry after 1 min, 5 min, 15 min, 1 h, 3 h, 6 h, 12 h and 24 h.</span></li>
     <li><span class="ru">Один и тот же вебхук может прийти дважды — отсеивайте по <code>id</code> события.</span><span class="en">The same event can arrive twice. Deduplicate by the event <code>id</code>.</span></li>
     <li><span class="ru">Возврат покупателя на <code>success_url</code> — не доказательство оплаты: этот адрес может открыть кто угодно. Товар отдавайте по вебхуку или по <code>GET /invoices/{id}</code>.</span><span class="en">A customer landing on your <code>success_url</code> is not proof of payment: anyone can open that URL. Fulfil on the webhook or on <code>GET /invoices/{id}</code>.</span></li>
-    <li><span class="ru">Не дошло? В кабинете у каждого оплаченного счёта есть кнопка «Отправить заново».</span><span class="en">Missed one? Every paid invoice in the dashboard has a “Resend” button.</span></li>
+    <li><span class="ru">Не дошло? В списке счетов под <a href="#keys">ключами</a> у каждого оплаченного есть кнопка «Отправить заново».</span><span class="en">Missed one? Every paid invoice in the list under <a href="#keys">your keys</a> has a “Resend” button.</span></li>
   </ul>
 </div>
 
@@ -533,6 +470,76 @@ def tavarov_webhook():
   <p class="tiny"><span class="ru">Контракт оплаты:</span><span class="en">Payment contract:</span> <a class="mono" href="https://bscscan.com/address/0x1Fc681FA250A17e66B57B7150F2EeD4e71D1Ca35#code" target="_blank" rel="noopener">0x1Fc681FA250A17e66B57B7150F2EeD4e71D1Ca35</a></p>
 </div>
 
+<!-- ===================== Ключи и вебхук =====================
+     Нужны только программисту, поэтому свёрнуты и стоят последними. Открывает
+     их меню («Ключи»), вход из кошелька (#login=…) и незакрытый вход. -->
+<details class="card" id="keys">
+  <summary><h2><span class="ru">Ключи и вебхук</span><span class="en">Keys and webhook</span></h2><span class="tiny"><span class="ru">тестовый ключ, замена ключа, список счетов</span><span class="en">a test key, a new key, the list of invoices</span></span></summary>
+
+  <div id="cabOut">
+    <p class="muted">
+      <span class="ru">Вход — это подпись сообщения кошельком, на который вы хотите получать деньги. Подпись бесплатна и деньги не двигает. Паролей и регистрации нет.</span>
+      <span class="en">Signing in means signing a message with the wallet you want to get paid to. It is free and moves no money. No passwords, no sign-up.</span>
+    </p>
+    <div class="btns">
+      <button class="btn btn-main" id="nonLogin"><span class="ru">Войти через NoN Wallet</span><span class="en">Sign in with NoN Wallet</span></button>
+      <button class="btn btn-ghost" id="mmLogin"><span class="ru">Войти через MetaMask</span><span class="en">Sign in with MetaMask</span></button>
+    </div>
+    <p class="tiny" id="nonHow" style="margin-top:14px">
+      <span class="ru">NoN Wallet откроется здесь, в браузере. Разблокируйте его и подтвердите вход. Кошелёк только в приложении? Напишите на <a href="mailto:hi@tavarov.com?subject=Keys">hi@tavarov.com</a>.</span>
+      <span class="en">NoN Wallet opens here, in the browser. Unlock it and confirm the sign-in. Is your wallet only in the phone app? Write to <a href="mailto:hi@tavarov.com?subject=Keys">hi@tavarov.com</a>.</span>
+    </p>
+    <div class="note errbox hidden" id="loginErr"></div>
+  </div>
+
+  <div id="cabIn" class="hidden">
+    <div class="row">
+      <div><div class="tiny"><span class="ru">Кошелёк для приёма денег</span><span class="en">Payout wallet</span></div><div class="mono" id="meWallet"></div></div>
+      <button class="btn btn-ghost btn-sm" id="logout"><span class="ru">Выйти</span><span class="en">Sign out</span></button>
+    </div>
+
+    <h3><span class="ru">Ключи API</span><span class="en">API keys</span></h3>
+    <p class="tiny"><span class="ru">Боевой ключ — настоящие деньги: по умолчанию в BNB Chain, другую сеть задаёт поле <code>network</code> счёта. Тестовый — тестовая сеть BNB, деньги ненастоящие. Ключ показывается один раз; храните его на сервере, не в коде страницы.</span><span class="en">A live key means real money: on BNB Chain by default, or on the network set in the invoice’s <code>network</code> field. A test key uses the BNB testnet with play money. A key is shown only once; keep it on your server, never in front-end code.</span></p>
+    <div id="keysBox"></div>
+    <div class="note warn hidden" id="newKeyBox">
+      <b><span class="ru">Ваш новый ключ — скопируйте сейчас, второй раз мы его не покажем:</span><span class="en">Your new key. Copy it now, we will not show it again:</span></b>
+      <div class="secret"><span class="mono" id="newKey"></span><button class="btn btn-ghost btn-sm" data-copy="newKey"><span class="ru">Копировать</span><span class="en">Copy</span></button></div>
+    </div>
+
+    <h3><span class="ru">Вебхук</span><span class="en">Webhook</span></h3>
+    <p class="tiny"><span class="ru">Адрес на вашем сервере, куда мы пришлём «оплачено». Только https:// и только ваш домен.</span><span class="en">An address on your server where we POST “paid”. https:// only, on your own domain.</span></p>
+    <div class="field">
+      <input type="url" id="whUrl" placeholder="https://your-shop.com/tavarov/webhook" autocomplete="off" spellcheck="false">
+      <button class="btn btn-main" id="whSave"><span class="ru">Сохранить</span><span class="en">Save</span></button>
+    </div>
+    <div id="whSecretBox" class="hidden">
+      <div class="tiny"><span class="ru">Секрет подписи — им вы проверяете, что вебхук пришёл от нас:</span><span class="en">Signing secret, used to check that a webhook really came from us:</span></div>
+      <div class="secret">
+        <span class="mono" id="whSecret">whsec_…</span>
+        <button class="btn btn-ghost btn-sm hidden" id="whCopy"><span class="ru">Копировать</span><span class="en">Copy</span></button>
+        <button class="btn btn-ghost btn-sm btn-danger" id="whRotate"><span class="ru">Заменить</span><span class="en">Roll</span></button>
+      </div>
+      <div class="btns">
+        <button class="btn btn-ghost btn-sm" id="whTest"><span class="ru">Отправить проверку</span><span class="en">Send a test event</span></button>
+        <button class="btn btn-ghost btn-sm btn-danger" id="whRemove"><span class="ru">Убрать вебхук</span><span class="en">Remove webhook</span></button>
+      </div>
+    </div>
+    <div class="note hidden" id="whOnce"><span class="ru">Скопируйте секрет сейчас и положите на свой сервер: целиком мы его показываем только один раз. Потерялся — нажмите «Заменить».</span><span class="en">Copy the secret now and put it on your server: we show it in full only once. Lost it? Press Roll.</span></div>
+    <div class="note hidden" id="whMsg"></div>
+
+    <h3 style="display:flex; align-items:center; gap:10px; flex-wrap:wrap">
+      <span><span class="ru">Последние счета</span><span class="en">Recent invoices</span></span>
+      <span class="seg" id="invMode"><button data-m="live" aria-pressed="true"><span class="ru">Боевые</span><span class="en">Live</span></button><button data-m="test" aria-pressed="false"><span class="ru">Тестовые</span><span class="en">Test</span></button></span>
+      <button class="btn btn-ghost btn-sm" id="invReload"><span class="ru">Обновить</span><span class="en">Refresh</span></button>
+    </h3>
+    <div class="tbl"><table>
+      <thead><tr><th><span class="ru">Когда</span><span class="en">When</span></th><th><span class="ru">Заказ</span><span class="en">Order</span></th><th><span class="ru">Сумма</span><span class="en">Amount</span></th><th><span class="ru">Статус</span><span class="en">Status</span></th><th><span class="ru">Вебхук</span><span class="en">Webhook</span></th><th></th></tr></thead>
+      <tbody id="invRows"></tbody>
+    </table></div>
+    <p class="tiny" id="invEmpty"></p>
+  </div>
+</details>
+
 <footer>Tavarov Pay · <a href="https://tavarov.com">tavarov.com</a> · <a href="https://tavarov.com/privacy">
   <span class="ru">Конфиденциальность</span><span class="en">Privacy</span></a></footer>
 </div>
@@ -542,7 +549,7 @@ def tavarov_webhook():
 /* ===================== язык ===================== */
 const $ = id => document.getElementById(id);
 let LANG = 'en';
-/* Состояние кабинета объявлено до выбора языка: смена языка перерисовывает кабинет. */
+/* Состояние входа объявлено до выбора языка: смена языка перерисовывает ключи. */
 let SESS = null, ACCT = null, invMode = 'live', NEW_SECRET = null, INV = [];
 (() => {
   let want = null;
@@ -561,6 +568,11 @@ function setLang(l){
 }
 document.querySelectorAll('#langs button').forEach(b => b.onclick = () => setLang(b.dataset.l));
 const tr = (ru, en) => LANG === 'ru' ? ru : en;
+/* Ключи свёрнуты; ссылка на них, прежний якорь #cabinet и вход их открывают. */
+function openKeys(jump){ $('keys').open = true; if (jump) $('keys').scrollIntoView(); }
+const byHash = () => { if (/^#(keys|cabinet)$/.test(location.hash)) openKeys(true); };
+window.addEventListener('hashchange', byHash); byHash();
+document.querySelectorAll('a[href="#keys"]').forEach(a => a.addEventListener('click', () => openKeys(false)));
 
 /* ===================== примеры кода: вкладки ===================== */
 let codeTab = 'curl';
@@ -668,8 +680,9 @@ $('nonLogin').onclick = () => { location.href = '/#dev'; };
   const m = location.hash.match(/[#&]login=(0x[0-9a-fA-F]{40})\.([A-Za-z0-9]{16,64})\.(\d{9,11})\.(0x[0-9a-fA-F]{130})/);
   const old = !m && /[#&]login=0x[0-9a-fA-F]{40}\.\d{9,11}\.0x/.test(location.hash);
   if (!m && !old) return;
-  try{ history.replaceState(null, '', location.pathname + location.search + '#cabinet'); } catch(e){}
-  if (old) return showLoginError(new Error(tr('Вход в кабинет изменился — обновите NoN Wallet (tavarov.com) и войдите снова.',
+  try{ history.replaceState(null, '', location.pathname + location.search + '#keys'); } catch(e){}
+  openKeys(true);
+  if (old) return showLoginError(new Error(tr('Вход изменился — обновите NoN Wallet (tavarov.com) и войдите снова.',
                                               'Sign-in has changed. Update NoN Wallet (tavarov.com) and sign in again.')));
   try{ await finishLogin(m[1], m[2], parseInt(m[3], 10), m[4]); }
   catch(e){ showLoginError(e); }
@@ -689,6 +702,7 @@ async function loadAccount(){
   $('cabOut').classList.add('hidden');
   $('cabIn').classList.remove('hidden');
   $('loginErr').classList.add('hidden');
+  openKeys(false);
   renderAll();
   loadInvoices();
 }

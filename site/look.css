@@ -221,7 +221,7 @@ select.field:disabled{color:var(--soft);opacity:1;background-image:none;cursor:d
 .faq summary:hover{color:#B79CFF}
 .faq .turn{width:18px;height:18px;stroke-width:1.2}
 .faq p{max-width:640px;padding:0 40px 28px 0}
-.faq p+p{margin-top:-14px}
+.faq p+p{margin-top:-14px}.faq .row{margin:-24px 0 18px}
 
 /* foot */
 .foot{padding-bottom:48px}

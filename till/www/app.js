@@ -3,7 +3,7 @@
    the chain live in core.js, the words in words.js. */
 'use strict';
 (() => {
-const C = Core, $ = id => document.getElementById(id), TITLE = document.title, customer = location.hash === '#customer';
+const C = Core, $ = id => document.getElementById(id), TITLE = document.title, customer = location.hash === '#customer', tryNow = location.hash === '#try';
 const K = { cfg:'tavarov.pay.cfg.v1', book:'tavarov.pay.history.v1', open:'tavarov.pay.open.v1', lang:'tavarov.pay.lang.v1',
             left:'tavarov.pay.left.v1', rates:'tavarov.pay.rates.v1', tries:'tavarov.pay.pintries.v1', was:'tavarov.pay.address.v1', view:'tavarov.pay.shop.v1', read:'tavarov.pay.read.v1' };
 /* Prices can be typed in any of these. The rouble and the lira are not here on
@@ -124,14 +124,14 @@ function paint(){
   const inside = !['s1', 's2', 'look'].includes(screen) && !!conf(), sells = inside && !['wait', 'shop'].includes(screen);
   document.title = ['shop', 'look'].includes(screen) ? T('shopTitle') + ' · Tavarov Pay' : TITLE;
   $('top').replaceChildren(...[
-    h('button', { class:'brand', onclick: () => { if (conf() && ['day', 'set', 'paid', 'shop'].includes(screen)) toTill(); } }, h('img', { src:'mark.svg', alt:'', width:32, height:32 }), h('b', {}, (inside && conf().shop) || 'Tavarov Pay')),
-    !inside && langPick(),
-    ['shop', 'look'].includes(screen) && h('button', { class:'chip', onclick:toCounter }, T('atTill')),
+    h('button', { class:'brand', onclick: () => { if (screen === 'look' || conf() && ['day', 'set', 'paid', 'shop'].includes(screen)) toCounter(); } }, h('img', { src:'mark.svg', alt:'', width:32, height:32 }), h('b', {}, (inside && conf().shop) || 'Tavarov Pay')),
+    !inside && screen !== 'shop' && langPick(),
+    screen === 'shop' && h('button', { class:'chip', onclick:toCounter }, T('atTill')),
     sells && h('button', { class:'chip', 'aria-label':T('today') + ' ' + dayTotal(), onclick: () => { shift = 0; show('day'); } }, h('span', {}, T('today'), ' '), h('b', {}, dayTotal())),
     sells && !demo && h('button', { class:'round', 'aria-label':T('settings'), onclick:openSettings }, icon('gear'))
   ].filter(Boolean));
   $('bars').replaceChildren(...[
-    demo && h('div', { class:'bar demo' }, h('span', {}, T('trainingOn')), screen !== 'wait' && h('button', { onclick:endDemo }, T('finish'))),
+    demo && h('div', { class:'bar demo' }, h('span', {}, T(screen === 'shop' ? 'exampleOn' : 'trainingOn')), screen !== 'wait' && h('button', { onclick:endDemo }, T('finish'))),
     !demo && !navigator.onLine && h('div', { class:'bar bad', role:'alert' }, T('offline')),
     note && inside && h('div', { class:'bar', role:'alert' }, h('span', {}, note), h('button', { onclick: () => { note = null; paint(); } }, T('ok'))),
     !demo && inside && screen === 'till' && cfg.changed && Date.now() - cfg.changed < 72 * HOUR && h('div', { class:'bar' }, h('span', {}, T('addrChanged', { t:dayTime(cfg.changed), a:cfg.address.slice(-6) }))),
@@ -575,9 +575,9 @@ async function loadAll(){
       try { kept[at(x)] = (await C.paidIn(x.net, x.tx, to)).map(p => [p.id.toLowerCase(), p.cur, p.amount, p.received, p.fee, p.from]); } catch (e) { missed++; }
       if (Date.now() - last > 700){ last = Date.now(); done(rows(), 'load'); } } }));
     const keys = Object.keys(kept); keys.slice(0, Math.max(0, keys.length - 2000)).forEach(k => delete kept[k]); store.set(K.read, JSON.stringify(kept));
-    done(rows(), missed ? 'part' : 'ok');
+    done(rows(), missed ? 'part' : more ? 'many' : 'ok');
   } catch (e) { done(all.rows, 'bad'); }
-  if (here()) allT = setTimeout(loadAll, all.state === 'ok' ? 60000 : 8000);
+  if (here()) allT = setTimeout(loadAll, ['ok', 'many'].includes(all.state) ? 60000 : 8000);
 }
 const where = r => T(C.fromTill(r.id) ? 'atTill' : 'atLink') + ' · ' + (C.NETS[r.net] || {}).name;
 const sumOf = (list, k) => '$' + num(C.unitsStr(list.reduce((n, r) => n + (C.micro(r[k]) || 0n), 0n), 6), 2, 2);
@@ -592,7 +592,7 @@ function viewAll(){
       h('div', { class:'seg', role:'group', 'aria-label':T('shopTitle') }, ['day', 'month'].map(k => h('button', { 'aria-pressed': String(span === k), onclick: () => { span = k; back = 0; paint(); loadAll(); } }, T(k)))),
       h('div', { class:'dayline' }, h('button', { class:'round', 'aria-label':T('earlier'), onclick:move(1) }, icon('left')), h('h1', {}, title[0].toUpperCase() + title.slice(1)), h('button', { class:'round', 'aria-label':T('later'), disabled: !back, onclick:move(-1) }, icon('right'))),
       h('div', { class:'sums' }, h('div', { class:'figure', 'data-long':'2' }, sumOf(rows, 'amount')), h('p', { class:'under' }, T('sales', { n:rows.length }), rows.length ? ' · ' + T('youGot', { a:sumOf(rows, 'received') }) : '')),
-      all.state === 'bad' || all.state === 'part' ? h('p', { class:'hint bad center', role:'status' }, T('errNet')) : all.state === 'load' ? h('p', { class:'hint center', role:'status' }, T('looking')) : rows.length ? null : h('p', { class:'hint center' }, T('noPays')),
+      all.state === 'bad' || all.state === 'part' ? h('p', { class:'hint bad center', role:'status' }, T('errNet')) : all.state === 'load' ? h('p', { class:'hint center', role:'status' }, T('looking')) : all.state === 'many' ? h('p', { class:'hint bad center', role:'status' }, T('tooMany')) : rows.length ? null : h('p', { class:'hint center' }, T('noPays')),
       [...days].map(([k, list]) => [span === 'month' ? h('div', { class:'dayhead' }, h('b', {}, day(new Date(k))), h('span', {}, sumOf(list, 'amount'))) : null, saleList(list, r => [label(r), where(r)].filter(Boolean).join(' · '))]),
       rows.length ? h('button', { class:'ghost', onclick: () => tableFile(rows, span === 'day' ? stamp(a) : stamp(a).slice(0, 7)) }, T('table')) : null),
     h('aside', { class:'ways' }, h('h2', {}, T('howTo')),
@@ -600,6 +600,7 @@ function viewAll(){
       way('wayLink', h('a', { class:'ghost', href:C.SITE + '/invoice', target:'_blank', rel:'noopener' }, T('wayLinkB'))),
       way('waySite', h('p', { class:'hint' }, T('waySiteT')), h('p', { class:'links' }, site('WooCommerce', 'woocommerce'), site('PrestaShop', 'prestashop'), site('OpenCart', 'opencart'), site('Shopify', 'shopify'))),
       h('div', { class:'way' }, h('b', {}, T('moneyTo')), h('p', { class:'address' }, who()), cfg || demo ? null : h('button', { class:'plain', onclick: () => { store.del(K.view); show('look'); } }, T('change'))),
+      cfg ? null : h('label', { class:'way' }, h('b', {}, T('language')), langPick()),
       h('p', { class:'hint' }, T('shopWhat')))];
 }
 /* An example for whoever wants to look first: a small shop, the same every time. */
@@ -697,6 +698,6 @@ if (cfg){
   if (cfg.name) C.resolveName(cfg.name).then(a => { if (a && a !== cfg.address){ movedName = true; if (screen === 'till') paint(); } }).catch(() => {});
   loadRates();
 } else if (toShop) openShop(); else show('s1');
-if (location.hash === '#try' && !sale){ history.replaceState(null, '', './'); startDemo(); if (toShop) show('shop'); }
+if (tryNow && !sale){ startDemo(); if (toShop) show('shop'); }
 setInterval(loadRates, HOUR); setInterval(checkLeft, 20000); setTimeout(checkLeft, 4000); awake(); updates();
 })();
