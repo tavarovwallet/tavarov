@@ -1,0 +1,16 @@
+# Throwaway: which GitHub machines answer right now. The branch is deleted afterwards.
+name: Runner probe
+on:
+  push:
+    branches: [runner-probe]
+permissions: {}
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04, ubuntu-24.04-arm, ubuntu-22.04-arm, ubuntu-slim]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 3
+    steps:
+      - run: date -u; uname -m; node -v || true
