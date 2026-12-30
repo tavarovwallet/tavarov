@@ -1031,5 +1031,9 @@
  "k60c7679e": "Bir cüzdan oluşturulduğunu veya transfer gönderildiğini bize bildirir. Adres ve tutar yok.",
  "k780ceb3e": "Açılan pencerede Google Drive'ı seçin. Böylece cüzdan herhangi bir telefonda geri yüklenebilir: yalnızca bu dosya ve şifre gerekir.",
  "k55139034": "Gizlilik politikası",
- "k0111de37": "Kullanım koşulları"
+ "k0111de37": "Kullanım koşulları",
+ "k31d1c0d1": "Bu kod ödeme değil, şu sitenin bağlantısı: ",
+ "k31d1c0d2": "Cüzdan bu kodu okuyamadı. Ödeme sayfasını açın: orada NoN Wallet ile ve başka cüzdanlarla ödeyebilirsiniz.",
+ "k31d1c0d3": "Ödeme sayfasını aç",
+ "k31d1c0d4": "Bu kodda ödeme adresi yok."
 }

@@ -52,6 +52,9 @@
   };
   let w, timer, expires, flow;
   const hex = size => Array.from(crypto.getRandomValues(new Uint8Array(size)), n => n.toString(16).padStart(2,'0')).join('');
+  /* The code on the screen is short (31.12.2026), the link for copying is the
+     whole one. Why: www/pay.html, «Код на экране»; audit/qr-codes.py checks it. */
+  const shortCode = o => 'https://wallet.tavarov.com/pay#pay=tavarov:pay?m='+o.m+'&net='+o.net+'&cur='+o.c+'&amt='+o.a+'&inv='+o.h+'&t='+o.t.toString(36);
   function track(step, id) {
     fetch('https://wallet.tavarov.com/api/link-event',{method:'POST',body:step+':'+id,
       credentials:'omit',referrerPolicy:'no-referrer',keepalive:true}).catch(()=>{});
@@ -205,7 +208,7 @@
     check(active);
     $('out').querySelector('h2').focus({preventScroll:true});
     try{
-      new QRCode($('qr'),{text:url,width:600,height:600,correctLevel:QRCode.CorrectLevel.M});
+      new QRCode($('qr'),{text:shortCode(invoice),width:600,height:600,correctLevel:QRCode.CorrectLevel.L});
     }catch{ $('qr').hidden=true; }
     if (innerWidth<=900) $('out').scrollIntoView({block:'start',behavior:'instant'});
   };

@@ -113,6 +113,36 @@ export function txUrl(net, tx){
        : net === 'solana' ? 'https://solscan.io/tx/' + t
        : net === 'aptos' ? 'https://explorer.aptoslabs.com/txn/' + t + '?network=mainnet' : 'https://bscscan.com/tx/' + t;
 }
+/* Код на картинке — короткий (31.12.2026), почему — в www/pay.html, «Код на
+   экране». Собираем из полной ссылки на счёт; не вышло — рисуем её саму. */
+function shortCode(o, base){
+  const twice = v => encodeURIComponent(String(v).replace(/[%&+]/g, c => encodeURIComponent(c)));
+  let u = base + '#pay=tavarov:pay?m=' + o.m + '&net=' + (o.net || 'bnb') + '&cur=' + o.c + '&amt=' + o.a + '&inv=' + o.h
+        + (o.t ? '&t=' + Number(o.t).toString(36) : '') + (o.api ? '&api=1' : '');
+  /* 268 знаков — сетка 57 клеток: её старые версии читают и с вытянутой руки, а 61 уже нет.
+     Важнее всего название продавца: не вошло — обрезаем после целого слова. Остальное — если есть место. */
+  for (const [k, v] of [['name', o.n], ['o', o.o], ['item', o.i]]){
+    try{
+      const full = String(v || '').replace(/\s+/g, ' ').trim(), left = 268 - u.length - k.length - 2;
+      let x = full;
+      if (k === 'name' && twice(full).length > left){
+        x = '';
+        for (const ch of full){ if (twice(x + ch + '\u2026').length > left) break; x += ch; }
+        const at = x.lastIndexOf(' ');
+        x = (at > x.length / 2 ? x.slice(0, at) : x).trim(); x = x.length > 1 ? x + '\u2026' : '';
+      }
+      if (x && twice(x).length <= left) u += '&' + k + '=' + twice(x);
+    } catch(e){}
+  }
+  return u;
+}
+export function codeOf(url){
+  try{
+    const [base, p] = String(url).split('#p='), raw = atob(p.split('&')[0].replace(/-/g, '+').replace(/_/g, '/'));
+    const o = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(raw, c => c.charCodeAt(0))));
+    return shortCode({ ...o, c: o.c || (o.net === 'solana' ? 'USDC' : 'USDT') }, base);
+  } catch(e){ return url; }
+}
 /* Кнопки «Оплатить в …»: открывают страницу оплаты прямо в браузере
    кошелька. На iPhone это самый короткий путь: нажал — и ты в кошельке,
    где страница сразу видит его и платит. Ссылки — по документации самих

@@ -1031,5 +1031,9 @@
  "k60c7679e": "Avisa que uma carteira foi criada ou uma transferência foi enviada. Sem endereços nem valores.",
  "k780ceb3e": "Na janela que abrir, escolha Google Drive. Assim a carteira pode ser restaurada em qualquer celular: basta este arquivo e a senha.",
  "k55139034": "Política de privacidade",
- "k0111de37": "Termos de uso"
+ "k0111de37": "Termos de uso",
+ "k31d1c0d1": "Este código não é um pagamento, e sim um link para o site ",
+ "k31d1c0d2": "A carteira não conseguiu ler este código. Abra a página de pagamento: lá você pode pagar com a NoN Wallet e com outras carteiras.",
+ "k31d1c0d3": "Abrir a página de pagamento",
+ "k31d1c0d4": "Este código não tem um endereço de pagamento."
 }

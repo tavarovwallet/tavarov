@@ -1031,5 +1031,9 @@
  "k60c7679e": "Nos avisa de que se creó una billetera o se envió una transferencia. Sin direcciones ni importes.",
  "k780ceb3e": "En la ventana que se abre, elige Google Drive. Así podrás restaurar la billetera en cualquier teléfono: solo necesitas este archivo y la contraseña.",
  "k55139034": "Política de privacidad",
- "k0111de37": "Términos de uso"
+ "k0111de37": "Términos de uso",
+ "k31d1c0d1": "Este código no es un pago, sino un enlace al sitio web ",
+ "k31d1c0d2": "La billetera no pudo leer este código. Abra la página de pago: allí puede pagar con NoN Wallet y con otras billeteras.",
+ "k31d1c0d3": "Abrir la página de pago",
+ "k31d1c0d4": "En este código no hay una dirección de pago."
 }

@@ -1031,5 +1031,9 @@
  "k60c7679e": "Tells us that a wallet was created or a transfer was sent. No addresses, no amounts.",
  "k780ceb3e": "In the window that opens, choose Google Drive. Then the wallet can be restored on any phone: all it takes is this file and the password.",
  "k55139034": "Privacy policy",
- "k0111de37": "Terms of use"
+ "k0111de37": "Terms of use",
+ "k31d1c0d1": "This code is not a payment, it is a link to the website ",
+ "k31d1c0d2": "The wallet could not read this code. Open the payment page: you can pay there from NoN Wallet and from other wallets.",
+ "k31d1c0d3": "Open the payment page",
+ "k31d1c0d4": "There is no payment address in this code."
 }

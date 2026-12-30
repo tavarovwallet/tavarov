@@ -1673,7 +1673,12 @@ function readInvoice(){
   const raw = payloadOf('p');
   if (!raw) return null;
   try{
-    const o = JSON.parse(b64urlDecode(raw));
+    return checkInvoice(JSON.parse(b64urlDecode(raw)));
+  } catch(e){ return null; }
+}
+/* Одни и те же проверки для полной ссылки и для короткого кода. */
+function checkInvoice(o){
+  try{
     /* Продавец: адрес сети типа Ethereum или, для счёта в Solana, адрес
        Solana. Чужое в поле — счёт не показываем. */
     if (isSolNet(o.net) ? !SOL.isAddress(o.m || '') : isAptNet(o.net) ? !aptAddr(o.m) : !/^0x[0-9a-fA-F]{40}$/.test(o.m || '')) return null;
@@ -1740,12 +1745,19 @@ let counter = null;
    этой страницы: w — способы оплаты (биты по списку выше), t — «действует до»
    (секунды, по основанию 36), name — магазин. Собирает till/www/core.js,
    counterLink. Разбираем так же, как приложение: строка раскодируется дважды. */
-function readCounterLine(){
+function lineFields(){
   if (location.hash.indexOf('#pay=') !== 0) return null;
   try{
     const line = decodeURIComponent(location.hash.slice(5)), o = {};
     if (!/^tavarov:pay\?/i.test(line)) return null;
     line.slice(line.indexOf('?') + 1).split('&').forEach(p => { const i = p.indexOf('='); if (i > 0) o[p.slice(0, i)] = decodeURIComponent(p.slice(i + 1).replace(/\+/g, ' ')); });
+    return o;
+  } catch(e){ return null; }
+}
+function readCounterLine(){
+  const o = lineFields();
+  if (!o) return null;
+  try{
     const mask = /^\d{1,3}$/.test(o.w || '') ? Number(o.w) : 0, first = K_ROUTES.find(r => r[0] === o.net && r[1] === o.cur);
     if (!mask || (mask >> K_ROUTES.length) || !first || !/^0x[0-9a-f]{40}$/i.test(o.m || '') || !/^0x[0-9a-f]{64}$/i.test(o.inv || '')) return null;
     if (!/^\d{1,9}\.\d\d$/.test(o.amt || '') || !(parseFloat(o.amt) > 0) || !/^[0-9a-z]{6,7}$/.test(o.t || '')) return null;
@@ -1753,6 +1765,19 @@ function readCounterLine(){
     if (!routes.includes(first)) return null;
     return { m: o.m, h: o.inv, o: o.inv.slice(28, 34).toUpperCase(), routes, first, a: o.amt, t: parseInt(o.t, 36), n: cleanName(o.name || '').slice(0, 64) };
   } catch(e){ return null; }
+}
+/* Короткий код обычного счёта (shortCode ниже): та же строка без w — сеть и
+   монета в ней одни. Поверх полей сканера ещё o — номер заказа, api — счёт
+   выставлен магазином через сервер. */
+let fromCode = false;
+function readInvoiceLine(){
+  const o = lineFields();
+  if (!o || o.w !== undefined) return null;
+  const text = (v, n) => cleanName(v || '').slice(0, n) || undefined;
+  const got = checkInvoice({ m: o.m, a: o.amt, c: o.cur, h: o.inv, net: o.net, o: text(o.o, 64), n: text(o.name, 64), i: text(o.item, 120),
+                             t: /^[0-9a-z]{6,7}$/.test(o.t || '') ? parseInt(o.t, 36) : undefined, api: o.api === '1' ? 1 : undefined });
+  fromCode = !!got;
+  return got;
 }
 const cleanName = s => s.replace(/[\u0000-\u001F\u007F-\u009F\u2028\u2029\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '');
 /* Прежний короткий код, #k=…: его рисует касса, которая ещё не обновилась. */
@@ -1820,7 +1845,7 @@ function fail(text){
   if (text) $('errText').textContent = text;
 }
 
-inv = readInvoice();
+inv = readInvoice() || readInvoiceLine();
 // Only links issued by the storefront carry a separate random analytics token.
 function linkSignal(step) {
   if (!inv || typeof inv.flow !== 'string' || !/^[a-f0-9]{32}$/.test(inv.flow)) return;
@@ -2313,7 +2338,7 @@ function render(){
      (renderSolWallets). Сама оплата та же: одна операция, 99% продавцу,
      1% кошельку развития, с меткой счёта. NoN Wallet такую ссылку
      читает (payLinkFromUrl, сеть solana). */
-  let qrText = qrPaymentUrl();
+  const qrText = qrPaymentUrl();
   renderSolWallets();
   renderAptWallets();
   /* Запасной адрес кошелька: он берётся из самого счёта, а сюда попадают
@@ -2324,7 +2349,6 @@ function render(){
   $('openWallet').href = walletUrl;
   const webOnly = WEB_ONLY_NETS.includes(inv.net);
   if (webOnly){
-    qrText = paymentUrl();
     $('qrHint').classList.add('hidden');
     const webWallet = WEB_WALLET_NETS.includes(inv.net) && FRESH_WALLET_ORIGINS.includes(inv.w || 'https://wallet.tavarov.com');
     if (!webWallet){
@@ -2356,7 +2380,7 @@ function render(){
   try{
     $('qr').innerHTML = '';        // в режиме кассы сюда можно прийти не с пустого места
     new QRCode($('qr'), { text: qrText, width: 230, height: 230,
-                          correctLevel: QRCode.CorrectLevel.M });
+                          correctLevel: QRCode.CorrectLevel.L });
   } catch(e){
     try{ new QRCode($('qr'), { text: qrText, width: 230, height: 230,
                                correctLevel: QRCode.CorrectLevel.L }); }
@@ -2742,11 +2766,40 @@ const IS_PHONE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
 function b64urlEncode(str){
   return btoa(unescape(encodeURIComponent(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
+/* ---------- Код на экране ----------
+   До 31.12.2026 в картинке была вся ссылка на счёт: 350–440 знаков, сетка до
+   81 клетки, и сканер NoN Wallet брал её через раз. Теперь в ней только то, что
+   нужно для оплаты, — та же строка, что рисует касса: её понимает NoN Wallet
+   начиная с 1.1.0, а камера телефона открывает по ней эту же страницу
+   (readInvoiceLine). Возврат в магазин остаётся в полной ссылке: он нужен там,
+   откуда пришёл покупатель, а не на втором экране.
+   Такой же сборщик стоит в www/invoice.html, www/index.html, site/instant.js и
+   functions/api/_tg.js. Все места, где мы рисуем код, проверяет
+   audit/qr-codes.py: читает ли их самая старая версия приложения. */
+function shortCode(o, base){
+  const twice = v => encodeURIComponent(String(v).replace(/[%&+]/g, c => encodeURIComponent(c)));
+  let u = base + '#pay=tavarov:pay?m=' + o.m + '&net=' + (o.net || 'bnb') + '&cur=' + o.c + '&amt=' + o.a + '&inv=' + o.h
+        + (o.t ? '&t=' + Number(o.t).toString(36) : '') + (o.api ? '&api=1' : '');
+  /* 268 знаков — сетка 57 клеток: её старые версии читают и с вытянутой руки, а 61 уже нет.
+     Важнее всего название продавца: не вошло — обрезаем после целого слова. Остальное — если есть место. */
+  for (const [k, v] of [['name', o.n], ['o', o.o], ['item', o.i]]){
+    try{
+      const full = String(v || '').replace(/\s+/g, ' ').trim(), left = 268 - u.length - k.length - 2;
+      let x = full;
+      if (k === 'name' && twice(full).length > left){
+        x = '';
+        for (const ch of full){ if (twice(x + ch + '\u2026').length > left) break; x += ch; }
+        const at = x.lastIndexOf(' ');
+        x = (at > x.length / 2 ? x.slice(0, at) : x).trim(); x = x.length > 1 ? x + '\u2026' : '';
+      }
+      if (x && twice(x).length <= left) u += '&' + k + '=' + twice(x);
+    } catch(e){}
+  }
+  return u;
+}
 function qrPaymentUrl(){
-  let url = paymentUrl();
-  if (url.length > 420){ const keep = inv.i; inv.i = ''; url = paymentUrl(); inv.i = keep; }
-  if (url.length > 420){ const ki = inv.i, kn = inv.n; inv.i = ''; inv.n = ''; url = paymentUrl(); inv.i = ki; inv.n = kn; }
-  return url;
+  if (inv.ft || (inv.w && inv.w !== 'https://wallet.tavarov.com')) return paymentUrl();
+  return shortCode({ ...inv, c: inv.c || (isSolNet(inv.net) ? 'USDC' : 'USDT') }, location.origin + '/pay');
 }
 function paymentUrl(){
   const o = { m: inv.m, a: inv.a, c: inv.c || (isSolNet(inv.net) ? 'USDC' : 'USDT'), h: inv.h, net: inv.net || 'bnb' };
@@ -3364,7 +3417,7 @@ window.addEventListener('hashchange', () => location.reload());
 if (inv) {
   render();
   watch();
-  if (AUTO_PICK && !isAptNet(inv.net)) setTimeout(openWalletSheet, 350);
+  if ((AUTO_PICK || fromCode) && !isAptNet(inv.net)) setTimeout(openWalletSheet, 350);
 } else if (till) {
   startTill();
 } else if (counter) {

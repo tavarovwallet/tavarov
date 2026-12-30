@@ -133,7 +133,7 @@ const bytesHex = b => [...b].map(x => x.toString(16).padStart(2, '0')).join('');
      name, the shop.
    The payment page stops taking a payment fifteen minutes after the code was
    drawn; a waiting till draws a fresh one long before that. */
-const LINK_TTL = 900, LINK_MAX = 321;           // 321 characters: a grid of 61 dots
+const LINK_TTL = 900, LINK_MAX = 268;           // a grid of 57 dots: at arm's length the app on people's phones reads 57, not 61
 /* The reader decodes the line twice, so the signs that would break it go in twice. */
 const forLink = s => encodeURIComponent(s.replace(/[%&+]/g, c => encodeURIComponent(c)));
 /* A name that does not fit is cut after a whole word, with dots. */

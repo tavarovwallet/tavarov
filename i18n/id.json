@@ -1031,5 +1031,9 @@
  "k60c7679e": "Memberi tahu kami bahwa dompet dibuat atau transfer dikirim. Tanpa alamat dan jumlah.",
  "k780ceb3e": "Di jendela yang terbuka, pilih Google Drive. Dengan begitu dompet bisa dipulihkan di ponsel mana pun: cukup file ini dan kata sandinya.",
  "k55139034": "Kebijakan privasi",
- "k0111de37": "Ketentuan penggunaan"
+ "k0111de37": "Ketentuan penggunaan",
+ "k31d1c0d1": "Kode ini bukan pembayaran, melainkan tautan ke situs ",
+ "k31d1c0d2": "Dompet tidak bisa membaca kode ini. Buka halaman pembayaran: di sana Anda bisa membayar dengan NoN Wallet dan dompet lain.",
+ "k31d1c0d3": "Buka halaman pembayaran",
+ "k31d1c0d4": "Tidak ada alamat pembayaran di kode ini."
 }

@@ -56,7 +56,7 @@ const inOldApp = require('./released-scanner.cjs');
 for (const [routes, cents, name] of [[['bnb:USDT'], 1n, ''], [C.ROUTES, 99999999999n, 'Кофейня на углу и ещё гораздо длиннее'], [['base:USDC', 'xlayer:USDT'], 586n, 'Corner Coffee'],
   [['eth:USDC'], 128n, '☕️ Café'], [['bnb:USDT'], 5n, 'A & B = 100% + C # 5?'], [['bnb:USDC'], 700n, 'Қаҳвахонаи кунҷ'], [['bnb:USDT'], 9n, '%41%zz&m=0x1&amt=9']]){
   const first = routes.at(-1), id = C.newId(), t = 1798600000, url = C.counterLink({ to: TO, id, t, routes, first, cents, name }), [net, cur] = first.split(':'), amt = C.centsStr(cents);
-  ok(url.length <= 321 && /^[\x21-\x7e]+$/.test(url), url.length + ' ' + url);
+  ok(url.length <= 268 && /^[\x21-\x7e]+$/.test(url), url.length + ' ' + url);
   const p = onPage(url), shown = p.n; ok(name.startsWith(shown.replace(/\u2026$/, '')) && (shown === name || shown.endsWith('\u2026')) && (name === '') === (shown === ''), shown);
   eq({ ...p, routes: p.routes.map(String), first: String(p.first) }, { m: TO.toLowerCase(), h: id, o: id.slice(28, 34).toUpperCase(), routes: C.ROUTES.filter(r => routes.includes(r)).map(r => r.replace(':', ',')), first: net + ',' + cur, a: amt, t, n: shown }, 'the payment page');
   const same = { to: '', net, m: TO.toLowerCase(), cur, amt, item: '', name: shown, inv: id, structured: true };

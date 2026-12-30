@@ -19,7 +19,7 @@
    всё): tg:u:<чат> — кошелёк, название и последние счета продавца; сам
    счёт — обычная запись API v1 (v1:inv:<номер>) с полем tg. Итого две
    записи на счёт. Чтение /start, /help, /list — без записей. */
-import { tgCall, tgUpload, hasBot, hookSecret, linkSig, sha256hex, langOf, txt, esc, money, appButtons, TG_HOOK_URL, walletButtons, netName, TG_NET_NAMES } from '../_tg.js';
+import { tgCall, tgUpload, hasBot, hookSecret, linkSig, sha256hex, langOf, txt, esc, money, appButtons, TG_HOOK_URL, walletButtons, codeOf, netName, TG_NET_NAMES } from '../_tg.js';
 import { SOL } from '../_sol.js';
 import { qrPng } from '../_qr.js';
 import { createTgInvoice, readTgInvoice, checkTgInvoice, checksumAddress, tgPayUrl, tgAptOn, partnerInfo, TG_TTL } from '../v1/[[path]].js';
@@ -230,7 +230,7 @@ async function makeInvoice(env, chat, u, p, L, lang){
   /* Счёт — картинкой с QR-кодом: у прилавка продавец просто показывает
      экран. Не вышло с картинкой — тот же счёт текстом. */
   try{
-    const png = await qrPng(url, 8, 4);
+    const png = await qrPng(codeOf(url), 8, 4);
     const r = await tgUpload(env, 'sendPhoto', { chat_id: chat, caption: text + '\n\n' + L.qrCaption, parse_mode: 'HTML',
       reply_markup: kb }, 'photo', png, 'invoice-qr.png');
     if (r.ok) return r;

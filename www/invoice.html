@@ -1439,6 +1439,29 @@ function fail(text){
 function payUrl(){
   return location.origin + '/pay.html#p=' + b64url(JSON.stringify(inv));
 }
+/* Код на экране — короткий (31.12.2026), почему — в www/pay.html, «Код на
+   экране». Кнопка «Скопировать» по-прежнему отдаёт полную ссылку. */
+function shortCode(o, base){
+  const twice = v => encodeURIComponent(String(v).replace(/[%&+]/g, c => encodeURIComponent(c)));
+  let u = base + '#pay=tavarov:pay?m=' + o.m + '&net=' + (o.net || 'bnb') + '&cur=' + o.c + '&amt=' + o.a + '&inv=' + o.h
+        + (o.t ? '&t=' + Number(o.t).toString(36) : '') + (o.api ? '&api=1' : '');
+  /* 268 знаков — сетка 57 клеток: её старые версии читают и с вытянутой руки, а 61 уже нет.
+     Важнее всего название продавца: не вошло — обрезаем после целого слова. Остальное — если есть место. */
+  for (const [k, v] of [['name', o.n], ['o', o.o], ['item', o.i]]){
+    try{
+      const full = String(v || '').replace(/\s+/g, ' ').trim(), left = 268 - u.length - k.length - 2;
+      let x = full;
+      if (k === 'name' && twice(full).length > left){
+        x = '';
+        for (const ch of full){ if (twice(x + ch + '\u2026').length > left) break; x += ch; }
+        const at = x.lastIndexOf(' ');
+        x = (at > x.length / 2 ? x.slice(0, at) : x).trim(); x = x.length > 1 ? x + '\u2026' : '';
+      }
+      if (x && twice(x).length <= left) u += '&' + k + '=' + twice(x);
+    } catch(e){}
+  }
+  return u;
+}
 
 /* Сумма целым числом мельчайших долей. Строкой, без чисел с плавающей
    точкой: 0.1 + 0.2 в них не равно 0.3, а речь о чужих деньгах. */
@@ -1497,7 +1520,7 @@ function qrText(){
     const u = walletUrl();
     if (u) return u;
   }
-  return payUrl();
+  return shortCode({ ...inv, c: inv.c || (isSol(inv.net) ? 'USDC' : 'USDT') }, location.origin + '/pay');
 }
 
 /* QR_KIND_KEY объявлен выше: его читают раньше этой строки (выбор вида кода при запуске). */
@@ -1518,7 +1541,7 @@ function drawQr(){
   const holder = $('qrBox');
   holder.innerHTML = '';
   let drawn = false;
-  for (const lvl of [QRCode.CorrectLevel.M, QRCode.CorrectLevel.L]){
+  for (const lvl of кошелёк ? [QRCode.CorrectLevel.M, QRCode.CorrectLevel.L] : [QRCode.CorrectLevel.L]){
     try{
       new QRCode(holder, { text: qrText(), width: 240, height: 240,
                            colorDark:'#1C1330', colorLight:'#ffffff', correctLevel: lvl });
