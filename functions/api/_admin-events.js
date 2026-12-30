@@ -84,3 +84,17 @@ export async function salesOf(env, net, address, offset, limit) {
     more: found.length > limit
   };
 }
+
+/* 31.12.2026: the same for every network at once and for a stretch of time,
+   for the shop dashboard (till.tavarov.com/shop). */
+export async function salesBetween(env, address, since, until, offset, limit) {
+  if (!env.ADMIN_STATS || !env.ADMIN_STATS_SALT) return { list: [], more: false };
+  const rows = await env.ADMIN_STATS.prepare(
+    "SELECT id, occurred FROM admin_events WHERE kind = 'paid_chain' AND merchant = ? AND occurred >= ? AND occurred < ? ORDER BY occurred DESC, id DESC LIMIT ? OFFSET ?"
+  ).bind(await merchantId(env, address), since, until, limit + 1, offset).all();
+  const found = rows.results || [];
+  return {
+    list: found.slice(0, limit).map(r => { const [, net, tx] = r.id.split(':'); return { net, tx, at: r.occurred }; }),
+    more: found.length > limit
+  };
+}

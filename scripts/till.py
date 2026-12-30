@@ -25,6 +25,7 @@ now = re.search(r"const CACHE = '([^']+)'", sw)[1]
 core = (W / 'core.js').read_text(encoding='utf-8')
 asked = {u for u in re.findall(r"https://[a-z0-9.-]+", core[core.index('const NETS'):core.index('const BIG')]) if not re.search(r'bscscan|etherscan|basescan|web3\.okx', u)}
 asked |= set(re.findall(r"https://[a-z0-9.-]+", core[core.index('const RATE_SOURCES'):core.index('async function fetchRates')]))
+asked.add(re.search(r"const SITE = '([^']+)'", core)[1])          # only the shop dashboard asks it: which transactions to read
 allowed = set(re.findall(r"https://[a-z0-9.-]+", re.search(r'connect-src ([^;]+);', (W / '_headers').read_text())[1]))
 if asked != allowed: sys.exit('_headers: missing %s, needless %s' % (sorted(asked - allowed), sorted(allowed - asked)))
 if now != want:

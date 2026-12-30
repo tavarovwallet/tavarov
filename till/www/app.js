@@ -3,15 +3,16 @@
    the chain live in core.js, the words in words.js. */
 'use strict';
 (() => {
-const C = Core, $ = id => document.getElementById(id);
+const C = Core, $ = id => document.getElementById(id), TITLE = document.title, customer = location.hash === '#customer';
 const K = { cfg:'tavarov.pay.cfg.v1', book:'tavarov.pay.history.v1', open:'tavarov.pay.open.v1', lang:'tavarov.pay.lang.v1',
-            left:'tavarov.pay.left.v1', rates:'tavarov.pay.rates.v1', tries:'tavarov.pay.pintries.v1', was:'tavarov.pay.address.v1' };
+            left:'tavarov.pay.left.v1', rates:'tavarov.pay.rates.v1', tries:'tavarov.pay.pintries.v1', was:'tavarov.pay.address.v1', view:'tavarov.pay.shop.v1', read:'tavarov.pay.read.v1' };
 /* Prices can be typed in any of these. The rouble and the lira are not here on
    purpose: in Russia and in Turkey goods may not be paid for in crypto. */
 const MONEY = ('EUR GBP AED AMD ARS AUD AZN BGN BHD BOB BRL CAD CHF CLP COP CRC CZK DKK DOP GEL GHS GTQ HKD HNL HUF IDR ILS INR ISK JPY KES KGS KHR ' +
   'KRW KZT LKR MDL MNT MXN MYR NGN NOK NZD OMR PAB PEN PHP PKR PLN PYG RON RSD SAR SEK SGD THB TJS TWD TZS UAH UGX UYU UZS VND XAF XOF ZAR ZMW').split(' ');
 const FIRST_ROUTES = ['bnb:USDT', 'bnb:USDC', 'base:USDC'];
 const HOUR = 3600e3, MAX_CENTS = 999999999n;
+const HOME = /^(till\.tavarov\.com|localhost)$|\.pages\.dev$/.test(location.hostname);
 
 /* ---------- storage (never throws) ---------- */
 const store = {
@@ -110,20 +111,24 @@ function bill(){
 
 /* ---------- frame ---------- */
 function show(name){
-  if (screen === 'set' && name !== 'set') unlocked = false;
+  if (['set', 'shop'].includes(screen) && !['set', 'shop'].includes(name)) unlocked = false;
   screen = name; closeSheet(); paint(); window.scrollTo(0, 0);
+  if (HOME && !customer) history.replaceState(null, '', ['shop', 'look'].includes(name) ? '/shop' : '/');
+  if (name === 'shop') loadAll();
 }
 function paint(){
   const state = screen === 'wait' && sale ? (sale.seen ? 'seen' : 'wait') : screen;
   document.body.dataset.screen = state;
   document.documentElement.lang = lang;
   document.documentElement.dataset.look = (conf() && conf().look) || (cfg && cfg.look) || 'auto';
-  const inside = !['s1', 's2'].includes(screen);
+  const inside = !['s1', 's2', 'look'].includes(screen) && !!conf(), sells = inside && !['wait', 'shop'].includes(screen);
+  document.title = ['shop', 'look'].includes(screen) ? T('shopTitle') + ' · Tavarov Pay' : TITLE;
   $('top').replaceChildren(...[
-    h('button', { class:'brand', onclick: () => { if (['day', 'set', 'paid'].includes(screen)) toTill(); } }, h('img', { src:'mark.svg', alt:'', width:32, height:32 }), h('b', {}, (inside && conf().shop) || 'Tavarov Pay')),
+    h('button', { class:'brand', onclick: () => { if (conf() && ['day', 'set', 'paid', 'shop'].includes(screen)) toTill(); } }, h('img', { src:'mark.svg', alt:'', width:32, height:32 }), h('b', {}, (inside && conf().shop) || 'Tavarov Pay')),
     !inside && langPick(),
-    inside && screen !== 'wait' && h('button', { class:'chip', 'aria-label':T('today') + ' ' + dayTotal(), onclick: () => { shift = 0; show('day'); } }, h('span', {}, T('today'), ' '), h('b', {}, dayTotal())),
-    inside && screen !== 'wait' && !demo && h('button', { class:'round', 'aria-label':T('settings'), onclick:openSettings }, icon('gear'))
+    ['shop', 'look'].includes(screen) && h('button', { class:'chip', onclick:toCounter }, T('atTill')),
+    sells && h('button', { class:'chip', 'aria-label':T('today') + ' ' + dayTotal(), onclick: () => { shift = 0; show('day'); } }, h('span', {}, T('today'), ' '), h('b', {}, dayTotal())),
+    sells && !demo && h('button', { class:'round', 'aria-label':T('settings'), onclick:openSettings }, icon('gear'))
   ].filter(Boolean));
   $('bars').replaceChildren(...[
     demo && h('div', { class:'bar demo' }, h('span', {}, T('trainingOn')), screen !== 'wait' && h('button', { onclick:endDemo }, T('finish'))),
@@ -132,7 +137,7 @@ function paint(){
     !demo && inside && screen === 'till' && cfg.changed && Date.now() - cfg.changed < 72 * HOUR && h('div', { class:'bar' }, h('span', {}, T('addrChanged', { t:dayTime(cfg.changed), a:cfg.address.slice(-6) }))),
     !demo && movedName && screen === 'till' && h('div', { class:'bar bad' }, T('nameMoved', { n:cfg.name }))
   ].filter(Boolean));
-  $('view').replaceChildren(...[].concat(({ s1:viewFirst, s2:viewShop, till:viewTill, wait:viewWait, paid:viewPaid, day:viewDay, set:viewSettings })[screen]()));
+  $('view').replaceChildren(...[].concat(({ s1:viewFirst, s2:viewShop, till:viewTill, wait:viewWait, paid:viewPaid, day:viewDay, set:viewSettings, look:viewLook, shop:viewAll })[screen]()));
   if (screen === 'till') paintAmount();
   tell();
 }
@@ -148,6 +153,7 @@ function sheet(...kids){ closeSheet(); sheetEl = h('dialog', { class:'sheet' }, 
 function closeSheet(){ if (sheetEl){ const s = sheetEl; sheetEl = null; s.close(); s.remove(); } }
 const copy = async text => { try { await navigator.clipboard.writeText(text); toast(T('copied')); } catch (e) { toast(text); } };
 const toTill = () => { show('till'); };
+const toCounter = () => { show(conf() ? 'till' : 's1'); };
 
 /* ---------- 1. Where the money goes ---------- */
 let found = null, seq = 0, typing = null;
@@ -156,7 +162,7 @@ function viewFirst(){
   const status = h('p', { class:'hint', 'aria-live':'polite' }), box = h('div', { hidden:true }), addr = h('p', { class:'address' }), warn = h('p', { class:'warn', hidden:true }, T('s1Contract'));
   const own = h('input', { type:'checkbox', onchange: () => { go.disabled = !(found && own.checked); } });
   const go = h('button', { class:'big', type:'submit', disabled:true }, T(cfg ? 'done' : 'next'));
-  const input = h('input', { type:'text', class:'field', placeholder:T('s1Ph'), 'aria-label':T('s1Ph'), autocomplete:'off', autocapitalize:'off', spellcheck:'false',
+  const input = h('input', { type:'text', class:'field', placeholder:T('s1Ph'), 'aria-label':T('s1Ph'), autocomplete:'off', autocapitalize:'off', spellcheck:'false', value: cfg ? '' : store.json(K.view, '') || '',
     oninput: () => { found = null; own.checked = false; go.disabled = true; box.hidden = true; status.textContent = ''; clearTimeout(typing); typing = setTimeout(check, 500); } });
   async function check(){
     const raw = input.value.trim(), mine = ++seq; found = null; box.hidden = true; status.className = 'hint';
@@ -178,6 +184,7 @@ function viewFirst(){
     addr.replaceChildren(name ? h('b', {}, name + ' ') : '', h('span', {}, address.slice(0, 6)), address.slice(6, -6), h('span', {}, address.slice(-6)));
     C.isContract(C.NETS.bnb, address).then(is => { if (mine === seq) warn.hidden = !is; }).catch(() => {});
   }
+  if (input.value) setTimeout(check, 0);
   box.append(h('p', { class:'label' }, T('s1Found')), addr, warn, h('label', { class:'tick' }, own, h('span', {}, T('s1Own'))));
   return h('form', { class:'narrow', onsubmit: e => { e.preventDefault(); if (!found || !own.checked){ clearTimeout(typing); check(); return; }
       /* The last address is remembered past a reset: whoever changes it, the
@@ -394,7 +401,7 @@ function chime(){
 function dayOf(n){ const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - n); return d; }
 function salesOf(n){ const d = dayOf(n).toDateString(); return (demo ? demoBook : book()).filter(r => new Date(r.at).toDateString() === d); }
 const label = r => r.items ? r.items.filter(i => i.n !== '+').map(i => i.n + (i.q > 1 ? ' ×' + i.q : '')).join(', ') : r.item || '';
-function saleList(list){ return h('ul', { class:'list' }, list.map(r => h('li', {}, h('button', { onclick: () => viewSale(r) }, h('span', {}, clock(r.at), r.late ? ' · ' + T('late') : '', label(r) ? h('small', {}, label(r)) : ''), h('b', {}, r.price ? money(r.price.a, r.price.c) : usd(r.amount, r.cur), r.price ? h('small', {}, usd(r.amount, r.cur)) : ''))))); }
+function saleList(list, under = label){ return h('ul', { class:'list' }, list.map(r => h('li', {}, h('button', { onclick: () => viewSale(r) }, h('span', {}, clock(r.at), r.late ? ' · ' + T('late') : '', under(r) ? h('small', {}, under(r)) : ''), h('b', {}, r.price ? money(r.price.a, r.price.c) : usd(r.amount, r.cur), r.price ? h('small', {}, usd(r.amount, r.cur)) : ''))))); }
 function viewDay(){
   const list = salesOf(shift), t = C.totals(list), d = dayOf(shift), sum = t.sum.map(x => usd(x[1], x[0]));
   return h('section', { class:'wide' },
@@ -406,30 +413,33 @@ function viewDay(){
     list.length ? saleList(list) : h('p', { class:'hint center' }, T('noSales')),
     h('div', { class:'acts' }, list.length ? h('button', { class:'ghost', onclick: () => printDay(d, t) }, T('printDay')) : null,
       demo ? null : h('button', { class:'ghost', onclick: () => download(d) }, T('table') + ' · ' + d.toLocaleDateString(LOCALE[lang], { month:'long' })),
+      h('button', { class:'ghost', onclick:openShop }, T('allPays')),
       h('button', { class:'big', onclick:toTill }, T('back'))));
 }
-function download(d){
-  const list = book().filter(r => { const x = new Date(r.at); return x.getMonth() === d.getMonth() && x.getFullYear() === d.getFullYear(); }).reverse();
-  const a = h('a', { href: URL.createObjectURL(new Blob([C.csv(list, T('csv').split('|'))], { type:'text/csv;charset=utf-8' })), download: `tavarov-pay-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}.csv` });
+function download(d){ tableFile(book().filter(r => { const x = new Date(r.at); return x.getMonth() === d.getMonth() && x.getFullYear() === d.getFullYear(); }), stamp(d).slice(0, 7)); }
+const stamp = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function tableFile(list, name){
+  const a = h('a', { href: URL.createObjectURL(new Blob([C.csv(list.slice().reverse(), T('csv').split('|'))], { type:'text/csv;charset=utf-8' })), download: `tavarov-pay-${name}.csv` });
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
 const pair = (k, ...v) => h('div', { class:'pair' }, h('span', {}, k), h('b', {}, ...v));
 function viewSale(r){
-  const net = C.NETS[r.net] || {}, url = r.tx ? net.explorer + '/tx/' + r.tx : null;
+  const net = C.NETS[r.net] || {}, url = r.tx ? net.explorer + '/tx/' + r.tx : null, given = h('div', { hidden:true });
+  if (!demo && r.via !== 'transfer' && net.pay && /^0x[0-9a-f]{64}$/i.test(r.id || '')) C.givenBack(r).then(x => { if (x){ given.append(pair(T('refunded'), usd(x, r.cur))); given.hidden = false; } }).catch(() => {});
   const back = h('div', { hidden:true }, h('p', { class:'hint' }, T('refundHow', { a:usd(r.amount, r.cur), n:net.name })), h('p', { class:'address' }, r.from || ''), h('button', { class:'ghost', onclick: () => copy(r.from) }, T('copy')));
   sheet(h('h2', {}, T('sale', { n:r.no || '' })), h('div', { class:'figure', 'data-long':'2' }, r.price ? money(r.price.a, r.price.c) : usd(r.amount, r.cur)),
     label(r) ? h('p', { class:'hint' }, label(r)) : null,
     pair(T('when'), dayTime(r.at)), r.price ? pair(T('toPay'), usd(r.amount, r.cur)) : null, pair(T('received'), usd(r.received, r.cur)), pair(T('fee'), usd(r.fee, r.cur)), pair(T('network'), net.name || r.net), r.from ? pair(T('from'), tail(r.from)) : null,
-    url ? h('p', {}, h('a', { href:url, target:'_blank', rel:'noopener' }, T('explorer'))) : null,
+    given, url ? h('p', {}, h('a', { href:url, target:'_blank', rel:'noopener' }, T('explorer'))) : null,
     h('div', { class:'acts' }, h('button', { class:'ghost', onclick: () => printReceipt(r) }, T('receipt')), r.from && !demo ? h('button', { class:'ghost', onclick: e => { back.hidden = !back.hidden; e.target.setAttribute('aria-expanded', String(!back.hidden)); } }, T('refund')) : null), back,
     h('button', { class:'big', onclick:closeSheet }, T('close')));
 }
 
 /* ---------- paper ---------- */
-function paper(kids){ const p = $('paper'); p.dataset.mm = conf().paper || '80'; p.replaceChildren(...kids.flat(3).filter(Boolean)); requestAnimationFrame(() => window.print()); }
+function paper(kids){ const p = $('paper'); p.dataset.mm = (conf() || {}).paper || '80'; p.replaceChildren(...kids.flat(3).filter(Boolean)); requestAnimationFrame(() => window.print()); }
 const line = (a, b, strong) => h('div', { class:'ln' + (strong ? ' strong' : '') }, h('span', {}, a), h('span', {}, b));
 function printReceipt(r){
-  const c = conf(), net = C.NETS[r.net] || {};
+  const c = conf() || {}, net = C.NETS[r.net] || {};
   paper([h('h3', {}, c.shop || 'Tavarov Pay'), h('p', {}, T('rcNo', { n:r.no || '' }), ' · ', dayTime(r.at)), h('hr'),
     (r.items || []).map(i => line((i.n === '+' ? '' : i.n) + (i.q > 1 ? ' ×' + i.q : ''), money(C.centsStr(C.cents(i.p) * BigInt(i.q)), r.price && r.price.c))), r.items ? h('hr') : null,
     r.price ? line(T('total'), money(r.price.a, r.price.c), true) : null, line(T('paid'), usd(r.amount, r.cur), !r.price), r.price ? line(T('rate'), '1 $ = ' + num(r.price.r, 2, 4) + ' ' + r.price.c) : null, line(T('network'), net.name || r.net),
@@ -442,14 +452,15 @@ function printDay(d, t){
 }
 
 /* ---------- 7. Settings ---------- */
-function openSettings(){
-  if (!cfg.pin || unlocked){ show('set'); return; }
+const openSettings = () => gate(() => show('set'));
+function gate(then){
+  if (demo || !cfg || !cfg.pin || unlocked){ then(); return; }
   const inp = pinField(), err = h('p', { class:'hint bad', 'aria-live':'polite' });
   inp.setAttribute('autocomplete', 'off');
   sheet(h('form', { onsubmit: async e => { e.preventDefault();
       const tr = store.json(K.tries, { n:0, t:0 }), wait = Math.ceil((tr.t - Date.now()) / 1000);
       if (wait > 0){ err.textContent = T('pinWait', { s:wait }); return; }
-      if (await C.pinHash(inp.value, cfg.pin.s) === cfg.pin.h){ store.del(K.tries); unlocked = true; show('set'); return; }
+      if (await C.pinHash(inp.value, cfg.pin.s) === cfg.pin.h){ store.del(K.tries); unlocked = true; then(); return; }
       const n = tr.n + 1; store.set(K.tries, JSON.stringify({ n, t: n % 5 ? 0 : Date.now() + Math.min(3600, 30 * 2 ** (n / 5 - 1)) * 1000 }));
       err.textContent = T('pinBad'); inp.value = ''; inp.focus(); } },
     h('h2', {}, T('pinAsk')), inp, err, h('button', { class:'big', type:'submit' }, T('ok')),
@@ -510,13 +521,107 @@ async function setWay(r, box){
   cfg.routes = now; save(); paint();
 }
 
+/* ---------- 8. The shop dashboard ----------
+   The list above knows only what this device has sold. Here is every payment
+   to the shop's address: from any till, by a link, from the website. No key,
+   no sign-in: the address is enough, because there is nothing here but reading. */
+let span = 'month', back = 0, turn = 0, allT = null, all = { key:'', rows:[], state:'' };
+const who = () => demo ? demoCfg.address : cfg ? cfg.address : C.checkAddress(store.json(K.view, '') || '') || null;
+function openShop(){ gate(() => show(who() ? 'shop' : 'look')); }
+function viewLook(){
+  const err = h('p', { class:'hint bad', 'aria-live':'polite' });
+  const input = h('input', { type:'text', class:'field', placeholder:T('s1Ph'), 'aria-label':T('s1Ph'), autocomplete:'off', autocapitalize:'off', spellcheck:'false', oninput: () => { err.textContent = ''; } });
+  const go = h('button', { class:'big', type:'submit' }, T('shopShow'));
+  return h('form', { class:'narrow', onsubmit: async e => { e.preventDefault();
+      const raw = input.value.trim(); let a = C.checkAddress(raw); err.textContent = '';
+      if (!raw){ input.focus(); return; }
+      if (a === false){ err.textContent = T('errTypo'); return; }
+      if (!a){
+        if (/^0x[0-9a-f]{50,64}$/i.test(raw) || /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(raw)){ err.textContent = T('errChain'); return; }
+        const name = raw.toLowerCase().replace(/^@+/, ''); if (!C.NAME_RE.test(name)){ err.textContent = T('errFormat'); return; }
+        go.disabled = true;
+        try { a = await C.resolveName(name); if (!a) err.textContent = T('errNoName', { n:name }); } catch (x) { err.textContent = T('errNet'); }
+        go.disabled = false; if (!a) return;
+      }
+      store.set(K.view, JSON.stringify(a)); back = 0; show('shop'); } },
+    h('h1', {}, T('shopTitle')), h('p', { class:'lead' }, T('shopLead')), input, err, go,
+    h('button', { type:'button', class:'ghost', onclick: () => { startDemo(); show('shop'); } }, T('shopEx')), h('p', { class:'hint center' }, T('shopSafe')));
+}
+/* The day or the month on the screen, by this device's clock. */
+function range(){
+  const a = new Date(); a.setHours(0, 0, 0, 0);
+  if (span === 'month') a.setMonth(a.getMonth() - back, 1); else a.setDate(a.getDate() - back);
+  const b = new Date(a); if (span === 'month') b.setMonth(b.getMonth() + 1); else b.setDate(b.getDate() + 1);
+  return [a, b];
+}
+async function loadAll(){
+  clearTimeout(allT);
+  const to = who(), [a, b] = range(), key = [to, span, +a].join(), mine = ++turn, here = () => mine === turn && screen === 'shop';
+  if (!to) return;
+  if (all.key !== key){ all = { key, rows:[], state:'load' }; paint(); }
+  const done = (rows, state) => { if (!here()) return; const same = JSON.stringify([rows, state]) === JSON.stringify([all.rows, all.state]); all = { key, rows, state }; if (!same) paint(); };
+  if (demo){ done(sample(a, b), 'ok'); return; }
+  try {
+    const seen = new Map(); let more = true;
+    for (let i = 0; more && i < 10; i++){ const p = await C.payments(to, +a, +b, i * 100); if (!here()) return; p.list.forEach(x => seen.set(x.tx, x)); more = p.more; }
+    /* A transaction never changes, so it is read once and kept. */
+    const kept = store.json(K.read, {}), own = new Map(book().map(r => [String(r.id).toLowerCase(), r])), at = x => x.tx + to.slice(2, 10).toLowerCase();
+    const rows = () => [...seen.values()].flatMap(x => (kept[at(x)] || []).map(([id, cur, amount, received, fee, from]) => {
+      const mine = own.get(id), r = { id, net:x.net, tx:x.tx, cur, amount, received, fee, from, to, at:x.at };
+      return mine ? { ...mine, ...r, at:mine.at } : r; }));                                   // sold here: the goods and the price are known too
+    const todo = [...seen.values()].filter(x => !kept[at(x)]); let missed = 0, last = Date.now();
+    if (todo.length) done(rows(), 'load');
+    await Promise.all(Array.from({ length:6 }, async () => { for (let x; here() && (x = todo.shift()); ){
+      try { kept[at(x)] = (await C.paidIn(x.net, x.tx, to)).map(p => [p.id.toLowerCase(), p.cur, p.amount, p.received, p.fee, p.from]); } catch (e) { missed++; }
+      if (Date.now() - last > 700){ last = Date.now(); done(rows(), 'load'); } } }));
+    const keys = Object.keys(kept); keys.slice(0, Math.max(0, keys.length - 2000)).forEach(k => delete kept[k]); store.set(K.read, JSON.stringify(kept));
+    done(rows(), missed ? 'part' : 'ok');
+  } catch (e) { done(all.rows, 'bad'); }
+  if (here()) allT = setTimeout(loadAll, all.state === 'ok' ? 60000 : 8000);
+}
+const where = r => T(C.fromTill(r.id) ? 'atTill' : 'atLink') + ' · ' + (C.NETS[r.net] || {}).name;
+const sumOf = (list, k) => '$' + num(C.unitsStr(list.reduce((n, r) => n + (C.micro(r[k]) || 0n), 0n), 6), 2, 2);
+function viewAll(){
+  const [a] = range(), rows = all.rows.slice().sort((x, y) => y.at - x.at), days = new Map(), day = d => d.toLocaleDateString(LOCALE[lang], { day:'numeric', month:'long' });
+  rows.forEach(r => { const k = new Date(r.at).toDateString(); days.set(k, [...(days.get(k) || []), r]); });
+  const title = span === 'day' ? (back ? day(a) : T('today')) : a.toLocaleDateString(LOCALE[lang], { month:'long', ...(a.getFullYear() === new Date().getFullYear() ? {} : { year:'numeric' }) });
+  const move = n => () => { back += n; paint(); loadAll(); };
+  const way = (k, ...go) => h('div', { class:'way' }, h('b', {}, T(k)), go);
+  const site = (t, p) => h('a', { href:'https://tavarov.com/en/' + p, target:'_blank', rel:'noopener' }, t);
+  return [h('section', { class:'pays' },
+      h('div', { class:'seg', role:'group', 'aria-label':T('shopTitle') }, ['day', 'month'].map(k => h('button', { 'aria-pressed': String(span === k), onclick: () => { span = k; back = 0; paint(); loadAll(); } }, T(k)))),
+      h('div', { class:'dayline' }, h('button', { class:'round', 'aria-label':T('earlier'), onclick:move(1) }, icon('left')), h('h1', {}, title[0].toUpperCase() + title.slice(1)), h('button', { class:'round', 'aria-label':T('later'), disabled: !back, onclick:move(-1) }, icon('right'))),
+      h('div', { class:'sums' }, h('div', { class:'figure', 'data-long':'2' }, sumOf(rows, 'amount')), h('p', { class:'under' }, T('sales', { n:rows.length }), rows.length ? ' · ' + T('youGot', { a:sumOf(rows, 'received') }) : '')),
+      all.state === 'bad' || all.state === 'part' ? h('p', { class:'hint bad center', role:'status' }, T('errNet')) : all.state === 'load' ? h('p', { class:'hint center', role:'status' }, T('looking')) : rows.length ? null : h('p', { class:'hint center' }, T('noPays')),
+      [...days].map(([k, list]) => [span === 'month' ? h('div', { class:'dayhead' }, h('b', {}, day(new Date(k))), h('span', {}, sumOf(list, 'amount'))) : null, saleList(list, r => [label(r), where(r)].filter(Boolean).join(' · '))]),
+      rows.length ? h('button', { class:'ghost', onclick: () => tableFile(rows, span === 'day' ? stamp(a) : stamp(a).slice(0, 7)) }, T('table')) : null),
+    h('aside', { class:'ways' }, h('h2', {}, T('howTo')),
+      way('wayTill', h('button', { class:'ghost', onclick:toCounter }, T('wayTillB'))),
+      way('wayLink', h('a', { class:'ghost', href:C.SITE + '/invoice', target:'_blank', rel:'noopener' }, T('wayLinkB'))),
+      way('waySite', h('p', { class:'hint' }, T('waySiteT')), h('p', { class:'links' }, site('WooCommerce', 'woocommerce'), site('PrestaShop', 'prestashop'), site('OpenCart', 'opencart'), site('Shopify', 'shopify'))),
+      h('div', { class:'way' }, h('b', {}, T('moneyTo')), h('p', { class:'address' }, who()), cfg || demo ? null : h('button', { class:'plain', onclick: () => { store.del(K.view); show('look'); } }, T('change'))),
+      h('p', { class:'hint' }, T('shopWhat')))];
+}
+/* An example for whoever wants to look first: a small shop, the same every time. */
+function sample(a, b){
+  const out = [], now = Date.now(), nets = [['bnb', 'USDT'], ['bnb', 'USDT'], ['base', 'USDC'], ['bnb', 'USDC'], ['eth', 'USDT'], ['xlayer', 'USDT']];
+  for (let d = new Date(a), n = 0; d < b; d.setDate(d.getDate() + 1)){
+    const seed = d.getDate() * 7 + d.getMonth() * 31;
+    for (let i = 0; i < 1 + seed % 4; i++, n++){
+      const at = +d + (10 + (seed * 3 + i * 37) % 11) * HOUR + ((seed + i * 13) % 60) * 60e3; if (at > now) continue;
+      const c = BigInt(450 + (seed * 263 + i * 1777) % 11200), [net, cur] = nets[(seed + i) % nets.length], till = (seed + i) % 3 > 0;
+      out.push({ id:'0x' + String(seed * 100 + i).padStart(32, '7') + (till ? '0' : '5').repeat(32), net, cur, tx:null, at, amount:C.centsStr(c), received:C.unitsStr(c * 9900n, 6), fee:C.unitsStr(c * 100n, 6), from:'0x' + '12'.repeat(20) });
+    }
+  }
+  return demoBook.filter(r => r.at >= +a && r.at < +b).concat(out);
+}
+
 /* ---------- training ---------- */
 function startDemo(){ demo = true; demoBook = []; demoCfg.shop = cfg && cfg.shop || ''; demoCfg.cur = cfg && cfg.cur || ''; demoCfg.ownRate = cfg && cfg.ownRate; demoCfg.goods = cfg && cfg.goods || []; demoCfg.look = cfg && cfg.look; demoCfg.sound = !cfg || cfg.sound !== false; typed = ''; cart = []; wakeSound(); show('till'); }
-function endDemo(){ demo = false; typed = ''; cart = []; sale = null; last = null; clearTimeout(loopT); show(cfg ? 'till' : 's1'); }
+function endDemo(){ const at = screen; demo = false; typed = ''; cart = []; sale = null; last = null; clearTimeout(loopT); all = { key:'', rows:[], state:'' }; if (at === 'shop') openShop(); else show(cfg ? 'till' : 's1'); }
 
 /* ---------- the customer's screen: a second window that only listens ---------- */
 const bus = 'BroadcastChannel' in window ? new BroadcastChannel('tavarov-till') : null;
-const customer = location.hash === '#customer';
 function tell(){
   if (!bus || customer) return;
   const v = { lang, look: document.documentElement.dataset.look, shop: conf() ? conf().shop || '' : '', state:'idle' };
@@ -558,16 +663,16 @@ document.addEventListener('keydown', e => {
   }
   else if (screen === 'wait' && e.key === 'Escape') cancelSale();
   else if (screen === 'paid' && (e.key === 'Enter' || e.key === 'Escape') && e.target === document.body){ e.preventDefault(); toTill(); }
-  else if (['day', 'set'].includes(screen) && e.key === 'Escape') toTill();
+  else if (conf() && ['day', 'set', 'shop'].includes(screen) && e.key === 'Escape') toTill();
 });
 
 /* ---------- life of the page ---------- */
 let lock = null;
 async function awake(){ try { if (navigator.wakeLock && document.visibilityState === 'visible' && (!lock || lock.released)) lock = await navigator.wakeLock.request('screen'); } catch (e) {} }
 function updates(){
-  if (!('serviceWorker' in navigator) || !/^(till\.tavarov\.com|localhost)$|\.pages\.dev$/.test(location.hostname)) return;
+  if (!('serviceWorker' in navigator) || !HOME) return;
   /* A new version waits until the counter is empty: never in the middle of a sale. */
-  const calm = () => (screen === 'till' && !typed && !cart.length) || screen === 's1';
+  const calm = () => (screen === 'till' && !typed && !cart.length) || ['s1', 'shop', 'look'].includes(screen);
   let ready = null, had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); had = true; });
   navigator.serviceWorker.register('sw.js').then(reg => {
@@ -583,14 +688,15 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instal
 window.addEventListener('appinstalled', () => { installer = null; if (screen === 'set' || screen === 'till') paint(); });
 window.addEventListener('online', () => { if (screen !== 'wait') paint(); else watch(100); loadRates(); });
 window.addEventListener('offline', () => { if (screen !== 'wait') paint(); else status('noNet', true); });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible'){ awake(); if (sale) watch(100); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible'){ awake(); if (sale) watch(100); if (screen === 'shop') loadAll(); } });
 document.addEventListener('pointerdown', () => { wakeSound(); awake(); }, { once:true });
+const toShop = HOME && /^\/shop\/?$/.test(location.pathname);
 if (cfg){
   const open = store.json(K.open, null);
-  if (open && open.id && open.routes && open.to === cfg.address && Date.now() - open.at < 24 * HOUR){ sale = open; show('wait'); watch(300); } else { store.del(K.open); show('till'); }
+  if (open && open.id && open.routes && open.to === cfg.address && Date.now() - open.at < 24 * HOUR){ sale = open; show('wait'); watch(300); } else { store.del(K.open); show('till'); if (toShop) openShop(); }
   if (cfg.name) C.resolveName(cfg.name).then(a => { if (a && a !== cfg.address){ movedName = true; if (screen === 'till') paint(); } }).catch(() => {});
   loadRates();
-} else show('s1');
-if (location.hash === '#try' && !sale){ history.replaceState(null, '', './'); startDemo(); }
+} else if (toShop) openShop(); else show('s1');
+if (location.hash === '#try' && !sale){ history.replaceState(null, '', './'); startDemo(); if (toShop) show('shop'); }
 setInterval(loadRates, HOUR); setInterval(checkLeft, 20000); setTimeout(checkLeft, 4000); awake(); updates();
 })();

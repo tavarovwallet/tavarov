@@ -189,6 +189,20 @@ summary .icon{flex:none;width:18px;height:18px;color:var(--faint)}
 .sheet .acts{grid-auto-flow:column;grid-auto-columns:1fr}
 #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 26px);z-index:9;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);padding:13px 20px;border-radius:15px;background:#17122B;color:#fff;box-shadow:0 0 0 1px rgba(255,255,255,.14);font-weight:650;text-align:center}
 
+/* the shop dashboard: the money first, the ways to be paid beside it */
+[data-screen=shop] #view{gap:26px}
+.pays,.ways{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:16px;width:100%;max-width:640px;margin:0 auto}
+.pays .seg{justify-self:center;width:min(100%,280px);background:var(--panel)}
+.dayhead{display:flex;justify-content:space-between;gap:14px;margin-bottom:-12px;padding:8px 4px 0;color:var(--soft)}
+.dayhead b{color:var(--ink);font-weight:750}
+.ways{padding:22px;border-radius:26px;background:var(--panel)}
+.way{display:grid;gap:9px;padding-top:16px;border-top:1px solid var(--line)}
+.way b{font-weight:750}
+.way .plain{width:auto;justify-self:start;padding:0;min-height:32px}
+a.ghost{color:var(--ink);text-decoration:none}
+.links{display:flex;flex-wrap:wrap;gap:4px 18px;font-weight:650}
+.links a{padding:4px 0}
+
 /* the customer's window */
 [data-screen=cust] #top,[data-screen=cust] #bars{display:none}
 [data-screen=cust]{--ground:#0C0A13;--panel:#17122B;--ink:#fff;--soft:#B9B0D1;--line:#2B2348;cursor:none}
@@ -216,6 +230,9 @@ summary .icon{flex:none;width:18px;height:18px;color:var(--faint)}
  .far{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));margin:0 0 10px;padding:0;overflow:visible}
  .far button{min-height:78px;max-width:none;align-content:center;background:var(--ground)}
  .narrow{max-width:520px}
+ [data-screen=shop] #view{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);align-items:start;justify-content:center;gap:clamp(28px,4vw,56px);max-width:1160px;margin:0 auto}
+ .pays{max-width:none}
+ .ways{margin:0}
  [data-screen=wait] #view,[data-screen=seen] #view,[data-screen=cust][data-state=wait] #view,[data-screen=cust][data-state=seen] #view{display:grid;grid-template-columns:minmax(300px,auto) auto;grid-template-areas:"ask card" "acts card";grid-template-rows:auto auto;place-content:center;align-items:center;gap:26px clamp(40px,8vw,130px);text-align:left}
  [data-screen=cust][data-state=wait] #view,[data-screen=cust][data-state=seen] #view{grid-template-areas:"ask card"}
  .ask{grid-area:ask;justify-items:start;align-self:end;gap:8px}

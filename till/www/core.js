@@ -8,7 +8,8 @@
    keys, creates and imports no wallets, moves no money and signs nothing.
    Every question to a node goes through rpc(), which lets only reads through.
    It needs no account, no API key and no server of ours: if our own site is
-   down, a till that is already open goes on working.
+   down, a till that is already open goes on working. Only the shop dashboard
+   (all payments of one address) asks our server which transactions to read.
 
    The same file runs in the browser and in the tests (tests/till.test.mjs). */
 'use strict';
@@ -362,6 +363,43 @@ async function strangers(sale, skip){
   return out;
 }
 
+/* ---------- Every payment to one address ----------
+   From the till, by a link, from a website. Nodes keep events for an hour, so
+   our server, which sees each payment as it happens, says which transactions
+   to read. That is only a hint: the amounts come from the chain itself, and a
+   wrong hint cannot show money that never came. Times are in milliseconds. */
+async function payments(to, since, until, offset){
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 9000);
+  try {
+    const r = await fetch(SITE + '/api/sales?net=all&limit=100&offset=' + (offset || 0) + '&to=' + to + '&since=' + Math.floor(since / 1000) + '&until=' + Math.floor(until / 1000),
+      { cache:'no-store', referrerPolicy:'no-referrer', signal: ctl.signal });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    return { more: !!d.more, list: d.sales.filter(x => NETS[x.net] && /^0x[0-9a-f]{64}$/i.test(x.tx)).map(x => ({ net:x.net, tx:x.tx.toLowerCase(), at:x.at * 1000 })) };
+  } finally { clearTimeout(timer); }
+}
+/* What one transaction paid to this address: usually one payment. */
+async function paidIn(k, tx, to){
+  const net = NETS[k], { result } = await rpc(net, 'eth_getTransactionReceipt', [tx], { ok: r => !!r && Array.isArray(r.logs) });
+  const out = [];
+  for (const l of result.logs){
+    if (!same(l.address, net.pay) || !same(l.topics[0], TOPIC.Paid) || !same(l.topics[1], pad32(to))) continue;
+    const cur = Object.keys(net.tokens).find(c => same(l.topics[3], pad32(net.tokens[c].a)));
+    if (!cur) continue;
+    const d = net.tokens[cur].d, got = BigInt(word(l.data, 0)), fee = BigInt(word(l.data, 1));
+    out.push({ id: word(l.data, 3), net:k, tx, cur, amount: unitsStr(got + fee, d), received: unitsStr(got, d), fee: unitsStr(fee, d), from: '0x' + String(l.topics[2]).slice(-40).toLowerCase() });
+  }
+  return out;
+}
+/* The till's own invoice numbers end in sixteen zero bytes, nobody else's do. */
+const fromTill = id => /0{32}$/.test(id);
+/* What the contract says was given back to the customer, as money. */
+async function givenBack(r){
+  const net = NETS[r.net], { result } = await rpc(net, 'eth_call', [{ to: net.pay, data: SEL.saleOf + r.id.slice(2) }, 'latest'], { ok: x => /^0x([0-9a-f]{64}){5,}$/i.test(x) });
+  const back = BigInt(word(result, 3));
+  return back > 0n ? unitsStr(back, net.tokens[r.cur].d) : null;
+}
+
 /* ---------- Exchange rates ----------
    Two free public sources, asked by the till itself. Both follow central
    banks, once a day. Where the street rate differs the shop sets its own. */
@@ -415,6 +453,6 @@ function csv(list, head){
 
 return { VERSION, SITE, NETS, ROUTES, NAME_RE, ZERO, SEL, TOPIC, LINK_TTL, RATE_OLD, READ_ONLY, netsOf, coinsOn, cents, centsStr, toUnits, unitsStr, micro, toDollars,
          shortName, counterCode, readCounterCode, counterLink, newId, keccak, checkAddress, ownerOf, rpc, blockNumber, resolveName, isContract, saleOf, coinOf,
-         look, confirm, paidEvent, strangers, fetchRates, pinHash, newSalt, totals, csv };
+         look, confirm, paidEvent, strangers, payments, paidIn, fromTill, givenBack, fetchRates, pinHash, newSalt, totals, csv };
 })();
 if (typeof module !== 'undefined') module.exports = Core;

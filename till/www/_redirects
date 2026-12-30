@@ -1,3 +1,6 @@
 # The old till that asked for an API key is gone (30 December 2026).
 /key / 302
 /key/* / 302
+# The shop dashboard is a screen of the same page.
+/shop/ /shop 301
+/shop / 200
