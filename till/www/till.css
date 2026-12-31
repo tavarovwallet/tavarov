@@ -110,13 +110,15 @@ select.field{appearance:none;-webkit-appearance:none;padding-right:42px;text-ove
 .lines .sum{min-width:84px;text-align:right}
 
 /* waiting, checking, paid */
-[data-screen=wait] #view,[data-screen=seen] #view{align-items:center;justify-content:center;gap:16px;text-align:center}
+[data-screen=wait] #view,[data-screen=seen] #view,[data-screen=stand] #view{align-items:center;justify-content:center;gap:16px;text-align:center}
 .ask{display:grid;justify-items:center;gap:2px}
 .ask .figure{font-size:clamp(40px,11.4vw,68px)}
 .ask .figure[data-long="2"]{font-size:clamp(32px,8.8vw,54px)}
 .ask .figure[data-long="3"]{font-size:clamp(24px,6.4vw,40px)}
 .card{width:min(100%,calc(100dvh - 372px),620px);min-width:246px;color:var(--soft)}
 .card p{padding:10px 10px 0;text-wrap:balance}
+[data-screen=stand] .card{width:min(100%,calc(100dvh - 408px),620px)}
+[data-screen=stand] .ask .hint{max-width:460px;margin-top:2px}
 .code-box{display:grid;place-items:center;aspect-ratio:1;border-radius:28px;background:#fff;overflow:hidden}
 .code{display:block;width:100%;height:100%;fill:#17122B}
 [data-screen=seen] .code-box,[data-state=seen] .code-box{background:none}
@@ -228,12 +230,12 @@ summary::-webkit-details-marker{display:none}
  .tabs{gap:28px}
  .tabs button{font-size:22px}
  .bar{margin:4px 36px 0}
- .pad.shelf{display:grid;max-width:1080px;grid-template:"amount goods" minmax(112px,1fr) "lines goods" auto "keys goods" minmax(200px,316px) "charge goods" auto/420px minmax(0,1fr);gap:12px clamp(48px,7vw,110px)}
- .shelf .amount{grid-area:amount}.shelf .lines{grid-area:lines;max-height:200px}.shelf .keys{grid-area:keys}.shelf .big{grid-area:charge}
+ .pad.shelf{display:grid;max-width:1080px;grid-template:"amount goods" minmax(112px,1fr) "lines goods" auto "keys goods" minmax(200px,316px) "charge goods" auto "stand goods" auto/420px minmax(0,1fr);gap:12px clamp(48px,7vw,110px)}
+ .shelf .amount{grid-area:amount}.shelf .lines{grid-area:lines;max-height:200px}.shelf .keys{grid-area:keys}.shelf .big{grid-area:charge}.shelf>.plain{grid-area:stand}
  .shelf .goods{grid-area:goods;display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));grid-auto-rows:min-content;align-content:center;gap:10px;margin:0;padding:0;overflow:auto}
  .shelf .goods button{max-width:none;min-height:88px;padding:12px 18px;border-radius:22px}
  .shelf .goods span{font-size:17px}
- [data-screen=wait] #view,[data-screen=seen] #view,[data-screen=cust][data-state=wait] #view,[data-screen=cust][data-state=seen] #view{display:grid;grid-template-columns:minmax(300px,auto) auto;grid-template-areas:"ask card" "acts card";grid-template-rows:auto auto;place-content:center;align-items:center;gap:26px clamp(48px,8vw,130px);text-align:left}
+ [data-screen=wait] #view,[data-screen=seen] #view,[data-screen=stand] #view,[data-screen=cust][data-state=wait] #view,[data-screen=cust][data-state=seen] #view{display:grid;grid-template-columns:minmax(300px,auto) auto;grid-template-areas:"ask card" "acts card";grid-template-rows:auto auto;place-content:center;align-items:center;gap:26px clamp(48px,8vw,130px);text-align:left}
  [data-screen=cust][data-state=wait] #view,[data-screen=cust][data-state=seen] #view{grid-template-areas:"ask card"}
  .ask{grid-area:ask;justify-items:start;align-self:end;gap:4px}
  .ask .figure{font-size:clamp(48px,6vw,92px)}
@@ -241,15 +243,15 @@ summary::-webkit-details-marker{display:none}
  .ask .figure[data-long="3"]{font-size:clamp(29px,3.2vw,52px)}
  .ask .label,.ask .under{font-size:19px}
  .status{justify-content:flex-start;margin-top:14px;font-size:18px}
- .card{grid-area:card;width:min(46vw,calc(100dvh - 180px),640px);text-align:center}
- [data-screen=wait] .acts,[data-screen=seen] .acts{grid-area:acts;max-width:400px;align-self:start}
+ .card,[data-screen=stand] .card{grid-area:card;width:min(46vw,calc(100dvh - 180px),640px);text-align:center}
+ [data-screen=wait] .acts,[data-screen=seen] .acts,[data-screen=stand] .acts{grid-area:acts;max-width:400px;align-self:start}
  [data-screen=cust] .ask{align-self:center}
  [data-screen=cust] .card{width:min(50vw,78vh)}
 }
 @media (max-width:599px){.sheet{width:100%;max-width:none;margin:auto 0 0;padding-bottom:calc(env(safe-area-inset-bottom) + 20px);border-radius:30px 30px 0 0}}
 @media (max-width:359px){.tabs{gap:16px}.tabs button{font-size:19px}}
-@media (max-height:700px){.amount{min-height:84px}.pad{gap:9px}.pad .big{min-height:54px}}
-@media (max-height:600px) and (max-width:899px){.amount{min-height:56px}.keys{gap:2px}.keys button{height:clamp(38px,7.2vh,48px)}.pad{gap:7px}.pad .big{min-height:48px}.pad .figure{font-size:40px}.pad .figure[data-long="2"]{font-size:33px}.pad .figure[data-long="3"]{font-size:25px}.bar{padding:7px 12px;font-size:14px}.goods button{min-height:48px;padding:5px 13px}#top{min-height:54px;padding-top:calc(env(safe-area-inset-top) + 5px)}#view{padding-top:2px;padding-bottom:10px}}
+@media (max-height:700px){.amount{min-height:84px}.pad{gap:9px}.pad .big{min-height:54px}.pad>.plain{min-height:34px;margin:-3px 0 -6px;padding:4px 12px}}
+@media (max-height:600px) and (max-width:899px){.amount{min-height:56px}.keys{gap:2px}.keys button{height:clamp(38px,7.2vh,48px)}.pad{gap:7px}.pad .big{min-height:48px}.pad>.plain{min-height:30px;padding:2px 12px}.pad .figure{font-size:40px}.pad .figure[data-long="2"]{font-size:33px}.pad .figure[data-long="3"]{font-size:25px}.bar{padding:7px 12px;font-size:14px}.goods button{min-height:48px;padding:5px 13px}#top{min-height:54px;padding-top:calc(env(safe-area-inset-top) + 5px)}#view{padding-top:2px;padding-bottom:10px}}
 @media (prefers-reduced-motion:reduce){*,body,.status::before{transition:none!important;animation-duration:.01ms!important}.spin{animation-duration:2.4s!important}}
 
 /* paper: narrow receipt printers and ordinary ones alike */
@@ -269,4 +271,9 @@ summary::-webkit-details-marker{display:none}
  #paper .mini{width:26mm;margin:6px auto 0}
  #paper .code{fill:#000}
  #paper .fine{font-size:9.5px;overflow-wrap:anywhere}
+ #paper[data-mm=page]{width:auto;max-width:150mm;padding-top:8mm;font-size:16px}
+ #paper[data-mm=page] h3{font-size:34px;line-height:1.15;letter-spacing:-.03em;overflow-wrap:anywhere}
+ #paper .say{margin:3mm 0;font-size:21px;font-weight:600;line-height:1.3;text-wrap:balance}
+ #paper .sheet-code{max-width:118mm;margin:0 auto}
+ #paper[data-mm=page] .fine{margin-top:4mm;font-size:13px}
 }

@@ -93,6 +93,13 @@ h1{font-size:21px; margin:0 0 4px; letter-spacing:-.015em; line-height:1.25}
 @media (pointer:coarse){.counter .qr,.counter #qrHint,.counter #copyLink{display:none} .counter #expires{margin-bottom:18px}}
 #pickNets button{min-height:62px; font-size:17px; line-height:1.25}
 #pickNets small{display:block; margin-top:2px; font-size:13px; font-weight:500; opacity:.7}
+.pickin{display:flex; align-items:center; gap:8px; margin:6px 0 8px; padding:0 18px; border:1.5px solid var(--sep); border-radius:16px; font-size:38px; font-weight:750; letter-spacing:-.03em}
+.pickin:focus-within{border-color:var(--accent)}
+.pickin span{color:var(--label-3)}
+.pickin input{flex:1; min-width:0; width:100%; padding:12px 0; border:0; outline:0; background:none; color:var(--label); font:inherit; letter-spacing:inherit; font-variant-numeric:tabular-nums}
+.pickin input::placeholder{color:var(--label-3); opacity:.6}
+#pickAsk{margin:14px 0 20px} #pickOwn{margin:0}
+#pickAsk.bad .pickin{border-color:var(--red)} #pickAsk.bad #pickOwn{color:var(--red); font-weight:650}
 #pickBest{margin-top:8px; font-size:20px}
 #pickBest small{margin-left:9px; font-size:15px; font-weight:500; opacity:.8}
 /* Значка у «другого кошелька» нет нарочно: с ним подпись на узком телефоне
@@ -295,9 +302,15 @@ label, .lbl, .sec, .sum-row .k{ text-transform:none !important; letter-spacing:-
   <div class="card hidden" id="pickCard">
     <h1 id="pickShop">—</h1>
     <div class="sum" id="pickSum">—</div>
+    <!-- Многоразовый код: печатается один раз, суммы в нём нет — её вводит покупатель. -->
+    <div class="hidden" id="pickAsk">
+      <label class="tiny" for="pickInput" data-t="tillOwnLabel">Сколько платим</label>
+      <div class="pickin"><span aria-hidden="true">$</span><input id="pickInput" type="text" inputmode="decimal" autocomplete="off" maxlength="10" placeholder="0.00" aria-describedby="pickOwn"></div>
+      <p class="tiny" id="pickOwn" data-t="pickOwn">Введите сумму в долларах, которую назвал продавец.</p>
+    </div>
     <div class="tiny" data-t="pickFirst">Магазину удобнее так:</div>
     <button class="btn btn-main" id="pickBest" type="button"></button>
-    <div class="tiny" style="margin-top:20px" data-t="pickOther">Или выберите, где у вас доллары:</div>
+    <div class="tiny" style="margin-top:20px" id="pickOther" data-t="pickOther">Или выберите, где у вас доллары:</div>
     <div class="netpick" id="pickNets"></div>
   </div>
 
@@ -553,7 +566,7 @@ const RU = {
   tillPayBtn:'Оплатить',
   tillNetL:'В какой сети платите — где у вас доллары:',
   pickAgain:'Другая сеть или монета',
-  pickFirst:'Магазину удобнее так:', pickOther:'Или выберите, где у вас доллары:',
+  pickOwn:'Введите сумму в долларах, которую назвал продавец.', pickFirst:'Магазину удобнее так:', pickOther:'Или выберите, где у вас доллары:',
   solPayHere:'Оплатить этим кошельком',
   solPhantom:'Оплатить в Phantom',
   aptPetra:'Оплатить в Petra',
@@ -613,7 +626,7 @@ const T = {
     tillPayBtn:'Pay',
     tillNetL:'Which network you pay on — where your dollars are:',
     pickAgain:'Another network or coin',
-    pickFirst:'The shop prefers:', pickOther:'Or choose where your dollars are:',
+    pickOwn:'Type the amount in dollars that the seller told you.', pickFirst:'The shop prefers:', pickOther:'Or choose where your dollars are:',
     solPayHere:'Pay with this wallet',
     solPhantom:'Pay in Phantom',
     aptPetra:'Pay in Petra',
@@ -671,7 +684,7 @@ const T = {
     tillPayBtn:'Pagar',
     tillNetL:'En qué red paga — donde tiene sus dólares:',
     pickAgain:'Otra red o moneda',
-    pickFirst:'La tienda prefiere:', pickOther:'O elija dónde tiene sus dólares:',
+    pickOwn:'Escriba el importe en dólares que le dijo el vendedor.', pickFirst:'La tienda prefiere:', pickOther:'O elija dónde tiene sus dólares:',
     solPayHere:'Pagar con esta billetera',
     solPhantom:'Pagar en Phantom',
     aptPetra:'Pagar en Petra',
@@ -729,7 +742,7 @@ const T = {
     tillPayBtn:'Öde',
     tillNetL:'Hangi ağda ödüyorsunuz — dolarlarınız neredeyse:',
     pickAgain:'Başka ağ veya coin',
-    pickFirst:'Mağazanın tercihi:', pickOther:'Ya da dolarlarınızın olduğu yeri seçin:',
+    pickOwn:'Satıcının söylediği tutarı dolar olarak yazın.', pickFirst:'Mağazanın tercihi:', pickOther:'Ya da dolarlarınızın olduğu yeri seçin:',
     solPayHere:'Bu cüzdanla öde',
     solPhantom:'Phantom’da öde',
     aptPetra:'Petra’da öde',
@@ -787,7 +800,7 @@ const T = {
     tillPayBtn:'Pagar',
     tillNetL:'Em qual rede você paga — onde estão seus dólares:',
     pickAgain:'Outra rede ou moeda',
-    pickFirst:'A loja prefere:', pickOther:'Ou escolha onde estão seus dólares:',
+    pickOwn:'Digite o valor em dólares que o vendedor informou.', pickFirst:'A loja prefere:', pickOther:'Ou escolha onde estão seus dólares:',
     solPayHere:'Pagar com esta carteira',
     solPhantom:'Pagar no Phantom',
     aptPetra:'Pagar no Petra',
@@ -845,7 +858,7 @@ const T = {
     tillPayBtn:'Bayar',
     tillNetL:'Jaringan pembayaran — tempat dolar Anda berada:',
     pickAgain:'Jaringan atau koin lain',
-    pickFirst:'Pilihan toko:', pickOther:'Atau pilih tempat dolar Anda:',
+    pickOwn:'Ketik jumlah dalam dolar yang disebut penjual.', pickFirst:'Pilihan toko:', pickOther:'Atau pilih tempat dolar Anda:',
     solPayHere:'Bayar dengan dompet ini',
     solPhantom:'Bayar di Phantom',
     aptPetra:'Bayar di Petra',
@@ -1746,7 +1759,10 @@ let counter = null;
    (секунды, по основанию 36), name — магазин, а с 1 января 2027 и ap — адрес
    магазина в Aptos (32 байта, base64url): у Aptos адреса свои. Собирает
    till/www/core.js, counterLink. Разбираем так же, как приложение: строка
-   раскодируется дважды. */
+   раскодируется дважды.
+   Многоразовый код кассы (1.01.2027) — та же строка без amt, inv и t: её
+   печатают один раз, а сумму вводит покупатель. Номер счёта придумывает эта
+   страница; по хвосту «тридцать нулей и 01» касса узнаёт такую оплату. */
 function lineFields(){
   if (location.hash.indexOf('#pay=') !== 0) return null;
   try{
@@ -1761,11 +1777,14 @@ function readCounterLine(){
   if (!o) return null;
   try{
     const mask = /^\d{1,3}$/.test(o.w || '') ? Number(o.w) : 0, first = K_ROUTES.find(r => r[0] === o.net && r[1] === o.cur);
-    if (!mask || (mask >> K_ROUTES.length) || !first || !/^0x[0-9a-f]{40}$/i.test(o.m || '') || !/^0x[0-9a-f]{64}$/i.test(o.inv || '')) return null;
-    if (!/^\d{1,9}\.\d\d$/.test(o.amt || '') || !(parseFloat(o.amt) > 0) || !/^[0-9a-z]{6,7}$/.test(o.t || '')) return null;
+    const open = o.inv === undefined && o.t === undefined;
+    if (!mask || (mask >> K_ROUTES.length) || !first || !/^0x[0-9a-f]{40}$/i.test(o.m || '')) return null;
+    if (!(open && o.amt === undefined) && (!/^\d{1,9}\.\d\d$/.test(o.amt || '') || !(parseFloat(o.amt) > 0))) return null;
+    if (!open && (!/^0x[0-9a-f]{64}$/i.test(o.inv || '') || !/^[0-9a-z]{6,7}$/.test(o.t || ''))) return null;
     const apt = /^[\w-]{43}$/.test(o.ap || '') ? aptAddr('0x' + Array.from(atob(o.ap.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0).toString(16).padStart(2, '0')).join('')) : null;
     const routes = K_ROUTES.filter((r, i) => mask & (1 << i)).filter(r => KNOWN_NETS.includes(r[0]) && (r[0] !== 'aptos' || apt));
     if (!routes.includes(first) || first[0] === 'aptos') return null;
+    if (open) return { open, line: location.hash.slice(1), m: o.m.toLowerCase(), apt, routes, first, a: o.amt || '', n: cleanName(o.name || '').slice(0, 64) };
     return { m: o.m.toLowerCase(), apt, h: o.inv.toLowerCase(), o: o.inv.slice(28, 34).toUpperCase(), routes, first, a: o.amt, t: parseInt(o.t, 36), n: cleanName(o.name || '').slice(0, 64) };
   } catch(e){ return null; }
 }
@@ -1805,14 +1824,33 @@ function readCounter(){
 function counterInv(r){
   return { m: r[0] === 'aptos' ? counter.apt : counter.m, a: counter.a, c: r[1], o: counter.o, n: counter.n, i: '', net: r[0], t: counter.t, h: counter.h, w: null, r: null };
 }
-const ROUTE_KEY = 'tavarov.pay.route';
+const ROUTE_KEY = 'tavarov.pay.route', SUM_KEY = 'tavarov.pay.sum';
+/* «5», «5,5», «05.50» — это «5.00», «5.50», «5.50». Всё прочее — не сумма. */
+function typedSum(v){
+  const m = /^(\d{1,7})(?:[.,](\d{0,2}))?$/.exec(String(v).trim()), a = m && Number(m[1]) + '.' + ((m[2] || '') + '00').slice(0, 2);
+  return a && parseFloat(a) > 0 ? a : null;
+}
+function openId(){
+  const b = new Uint8Array(16); crypto.getRandomValues(b);
+  return '0x' + Array.from(b, x => x.toString(16).padStart(2, '0')).join('') + '0'.repeat(30) + '01';
+}
 function startPick(){
-  document.title = t('titlePay', counter.a);
+  document.title = counter.a || counter.n ? t('titlePay', counter.a || counter.n) : t('title');
   $('main').classList.add('hidden');
   $('stateCard').classList.add('hidden');
   $('pickCard').classList.remove('hidden');
   $('pickShop').textContent = counter.n || t('payDefault');
   $('pickSum').textContent = counter.a + ' $';
+  $('pickSum').classList.toggle('hidden', !counter.a);
+  $('pickAsk').classList.toggle('hidden', !!counter.a);
+  $('pickOther').classList.toggle('hidden', counter.routes.length < 2);
+  if (!counter.a){
+    const f = $('pickInput');
+    try{ f.value = sessionStorage.getItem(SUM_KEY) || ''; sessionStorage.removeItem(SUM_KEY); } catch(e){}
+    f.oninput = () => $('pickAsk').classList.remove('bad');
+    f.onkeydown = e => { if (e.key === 'Enter') pickRoute(counter.first); };
+    if (!matchMedia('(pointer:coarse)').matches) f.focus();
+  }
   let last = null;
   try{ last = localStorage.getItem(ROUTE_KEY); } catch(e){}
   /* Большая кнопка — то, что удобнее магазину. Остальное ниже: первой сеть, в
@@ -1834,12 +1872,26 @@ function startPick(){
   } catch(e){}
 }
 function pickRoute(r){
+  if (counter.open){
+    const a = $('pickAsk').classList.contains('hidden') ? counter.a : typedSum($('pickInput').value);
+    if (!a){ $('pickAsk').classList.add('bad'); $('pickInput').focus(); return; }
+    counter.a = a; counter.h = openId(); counter.o = counter.h.slice(28, 34).toUpperCase();
+  }
   try{ localStorage.setItem(ROUTE_KEY, r.join(':')); } catch(e){}
   $('pickCard').classList.add('hidden');
   $('pickAgain').classList.remove('hidden');
-  goPay(counterInv(r));
+  const built = counterInv(r);
+  /* Сумма названа — дальше это обычный счёт, и он же встаёт в адрес страницы.
+     Обновят её или вернутся из приложения кошелька — откроется этот счёт с
+     его «Оплачено», а не пустое поле, по которому заплатили бы ещё раз. */
+  if (counter.open) try{ history.replaceState(null, '', location.pathname + '#p=' + b64urlEncode(JSON.stringify(built))); } catch(e){}
+  goPay(built);
 }
-$('pickAgain').onclick = () => location.reload();
+$('pickAgain').onclick = () => {
+  if (!counter || !counter.open){ location.reload(); return; }
+  try{ sessionStorage.setItem(SUM_KEY, counter.a); } catch(e){}
+  location.replace(location.pathname + '#' + counter.line);        // смена адреса открывает страницу заново (hashchange ниже)
+};
 
 function fail(text){
   $('main').classList.add('hidden');
@@ -1865,7 +1917,7 @@ if (!inv) till = readTill();
 if (!inv && !till) counter = readCounter();
 if (counter) document.body.classList.add('counter');
 /* Один способ оплаты или код уже не действует — выбирать нечего. */
-if (counter && (counter.routes.length < 2 || Math.floor(Date.now() / 1000) >= counter.t)) inv = counterInv(counter.first);
+if (counter && !counter.open && (counter.routes.length < 2 || Math.floor(Date.now() / 1000) >= counter.t)) inv = counterInv(counter.first);
 /* Язык выбираем до первой отрисовки: сначала тот, что человек выбрал раньше,
    иначе — язык его браузера, и только потом английский. */
 let startLang = null;
@@ -2582,7 +2634,7 @@ let watchTimer = null;
 function paidNow(){
   linkSignal('success_screen');
   solLocked = true; aptLocked = true;
-  ['openWallet', 'openOther', 'copyLink', 'qr', 'qrHint', 'iosHint', 'solWallets', 'aptWallets'].forEach(id => { const el = $(id); if (el) el.classList.add('hidden'); });
+  ['openWallet', 'openOther', 'copyLink', 'qr', 'qrHint', 'iosHint', 'solWallets', 'aptWallets', 'pickAgain'].forEach(id => { const el = $(id); if (el) el.classList.add('hidden'); });
   const promo = $('promoCard');
   if (promo){
     /* Донат — предлагаем стримеру то же самое: зритель, который донатит,

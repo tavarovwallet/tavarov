@@ -118,7 +118,15 @@ try {
   await js(`switchNetwork('solana');0`); await wait(1500); await shot('till-code-not-here'); f = await form();
   check('a network the shop does not take is said in words, with the way back', f.back && /Solana/.test(f.say) && /BNB Chain, Base, Aptos/.test(f.say), JSON.stringify(f));
   await js(`document.querySelector('#scanIntentBox button').click();0`); await wait(1200); f = await form();
-  check('one tap leads back to the payment', f.net === 'bnb' && f.to === SHOP && f.amt === '0.10' && f.inv === sale, JSON.stringify(f));
+  check('one tap leads back to the payment', f.net === 'aptos' && f.to === SHOPA && f.amt === '0.10' && f.inv === sale, JSON.stringify(f));
+  // The reusable code: no amount in it, the buyer types his own; the number is made here and marked for the till.
+  await js(`switchNetwork('bnb');0`); await wait(1200);
+  await js(`applyScannedPayment(${JSON.stringify(TILL.counterLink({ to: SHOP, apt: SHOPA, routes: TILL.ROUTES, first: 'bnb:USDT', name: 'Coffee' }))});0`); await wait(1500); await shot('reusable-code'); f = await form();
+  check('the reusable code asks for the amount', f.net === 'bnb' && f.to === SHOP && f.amt === '' && f.cur === 'USDT' && TILL.fromStand(f.inv) && /enter it yourself/.test(f.say), JSON.stringify(f));
+  await js(`document.getElementById('sendAmount').value='3.5';switchNetwork('aptos');0`); await wait(1500); const was = f.inv; f = await form();
+  check('the typed amount and the number stay after a change of the network', f.net === 'aptos' && f.to === SHOPA && f.amt === '3.5' && f.inv === was, JSON.stringify(f));
+  await js(`reviewSend();0`); await wait(800); await shot('reusable-code-review');
+  check('and it goes to the last look', await js(`!!(pendingSend&&pendingSend.amount==='3.5'&&pendingSend.merchant)`)); await js('cancelSend();0');
   await js(`(()=>{const e=document.getElementById('sendTo');e.value='';sendToInput(e);document.getElementById('sendAmount').value='';setTab('wallet');})()`); await wait(600);
   // the scanner asks for the camera
   await js(`document.getElementById('quickScan').click()`); await wait(3000); await shot('camera-question');

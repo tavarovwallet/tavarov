@@ -63,9 +63,24 @@ for (const [routes, cents, name] of [[['bnb:USDT'], 1n, ''], [EVM, 99999999999n,
   eq({ ...p, routes: p.routes.map(String), first: String(p.first) }, { m: TO.toLowerCase(), apt: apt || null, h: id, o: id.slice(28, 34).toUpperCase(), routes: C.ROUTES.filter(r => routes.includes(r)).map(r => r.replace(':', ',')), first: net + ',' + cur, a: amt, t, n: shown }, 'the payment page');
   const same = { to: '', net, m: TO.toLowerCase(), cur, amt, item: '', name: shown, inv: id, structured: true };
   const low = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, /^0x/i.test(v) ? v.toLowerCase() : v]));
-  openNet = 'solana'; const { ways, ...now } = inWallet(url); eq(now, same, 'NoN Wallet'); eq(ways.map(r => r.join(':')), C.ROUTES.filter(r => routes.includes(r)), 'its list of ways'); eq(low(inOldApp(url)), same, 'NoN Wallet 1.1.0');
+  openNet = 'solana'; const { ways, open, ...now } = inWallet(url); eq(now, same, 'NoN Wallet'); eq(open, false, 'one sale, one code'); eq(ways.map(r => r.join(':')), C.ROUTES.filter(r => routes.includes(r)), 'its list of ways'); eq(low(inOldApp(url)), same, 'NoN Wallet 1.1.0');
   if (apt){ openNet = 'aptos'; const a = inWallet(url); eq([a.net, a.m, a.cur, a.inv], ['aptos', SHOPA, routes.includes('aptos:USDT') ? 'USDT' : 'USDC', id], 'on Aptos the address is the one for Aptos'); }
 }
+/* The reusable code: the same line, but no amount, no number and no end. The page and
+   the wallet of today number such a payment themselves; the oldest app leaves the
+   amount to the buyer and makes up a number too. */
+for (const [routes, name] of [[['bnb:USDT'], ''], [EVM, 'Кофейня на углу и ещё гораздо длиннее'], [C.ROUTES, 'Кофейня на углу'], [['bnb:USDT', 'base:USDC'], 'A & B = 100% + C # 5?'], [['eth:USDC'], '☕️ Café']]){
+  const first = routes.filter(r => EVM.includes(r)).at(-1), apt = routes.some(r => !EVM.includes(r)) ? SHOPA : undefined, url = C.counterLink({ to: TO, apt, routes, first, name }), [net, cur] = first.split(':');
+  ok(!/[&?](amt|inv|t)=/.test(url) && C.qrBits(url) <= C.LINK_BITS, url); const p = onPage(url), shown = p.n; ok(name === shown || (shown.endsWith('\u2026') && name.startsWith(shown.slice(0, -1))), shown);
+  eq([p.open, p.a, p.h, p.t, p.m, p.apt, p.routes.map(String).join(), String(p.first), p.line], [true, '', undefined, undefined, TO.toLowerCase(), apt || null, C.ROUTES.filter(r => routes.includes(r)).map(r => r.replace(':', ',')).join(), net + ',' + cur, new URL(url).hash.slice(1)], 'the payment page');
+  openNet = 'solana'; const { ways, open, ...now } = inWallet(url), same = { to: '', net, m: TO.toLowerCase(), cur, amt: '', item: '', name: shown, inv: '', structured: true }; eq(now, same); eq([open, ways.length], [true, routes.length], 'NoN Wallet');
+  eq(Object.fromEntries(Object.entries(inOldApp(url)).map(([k, v]) => [k, /^0x/i.test(v) ? v.toLowerCase() : v])), same, 'NoN Wallet 1.1.0'); }
+{ const url = C.counterLink({ to: TO, routes: ['bnb:USDT', 'bnb:USDC', 'base:USDC', 'xlayer:USDT'], first: 'bnb:USDT', name: 'x' }), way = p => { const d = inWallet(url, p); return d.net + ':' + d.cur; };
+  openNet = 'xlayer'; eq(way(), 'xlayer:USDT', 'no money known: the open network'); cache['bnb:0xme'] = { b: { USDT: '0.29', USDC: 3 } }; cache['base:0xme'] = { b: { USDC: 7.5 } };
+  eq([way(), way(['bnb', 'USDT']), way(['bnb', 'x']), way(['xlayer', 'USDT']), way(['eth', 'USDT'])], ['base:USDC', 'bnb:USDT', 'bnb:USDC', 'xlayer:USDT', 'base:USDC'], 'where there is most; the network he chose; the coin he has');
+  for (const k in cache) delete cache[k]; cache['bnb:0xme'] = { b: { USDT: '0.29' } }; openNet = 'solana'; const d = inWallet(C.counterLink({ to: TO, id: C.newId(), routes: ['base:USDC', 'bnb:USDT'], first: 'base:USDC', cents: 29n, name: '' })); eq(d.net, 'bnb', '0.29 is enough for 0.29'); delete cache['bnb:0xme'];
+  eq([C.fromStand('0x' + 'ab'.repeat(16) + '0'.repeat(30) + '01'), C.fromStand(C.newId()), C.fromTill('0x' + 'ab'.repeat(16) + '0'.repeat(30) + '01'), C.fromStand('0x' + 'ab'.repeat(32))], [true, false, false, false], 'whose number it is');
+  for (const [src, from, to] of [[page, 'openId', 'function startPick'], [wallet, 'standId', 'function payLinkFromCounter']]) ok(C.fromStand(new Function('ethers', cut(src, 'function ' + from, to) + 'return ' + from + '();')(E)), from); }
 const room = k => s => [...s].length <= k;
 eq(C.shortName('Кофейня на углу большой площади', room(18)), 'Кофейня на углу\u2026'); eq(C.shortName('  Corner   Coffee ', room(90)), 'Corner Coffee'); eq(C.shortName('a\ud800b', room(90)), 'ab'); eq(C.shortName('Кофе', room(1)), '');
 eq(C.counterLink({ to: TO, id: C.newId(), routes: ['bnb:USDT', 'aptos:USDT'], first: 'aptos:USDT', cents: 1n }).match(/&net=.*?&w=\d+/)[0].replace(/&amt.*&w/, '&w'), '&net=bnb&cur=USDT&w=1', 'no Aptos address, no Aptos in the code; never the first way');
@@ -97,7 +112,7 @@ const aptFetch = async (url, o) => {
   const b = o.body && JSON.parse(o.body);
   if (path === '/') return J(200, { ledger_version: String(apt.high) });
   if (path.endsWith('/item')) return apt.done.has(b.key.merchant + b.key.invoice) ? J(200, true) : J(404, { error_code: 'table_item_not_found' });
-  if (path === '/graphql'){ const v = b.variables, l = apt.late ? [] : apt.came.filter(x => x.to === v.a && (!v.v || x.v >= v.v)).sort((x, y) => y.v - x.v);
+  if (path === '/graphql'){ const v = b.variables, l = apt.late ? [] : apt.came.filter(x => x.to === v.a && (!v.v || x.v >= v.v) && (!v.f || x.by === v.f)).sort((x, y) => y.v - x.v);
     return J(200, { data: { fungible_asset_activities: l.map(x => ({ transaction_version: x.v, transaction_timestamp: '2026-12-31T19:00:00.5', asset_type: x.token, amount: x.amount, entry_function_id_str: x.by })) } }); }
   const tx = (liar[owner] || {})[path] || apt.tx[path.split('/').pop()]; return tx ? J(200, tx) : J(404, { error_code: 'version_not_found' });
 };
@@ -135,7 +150,14 @@ s = sale({ cents: '50000' }); put('bnb', s); seen(s, await C.look(s)); eq((await
 s = sale(); liar['binance.org'] = { ['bnb' + s.id]: { m: TO, a: C.toUnits(1000n, 18), b: BUYER, t: C.NETS.bnb.tokens.USDT.a } };
 l = await C.look(s); height.bnb = 6000;
 if (l.found){ seen(s, l); await C.confirm(s); height.bnb = 6010; c = await C.confirm(s); ok(!c.done, 'a lying node alone is not enough'); }
-delete liar['binance.org'];
+/* However long it lies. */
+s = sale(); const lie = { m: TO, a: C.toUnits(1000n, 18), b: BUYER, t: C.NETS.bnb.tokens.USDT.a }; for (const u of C.NETS.bnb.call) if (C.ownerOf(u) === 'binance.org') liar['binance.org'] = { ['bnb' + s.id]: lie };
+s.seen = { net: 'bnb', cur: 'USDT', owner: 'binance.org', at: Date.now() }; const honest = C.NETS.bnb.call.filter(u => C.ownerOf(u) !== 'binance.org'), told = async () => { for (const h of [0, 40, 200, 900, 4000]){ height.bnb = 6100 + h; for (let i = 0; i < 5; i++){ c = await C.confirm(s); ok(c.gone || !c.done, 'never paid on the word of one'); if (c.gone) return; } } };
+await told(); for (const u of honest.slice(1)) down.add(C.ownerOf(u)); await told(); down.clear(); delete liar['binance.org'];
+/* A node that lags does not hold the sale up: the next one is asked. */
+s = sale(); put('bnb', s); height.bnb = 6900; liar['publicnode.com'] = { ['bnb' + s.id]: null }; s.seen = { net: 'bnb', cur: 'USDT', owner: 'binance.org', at: Date.now() }; await C.confirm(s); await C.confirm(s); height.bnb = 6910; await C.confirm(s); c = await C.confirm(s); eq([c.done, c.second], [true, true], 'the third one saw it'); delete liar['publicnode.com'];
+/* A payment by the reusable code: the till has not seen it by its number, so the first owner is not known yet. */
+s = sale({ id: '0x' + 'ab'.repeat(16) + '0'.repeat(30) + '01', routes: C.ROUTES }); put('bnb', s); height.bnb = 6950; s.seen = { net: 'bnb', cur: 'USDT' }; c = await C.confirm(s); ok(s.seen.owner && s.seen.second && s.seen.owner !== s.seen.second, 'two different owners'); eq(c.done, false); height.bnb = 6956; eq((await C.confirm(s)).done, true); delete sales['bnb' + s.id]; eq((await C.confirm(s)).gone, true);
 
 /* Nobody else answers: four times the depth instead of a second opinion. */
 s = sale(); put('bnb', s); height.bnb = 7000; seen(s, await C.look(s));
@@ -185,7 +207,7 @@ eq(await C.paidEvent(s), { tx: apt.tx[v].hash, received: '9.90', fee: '0.10' });
 s = aSale(); await C.look(s); aPut(s); apt.late = true; l = await C.look(s); eq([l.coming, l.found], [true, undefined], 'the mark alone is not a payment'); apt.late = false; eq((await C.look(s)).net, 'aptos');
 /* The first node lies, or nobody else answers. */
 s = aSale(); await C.look(s); v = aPut(s); l = await C.look(s); s.seen = { ...l.found, net: l.net, cur: l.cur, owner: l.owner, at: Date.now() }; const other = C.NETS.aptos.call.map(C.ownerOf).find(x => x !== l.owner); liar[other] = { ['/transactions/by_version/' + v]: { ...apt.tx[v], events: [] } };
-for (let i = 0; i < 5; i++) eq((await C.confirm(s)).done, false, 'two nodes disagree: not paid'); delete liar[other]; down.add(other); s.seen.tries = 0; for (let i = 0; i < 5; i++) eq((await C.confirm(s)).done, false); eq((await C.confirm(s)).done, true, 'nobody else: the first one again after a while'); down.clear();
+for (let i = 0; i < 20; i++) eq((await C.confirm(s)).done, false, 'two nodes disagree: not paid, however long'); delete liar[other]; down.add(other); s.seen.tries = 0; for (let i = 0; i < 5; i++) eq((await C.confirm(s)).done, false); eq((await C.confirm(s)).done, true, 'nobody else: the first one again after a while'); down.clear();
 /* Under our number: a cent, a coin of nobody, another shop, a failed transaction, somebody else's module. */
 for (const [o, why] of [[{ cents: '1' }, 'a cent'], [{ token: '0x' + 'ee'.repeat(32) }, 'a coin of nobody']]){ s = aSale(); await C.look(s); aPut(s, o); l = await C.look(s); ok(l.found && l.cur === null, why); }
 for (const [o, why] of [[{ to: '0x' + 'dd'.repeat(32) }, 'another shop'], [{ success: false }, 'failed'], [{ type: '0x' + 'ab'.repeat(32) + '::pay::Paid' }, 'a module of somebody else'], [{ id: C.newId() }, 'another number']]){ s = aSale(); await C.look(s); aPut(s, o); eq((await C.look(s)).found, undefined, why); }
@@ -195,6 +217,10 @@ s = aSale(); await C.look(s); await C.strangers(s, new Set()); const x0 = ++apt.
 eq(await C.strangers(s, new Set()), [{ net: 'aptos', cur: 'USDT', tx: 'v' + x0, from: '', amount: '10.00' }]); eq(await C.strangers(s, new Set(['v' + x0])), [], 'refused once');
 eq([C.aptAddress('0x' + 'A1'.repeat(32)), C.aptAddress('0x' + 'a'.repeat(63)), C.aptAddress(TO), C.aptAddress('0x' + '0'.repeat(62) + '0a'), C.aptAddress('kofeinya')], ['0x' + 'a1'.repeat(32), '0x0' + 'a'.repeat(63), null, null, null]);
 for (const path of ['/transactions', '/transactions/simulate', '/transactions/encode_submission', '/view', '/accounts/' + SHOPA, '/tables/0x1/item']){ await assert.rejects(C.aptGet(path, {}), /not a read/, path); n++; }
+
+/* What came in the last minutes, with everything needed to check it. */
+{ const id = '0x' + 'cd'.repeat(16) + '0'.repeat(30) + '01', x = aSale({ id }); await C.look(x); const v = aPut(x), rows = (await C.aptFresh(SHOPA, {})).filter(r => r.id === id); eq([rows.length, rows[0].version, rows[0].amount, !!rows[0].owner], [1, String(v), '10.00', true]);
+  const y = { id, to: TO, apt: SHOPA, routes: C.ROUTES, cents: '1000', at: Date.now(), seen: { net: 'aptos', cur: rows[0].cur, version: rows[0].version, owner: rows[0].owner } }; eq((await C.confirm(y)).done, true); ok(y.seen.second !== rows[0].owner, 'two owners on Aptos'); }
 
 /* Only reads go out. */
 await assert.rejects(C.rpc(C.NETS.bnb, 'eth_sendRawTransaction', ['0x00'])); n++;
@@ -206,6 +232,14 @@ const day = [{ at: Date.parse('2026-12-30T10:05:00'), no: 7, cur: 'USDT', net: '
              { at: Date.parse('2026-12-30T11:05:00'), no: 8, cur: 'USDC', net: 'base', amount: '10.00', received: '9.90', fee: '0.10', to: TO, item: 'tea, "big"' }];
 eq(C.totals(day), { n: 2, sum: [['USDT', '5.86'], ['USDC', '10.00']], got: [['USDT', '5.8014'], ['USDC', '9.90']], price: [['UAH', '250.00']] });
 const table = C.csv(day, ['Date', 'Time']); ok(table.includes("'=cmd() x2")); ok(table.includes('"tea, ""big"""')); eq(table.split('\r\n').length, 4);
+
+/* ---------- words ---------- */
+const { ROWS, WORDS, LANGS } = require('../till/www/words.js'), app = fs.readFileSync(new URL('../till/www/app.js', import.meta.url), 'utf8');
+for (const r of ROWS){ eq([r.length, r.every(x => typeof x === 'string' && x.trim() === x && x !== '')], [1 + Object.keys(LANGS).length, true], r[0]); const marks = x => [...new Set(x.match(/%[a-z]/g) || [])].sort().join(); for (const x of r.slice(2)) eq(marks(x), marks(r[1]), r[0] + ': ' + x); }
+eq(new Set(ROWS.map(r => r[0])).size, ROWS.length, 'every key once');
+const quoted = new Set((app.match(/'\w+'/g) || []).map(x => x.slice(1, -1)));
+for (const m of app.matchAll(/\bT\(([^()]*(?:\([^()]*\))?[^()]*)[,)]/g)) for (const k of m[1].split(/[?:]/).slice(m[1].includes('?') ? 1 : 0)){ const w = /^\s*'(\w+)'\s*$/.exec(k.split(',')[0]); if (w) ok(WORDS.en[w[1]], 'no words for ' + w[1]); }
+eq(ROWS.map(r => r[0]).filter(k => !quoted.has(k)), [], 'words nobody uses');
 
 /* ---------- PIN ---------- */
 const salt = C.newSalt(); eq(await C.pinHash('1234', salt), await C.pinHash('1234', salt)); ok(await C.pinHash('1234', salt) !== await C.pinHash('1235', salt));

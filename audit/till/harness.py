@@ -22,10 +22,10 @@ def netof(u):
     return 'eth'
 class Chain:
     def __init__(s): s.t0=time.time(); s.sales={}; s.logs=[]; s.rcp={}; s.down=False; s.names={'kofeinya':A.lower()}; s.contracts=set(); s.methods=set(); s.rates=True; s.asked=0; s.outside=[]; s.paid=[]; s.hints=True; s.deaf=set(); s.back={}; s.apt=[]; s.lag=0; s.sentio=True; s.paths=set()
-    def event(s,way,cents,at,till=False,to=A,hint=None):
+    def event(s,way,cents,at,till=False,to=A,hint=None,stand=False):
         # a payment that is already in the chain and that our server has noticed
         n=way.split(':')[0]; a,d=TOK[way]; i=len(s.paid)+1; pad=lambda x:'0x'+'0'*24+x.lower()[2:]; w=lambda x:hex(x)[2:].zfill(64)
-        tx='0x'+hex(i)[2:].zfill(64); u=cents*10**(d-2); inv=hex(0xabc000+i)[2:].zfill(32)+('0' if till else '7')*32
+        tx='0x'+hex(i)[2:].zfill(64); u=int(cents*10**(d-2)); inv=hex(0xabc000+i)[2:].zfill(32)+('0'*30+'01' if stand else ('0' if till else '7')*32)
         s.rcp[tx]={'logs':[{'address':PAY[n],'topics':['0x5862fc5c885dd22d0d12c28144427d16ae076a4ce245f7525c310fcc15d08861',pad(to),pad('0x'+'77'*20),pad(a)],'data':'0x'+w(u-u//100)+w(u//100)+w(0)+inv}]}
         s.logs.append((n,s.height(n)-int((time.time()-at)/{'bnb':.45,'eth':12,'base':.2,'xlayer':1}[n]),dict(s.rcp[tx]['logs'][0],transactionHash=tx)))
         s.sales[(n,'0x'+inv)]=(to,u,'0x'+'77'*20,a); s.paid.append({'net':n,'tx':tx,'at':int(at),'to':(hint or to).lower(),'id':'0x'+inv}); return s.paid[-1]

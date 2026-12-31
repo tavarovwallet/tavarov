@@ -14,7 +14,7 @@
    The same file runs in the browser and in the tests (tests/till.test.mjs). */
 'use strict';
 const Core = (() => {
-const VERSION = '2.1.0';
+const VERSION = '2.2.0';
 const SITE = 'https://wallet.tavarov.com';      // where the payment page lives
 
 /* ---------- Networks ----------
@@ -149,6 +149,11 @@ const bytesHex = b => [...b].map(x => x.toString(16).padStart(2, '0')).join('');
    The payment page stops taking a payment fifteen minutes after the code was
    drawn; a waiting till draws a fresh one long before that.
 
+   The reusable code is the same line without amt, inv and t: it is printed once
+   and anybody may scan it any day. The customer types the amount, and his side
+   makes up the invoice number, ending it in thirty zeros and 01: that is how
+   the till tells such a payment from the others (fromStand).
+
    At arm's length the app on people's phones reads a grid of 57 dots, not 61,
    so a line that does not fit into 57 gives up a part of the shop's name. */
 const LINK_TTL = 900, LINK_BITS = 2192;
@@ -167,8 +172,8 @@ const caps = h => '0x' + h.slice(2).toUpperCase();
 function counterLink(o){
   const ways = o.routes.filter(r => !r.startsWith('aptos:') || o.apt), old = ways.filter(r => !r.startsWith('aptos:'));
   const [net, cur] = (old.includes(o.first) ? o.first : old[0]).split(':'), mask = ways.reduce((m, r) => m | (1 << ROUTES.indexOf(r)), 0);
-  const url = SITE + '/pay#pay=tavarov:pay?m=' + caps(o.to) + '&net=' + net + '&cur=' + cur + '&amt=' + centsStr(o.cents) + '&inv=' + caps(o.id)
-    + '&w=' + mask + '&t=' + (o.t || Math.floor(Date.now() / 1000) + LINK_TTL).toString(36) + (ways.length > old.length ? '&ap=' + b64(o.apt) : '');
+  const url = SITE + '/pay#pay=tavarov:pay?m=' + caps(o.to) + '&net=' + net + '&cur=' + cur + (o.id ? '&amt=' + centsStr(o.cents) + '&inv=' + caps(o.id) : '')
+    + '&w=' + mask + (o.id ? '&t=' + (o.t || Math.floor(Date.now() / 1000) + LINK_TTL).toString(36) : '') + (ways.length > old.length ? '&ap=' + b64(o.apt) : '');
   const name = shortName(o.name, n => qrBits(url + '&name=' + forLink(n)) <= LINK_BITS);
   return name ? url + '&name=' + forLink(name) : url;
 }
@@ -299,7 +304,7 @@ function race(all, logs, go){
     next();
   });
 }
-const others = (list, o) => list.filter(u => !o.not || ownerOf(u) !== o.not);
+const others = (list, o) => list.filter(u => ![].concat(o.not || []).includes(ownerOf(u)));
 function rpc(net, method, params, o = {}){
   if (!READ_ONLY.has(method)) return Promise.reject(new Error('not a read: ' + method));
   return race(others(o.logs ? net.logs : net.call, o), o.logs, u => ask(u, method, params, o.ok, o.ms));
@@ -403,7 +408,17 @@ async function look(sale){
 
 /* "Paid" is said only when the payment has stayed in the chain for a few
    blocks AND a second node, run by somebody else, says the same. If nobody
-   else answers, the till waits four times longer instead. */
+   else answers, the till waits four times longer instead. If somebody answers
+   and does not see the payment, waiting does not help: the next one is asked,
+   and so on in a circle, until there are two who do. */
+async function second(s, ask, agree){
+  const no = s.no || (s.no = []);
+  try {
+    const r = await ask([s.owner, ...no]);
+    if (agree(r)) s.second = r.owner; else no.push(r.owner);
+    return !!s.second || 'against';
+  } catch (e) { const was = no.length; s.no = []; return was ? 'against' : false; }
+}
 async function confirm(sale){
   const s = sale.seen, net = NETS[s.net], need = BigInt(sale.cents) >= BIG ? net.confBig : net.conf;
   if (net.apt){
@@ -411,22 +426,19 @@ async function confirm(sale){
        five tries without an answer the first one is asked again. */
     s.tries = (s.tries || 0) + 1;
     const agree = r => r.list.some(p => p.id === sale.id && coinOf(sale, s.net, p) === s.cur);
-    try { const r = await aptRecords(s.version, s.tries < 6 ? { not: s.owner, ms: 3000 } : {}); if (agree(r)) s.second = r.owner; } catch (e) { /* the next try */ }
+    if (!s.second && !(await second(s, not => aptRecords(s.version, { not, ms: 3000 }), agree)) && s.tries > 5)
+      try { const r = await aptRecords(s.version); if (agree(r)) s.second = r.owner; } catch (e) { /* the next try */ }
     return { have: s.tries, need: 1, second: !!s.second, done: !!s.second };
   }
   const now = Math.max(s.last || 0, await blockNumber(net));
   s.last = now;
   if (!s.block) s.block = now;
   const again = await saleOf(net, sale.id);
+  if (!s.owner) s.owner = again.owner;
   if (!again.sale || coinOf(sale, s.net, again.sale) !== s.cur) return { gone:true };
-  if (!s.second){
-    try {
-      const other = await saleOf(net, sale.id, { not: s.owner, ms: 4000 });
-      if (other.sale && coinOf(sale, s.net, other.sale) === s.cur) s.second = other.owner;
-    } catch (e) { /* nobody else to ask right now */ }
-  }
+  const said = s.second ? true : await second(s, not => saleOf(net, sale.id, { not, ms: 4000 }), r => !!r.sale && coinOf(sale, s.net, r.sale) === s.cur);
   const have = now - s.block;
-  return { have, need, second: !!s.second, done: have >= need && (!!s.second || have >= need * 4) };
+  return { have, need, second: !!s.second, done: have >= need && (!!s.second || (!said && have >= need * 4)) };
 }
 
 /* The transaction and the exact split, for the receipt. Not needed to say
@@ -534,7 +546,11 @@ async function aptPayments(to, since, until, offset){
 /* The last five minutes of it, with the sums. */
 async function aptFresh(to, mark){
   const { list } = await aptPayments(to, Date.now() - 300000, Date.now() + 60000), out = [];
-  for (const x of list){ if (mark[x.tx]) continue; out.push(...(await paidIn('aptos', x.tx, to)).map(r => ({ ...r, at: x.at }))); mark[x.tx] = 1; }
+  for (const x of list){
+    if (mark[x.tx]) continue;
+    const version = x.tx.slice(1), r = await aptRecords(version);
+    out.push(...r.list.filter(p => p.merchant === to).map(aptRow).filter(Boolean).map(p => ({ ...p, at:x.at, version, owner:r.owner }))); mark[x.tx] = 1;
+  }
   return out;
 }
 /* Has this Aptos address ever held anything? A new wallet has not, a mistyped address neither. */
@@ -558,6 +574,8 @@ async function fresh(to, mark){
 }
 /* The till's own invoice numbers end in sixteen zero bytes, nobody else's do. */
 const fromTill = id => /0{32}$/.test(id);
+/* A payment by the reusable code: www/pay.html and www/index.html number it so. */
+const fromStand = id => /0{30}01$/.test(id);
 /* What the contract says was given back to the customer, as money. */
 async function givenBack(r){
   if (NETS[r.net].apt) return null;
@@ -619,6 +637,6 @@ function csv(list, head){
 
 return { VERSION, SITE, NETS, ROUTES, NAME_RE, ZERO, SEL, TOPIC, LINK_TTL, LINK_BITS, RATE_OLD, READ_ONLY, APT_READS, txUrl, qrParts, qrBits, netsOf, coinsOn, cents, centsStr, toUnits, unitsStr, micro, toDollars,
          shortName, counterLink, newId, keccak, checkAddress, aptAddress, ownerOf, rpc, aptGet, aptRecords, aptPayments, aptFresh, aptUsed, blockNumber, resolveName, isContract, saleOf, coinOf,
-         look, confirm, paidEvent, strangers, payments, paidIn, fresh, fromTill, givenBack, fetchRates, pinHash, newSalt, totals, csv };
+         look, confirm, paidEvent, strangers, payments, paidIn, fresh, fromTill, fromStand, givenBack, fetchRates, pinHash, newSalt, totals, csv };
 })();
 if (typeof module !== 'undefined') module.exports = Core;

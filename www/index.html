@@ -11820,28 +11820,34 @@ function payLinkFromUrl(text){
    ту, где у этого кошелька по последним остаткам хватает денег, начиная с
    удобной магазину. Нигде не хватает — открытую сейчас сеть, а если магазин
    в ней не принимает, — удобную магазину. Сеть выбрал сам покупатель (pick:
-   сеть и монета на экране) — остаёмся в ней, выбираем только монету. */
+   сеть и монета на экране) — остаёмся в ней, выбираем только монету. Сумма ещё
+   не названа (многоразовый код, cents = 0) — берём ту, где долларов больше. */
 const COUNTER_ROUTES = [['bnb','USDT'], ['bnb','USDC'], ['eth','USDT'], ['eth','USDC'], ['base','USDC'], ['xlayer','USDT'], ['xlayer','USDC'], ['aptos','USDT'], ['aptos','USDC']];
 function counterWay(routes, first, cents, pick){
-  const enough = r => { const own = wallet && addressFor(r[0], wallet), hit = own && balCacheAll()[balCacheId(r[0], own)]; return !!(hit && hit.b) && parseFloat(hit.b[r[1]]) * 100 >= cents; };
-  const here = pick ? routes.filter(r => r[0] === pick[0]) : [];
-  if (here.length) return here.find(r => r[1] === pick[1] && enough(r)) || here.find(enough) || here.find(r => r[1] === pick[1]) || here[0];
-  const order = [first].concat(routes.filter(r => r !== first));
+  const has = r => { const own = wallet && addressFor(r[0], wallet), hit = own && balCacheAll()[balCacheId(r[0], own)]; return hit && hit.b && Math.floor(parseFloat(hit.b[r[1]]) * 100 + 1e-6) || 0; };
+  const enough = r => has(r) >= (cents || 1), here = pick ? routes.filter(r => r[0] === pick[0]) : [];
+  const order = here.length ? here : [first].concat(routes.filter(r => r !== first));
+  if (!cents) order.sort((a, b) => has(b) - has(a));
+  if (here.length) return here.find(r => r[1] === pick[1] && enough(r)) || order.find(enough) || here.find(r => r[1] === pick[1]) || here[0];
   return order.find(enough) || order.find(r => r[0] === network) || first;
 }
 /* С 31.12.2026 касса рисует обычный tavarov:pay?…, который понимают и старые
    версии, а способы оплаты кладёт рядом, в поле w (биты по тому же списку).
-   У Aptos адреса свои, поэтому адрес магазина там — отдельно, в поле ap. */
+   У Aptos адреса свои, поэтому адрес магазина там — отдельно, в поле ap.
+   Нет номера счёта — это многоразовый код (1.01.2027): его печатают один раз,
+   сумму вводит покупатель, а номер придумывает кошелёк (standId). */
 function counterChoice(out, w, ap, pick){
   const mask = /^\d{1,3}$/.test(w || '') ? Number(w) : 0, first = COUNTER_ROUTES.find(r => r[0] === out.net && r[1] === out.cur);
-  if (!mask || !first || !out.amt) return;
+  if (!mask || !first || (!out.amt && out.inv)) return;
   const apt = /^[\w-]{43}$/.test(ap || '') ? '0x' + Array.from(atob(ap.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0).toString(16).padStart(2, '0')).join('') : '';
   const routes = COUNTER_ROUTES.filter((r, i) => mask & (1 << i) && ENABLED_NETS.includes(r[0]) && (r[0] !== 'aptos' || APT.isAddress(apt)));
   if (!routes.includes(first)) return;
-  [out.net, out.cur] = counterWay(routes, first, Math.round(parseFloat(out.amt) * 100), pick);
+  [out.net, out.cur] = counterWay(routes, first, Math.round(parseFloat(out.amt) * 100) || 0, pick);
   if (out.net === 'aptos') out.m = apt;
-  out.ways = routes;
+  out.ways = routes; out.open = !out.inv;
 }
+/* По хвосту «тридцать нулей и 01» касса узнаёт оплату по многоразовому коду. */
+function standId(){ return ethers.utils.hexlify(ethers.utils.randomBytes(16)) + '0'.repeat(30) + '01'; }
 function payLinkFromCounter(raw){
   try{
     const b = Uint8Array.from(atob(raw.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
@@ -12319,6 +12325,9 @@ async function applyScannedPayment(text, pick){
   syncDonateHint('');
   /* Новый код — новая покупка: ошибка от прошлой попытки к ней не относится (SCAN-FIX-V1). */
   try{ clearSendResult(); } catch(e){}
+  /* Многоразовый код: номер счёта один на всё время, пока код в руках, — и после
+     смены сети тоже. Сумму от прошлой покупки стираем, введённую сейчас — нет. */
+  if (d.open){ d.inv = (pick && scannedLine && scannedLine.text === text && scannedLine.inv) || standId(); if (!pick) document.getElementById('sendAmount').value = ''; }
   scannedFix = null; scannedLine = null;
   scannedMerchant = null; scannedName = ''; scannedInvoice = ''; scannedNetwork = null;
   scannedSolRef = (d.solRef && d.to) ? { to: d.to, ref: d.solRef } : null;
@@ -12373,7 +12382,7 @@ async function applyScannedPayment(text, pick){
     switchNetwork(switchedTo);
   }
   scannedNetwork = intendedNetwork || null;
-  if (scannedNetwork) scannedLine = { text, net: network, nets: canPay || [network], table: NETWORKS };
+  if (scannedNetwork) scannedLine = { text, net: network, nets: canPay || [network], table: NETWORKS, inv: d.open ? d.inv : '' };
   if (canPay && canPay.length > 1) tillNote = t('k8053021c') + canPay.filter(n => n !== network).map(n => NETWORKS[n].name).join(', ') + t('kfa13eb6c');
 
   /* Код продавца суммы не содержит — спрашиваем у контракта, чего продавец
@@ -12413,7 +12422,7 @@ async function applyScannedPayment(text, pick){
     } catch(e){ /* касса молчит — спросим у контракта */ }
   }
 
-  if (d.structured && !d.amt && d.m){
+  if (d.structured && !d.amt && d.m && !d.open){
     if (!chargesAddress()){
       chargeNote = t('k0b2f815e');
     } else {
@@ -12549,11 +12558,12 @@ async function applyScannedPayment(text, pick){
   const shopRoot = lookalikeRoot(d.name);
   if (shopRoot) parts.unshift(lookalikeText(d.name, shopRoot));
   if (switchedTo) parts.unshift(t('kf9c5e148') + NETWORKS[network].name);
-  if (tillNote && d.amt) parts.push(tillNote);
+  if (tillNote && (d.amt || d.open)) parts.push(tillNote);
   box.textContent = parts.join('. ') + '.';
   box.className = 'notice notice-' + (shopRoot ? 'warn' : 'info');
   box.style.textAlign = 'left';
   box.classList.remove('hidden');
+  if (d.open && !d.amt && !document.getElementById('sendAmount').value) document.getElementById('sendAmount').focus();
 }
 
 /* ===================== Имена вместо адресов =====================

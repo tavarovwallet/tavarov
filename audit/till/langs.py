@@ -2,7 +2,7 @@ import os,sys; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from harness import *
 CHECK="""(W)=>{const out=[];if(innerWidth>W)out.push("the page is wider than the phone: "+innerWidth);if(document.documentElement.scrollWidth>W+1)out.push('page '+document.documentElement.scrollWidth);
 for(const e of document.querySelectorAll('button,a.ghost,.tabs,.bar,h1,h2,.figure,.label,.hint,.pair,.lead,.under,.month b,.list b,summary,.set-link,.seg button,.card p,.address')){const r=e.getBoundingClientRect();if(!r.width||e.closest('.goods'))continue;if(r.right>W+1||r.left<-1)out.push(e.tagName+'.'+e.className+' out '+Math.round(r.left)+'..'+Math.round(r.right)+' '+e.textContent.slice(0,40));if(e.scrollWidth>e.clientWidth+2&&getComputedStyle(e).overflow!=='hidden'&&getComputedStyle(e).display!=='inline')out.push(e.tagName+'.'+e.className+' cut '+e.scrollWidth+'>'+e.clientWidth+' '+e.textContent.slice(0,40))}
-const c=document.getElementById('charge');if(c){const r=c.getBoundingClientRect();if(r.bottom>innerHeight+1)out.push('charge below the screen '+Math.round(r.bottom)+'>'+innerHeight)}
+const c=document.getElementById('charge');if(c){const r=c.getBoundingClientRect();if(r.bottom>innerHeight+1)out.push('charge below the screen '+Math.round(r.bottom)+'>'+innerHeight);const s=document.querySelector('.pad>.plain').getBoundingClientRect();if(s.bottom>innerHeight+1||s.top<r.bottom-1)out.push('the reusable code button '+Math.round(s.top)+'..'+Math.round(s.bottom)+'>'+innerHeight)}
 const q=document.querySelector('.card');if(q){const r=q.getBoundingClientRect();if(r.bottom>innerHeight+1&&innerHeight>600)out.push('code below the screen '+Math.round(r.bottom)+'>'+innerHeight)}
 return out}"""
 async def main():
@@ -19,7 +19,14 @@ async def main():
                     if o: bad+=1; print(w,h,l,name,o[:4]); await p.screenshot(path=f'/tmp/till-bad-{w}-{l}-{name}.png')
                 await look('s1'); await p.fill('#view input.field',A); await p.wait_for_timeout(650); await look('s1b'); await p.check('.tick input'); await p.click('#view .big'); await look('s2'); await p.context.close()
                 p=await open_page(b,ch,w,h,port=port,lang='en-US',cfg=big,store={'tavarov.pay.lang.v1':l,'tavarov.pay.history.v1':day(5)},touch=touch)
-                await look('till'); 
+                await look('till'); await p.click('.pad>.plain'); await p.wait_for_timeout(150); await look('stand')
+                if l in ('ru','pt','tg'):
+                    ch.event('bnb:USDT',123456,time.time(),stand=True)
+                    for i in range(170):
+                        await p.wait_for_timeout(100)
+                        if await p.evaluate('document.body.dataset.screen')=='paid': break
+                    await look('stand-paid'); await p.click('.done .big'); await look('stand-last')
+                await p.click('.acts .ghost >> nth=3')
                 for k in '18471000': await p.click(f'.keys button:text-is("{k}")')
                 await look('till-typed'); await p.click('#charge'); await p.wait_for_timeout(150); await look('wait'); s=await p.evaluate("JSON.parse(localStorage.getItem('tavarov.pay.open.v1'))"); ch.pay(s)
                 for i in range(60):
