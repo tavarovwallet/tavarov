@@ -16,7 +16,7 @@ export const URL = 'http://localhost:' + PORT + '/index.html';
    него забыть — все проверки падали с «соединение отклонено», как будто
    сломалось приложение. Проверка не должна зависеть от того, что кто-то
    помнит лишний шаг. */
-const ROOT = process.env.AUDIT_WWW || '/home/claude/apk/www';
+const ROOT = path.resolve(process.env.AUDIT_WWW || new globalThis.URL('../www', import.meta.url).pathname);
 const TYPES = { '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.mjs':'text/javascript; charset=utf-8',
                 '.json':'application/json; charset=utf-8', '.css':'text/css; charset=utf-8',
                 '.png':'image/png', '.svg':'image/svg+xml', '.webp':'image/webp' };
@@ -51,12 +51,14 @@ async function serveApp() {
 export async function boot(opts = {}) {
   await serveApp();
   const browser = await chromium.launch({
-    executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome',
+    /* Там, где лежит браузер из Playwright; AUDIT_CHROME — если нужен другой. */
+    executablePath: process.env.AUDIT_CHROME || undefined,
     args: ['--no-sandbox']
   });
   const ctx = await browser.newContext({
     viewport: { width: 414, height: 896 },
     deviceScaleFactor: 2,
+    bypassCSP: true,          // сам Playwright ждёт условий через eval, а правило страницы его запрещает
     permissions: []
   });
   const page = await ctx.newPage();

@@ -927,7 +927,7 @@
  "kf3aeff38": "The name “",
  "k3bb2f026": "” has no Solana address yet. Ask the recipient to open NoN Wallet once — the address links itself. Or paste their Solana address.",
  "k8053021c": "You can also pay this till on: ",
- "kfa13eb6c": " — switch the network at the top and scan the sticker again",
+ "kfa13eb6c": " — switch the network at the top",
  "k731e9ba7": "The partner program works on BNB Chain, Ethereum, Base and Solana. Switch to one of them to get your link.",
  "k33bde553": "The partner is set on the network you are on now: ",
  "kae8557a6": ". If you also take payments on other networks, set them there too — each network is separate.",
@@ -1035,5 +1035,7 @@
  "k31d1c0d1": "This code is not a payment, it is a link to the website ",
  "k31d1c0d2": "The wallet could not read this code. Open the payment page: you can pay there from NoN Wallet and from other wallets.",
  "k31d1c0d3": "Open the payment page",
- "k31d1c0d4": "There is no payment address in this code."
+ "k31d1c0d4": "There is no payment address in this code.",
+ "k31d1c0d5": "This code cannot be paid on %a. It can be paid on: %b.",
+ "k31d1c0d6": "Back to %a"
 }

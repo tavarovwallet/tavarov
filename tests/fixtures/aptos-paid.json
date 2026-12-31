@@ -1,0 +1,63 @@
+{
+ "type": "user_transaction",
+ "success": true,
+ "version": "8546673231",
+ "hash": "0xf1e261ae5abde2782a694ed8109c340650c07bb235dea5d1905f064d518e53d7",
+ "timestamp": "1797532904106955",
+ "sender": "0x181928ce8f281ba32482613798d9633d902fcde0db09a1cce46cde90b670bd7d",
+ "events": [
+  {
+   "type": "0x1::fungible_asset::Withdraw",
+   "data": {
+    "amount": "99000",
+    "store": "0x4ce5cd3cf80c96c49ddb6034d8e05594f9a9c01b5c7bb54d9724b6ba7d1d86fe"
+   }
+  },
+  {
+   "type": "0x1::fungible_asset::Deposit",
+   "data": {
+    "amount": "99000",
+    "store": "0x3239b7bc215aa63f5164e19a1c536e35983623b6294141ad1e3fdb75f4ad3f6a"
+   }
+  },
+  {
+   "type": "0x1::fungible_asset::Withdraw",
+   "data": {
+    "amount": "1000",
+    "store": "0x4ce5cd3cf80c96c49ddb6034d8e05594f9a9c01b5c7bb54d9724b6ba7d1d86fe"
+   }
+  },
+  {
+   "type": "0x1::fungible_asset::Deposit",
+   "data": {
+    "amount": "1000",
+    "store": "0x4ce5cd3cf80c96c49ddb6034d8e05594f9a9c01b5c7bb54d9724b6ba7d1d86fe"
+   }
+  },
+  {
+   "type": "0xd8e35e17bd362e6fd140a86fc26f4565119c42af6d66bea026141e632e5f7647::pay::Paid",
+   "data": {
+    "amount": "100000",
+    "asset": "0x357b0b74bc833e95a115ad22604854d6b0fca151cecd94111770e5d6ffc9dc2b",
+    "fee": "1000",
+    "fee_bps": "100",
+    "invoice": "0x29160ad28de2daaae262d740ab2755106e1157ebe9b62905884c275b49a74565",
+    "merchant": "0xd544d7d70077b5e816beb23e2ef0742b3a2a3f292f5148d2510e46eaf790c051",
+    "partner": "0x0",
+    "payer": "0x181928ce8f281ba32482613798d9633d902fcde0db09a1cce46cde90b670bd7d",
+    "to_merchant": "99000",
+    "to_partner": "0"
+   }
+  },
+  {
+   "type": "0x1::transaction_fee::FeeStatement",
+   "data": {
+    "execution_gas_units": "405",
+    "io_gas_units": "111",
+    "storage_fee_octas": "555200",
+    "storage_fee_refund_octas": "0",
+    "total_charge_gas_units": "6068"
+   }
+  }
+ ]
+}

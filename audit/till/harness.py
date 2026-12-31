@@ -1,4 +1,4 @@
-import asyncio,json,http.server,socketserver,threading,functools,os,subprocess,time
+import datetime as D,asyncio,json,http.server,socketserver,threading,functools,os,subprocess,time
 from playwright.async_api import async_playwright
 ROOT=os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','till','www'))
 class H(http.server.SimpleHTTPRequestHandler):
@@ -11,6 +11,9 @@ def serve(port=8813,root=ROOT):
     s=socketserver.ThreadingTCPServer(('127.0.0.1',port),functools.partial(H,directory=root)); threading.Thread(target=s.serve_forever,daemon=True).start(); _s[port]=s
 A='0x5e11e7C0FfeE000000000000000000000000BEeF'
 TOK={'bnb:USDT':('0x55d398326f99059ff775485246999027b3197955',18),'bnb:USDC':('0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d',18),'base:USDC':('0x833589fcd6edb6e08f4c7c32d4f71b54bda02913',6),'eth:USDT':('0xdac17f958d2ee523a2206206994597c13d831ec7',6),'xlayer:USDT':('0x779ded0c9e1022225f8e0630b35a9b54be713736',6),'eth:USDC':('0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',6),'xlayer:USDC':('0xb6ceceab302e2e4948951ee7843fc24e92933061',6)}
+# Aptos: a family of its own
+APT='0x'+'5a'*32; APTPAY='0xd8e35e17bd362e6fd140a86fc26f4565119c42af6d66bea026141e632e5f7647'
+APTTOK={'USDT':'0x357b0b74bc833e95a115ad22604854d6b0fca151cecd94111770e5d6ffc9dc2b','USDC':'0xbae207659db88bea0cbead6da0ed00aac12edcdda169e591cd41c94180b46f3b'}
 PAY={'bnb':'0x1fc681fa250a17e66b57b7150f2eed4e71d1ca35','eth':'0x5046399643c387d93e1467bad3fd7edf3fb459da','base':'0x5046399643c387d93e1467bad3fd7edf3fb459da','xlayer':'0x29a318431053127e2fbf3c0ae9cbaf84cb6aa1d4'}
 def netof(u):
     if 'base' in u: return 'base'
@@ -18,19 +21,47 @@ def netof(u):
     if 'bsc' in u: return 'bnb'
     return 'eth'
 class Chain:
-    def __init__(s): s.t0=time.time(); s.sales={}; s.logs=[]; s.rcp={}; s.down=False; s.names={'kofeinya':A.lower()}; s.contracts=set(); s.methods=set(); s.rates=True; s.asked=0; s.outside=[]; s.paid=[]; s.hints=True; s.deaf=set(); s.back={}
+    def __init__(s): s.t0=time.time(); s.sales={}; s.logs=[]; s.rcp={}; s.down=False; s.names={'kofeinya':A.lower()}; s.contracts=set(); s.methods=set(); s.rates=True; s.asked=0; s.outside=[]; s.paid=[]; s.hints=True; s.deaf=set(); s.back={}; s.apt=[]; s.lag=0; s.sentio=True; s.paths=set()
     def event(s,way,cents,at,till=False,to=A,hint=None):
         # a payment that is already in the chain and that our server has noticed
         n=way.split(':')[0]; a,d=TOK[way]; i=len(s.paid)+1; pad=lambda x:'0x'+'0'*24+x.lower()[2:]; w=lambda x:hex(x)[2:].zfill(64)
         tx='0x'+hex(i)[2:].zfill(64); u=cents*10**(d-2); inv=hex(0xabc000+i)[2:].zfill(32)+('0' if till else '7')*32
         s.rcp[tx]={'logs':[{'address':PAY[n],'topics':['0x5862fc5c885dd22d0d12c28144427d16ae076a4ce245f7525c310fcc15d08861',pad(to),pad('0x'+'77'*20),pad(a)],'data':'0x'+w(u-u//100)+w(u//100)+w(0)+inv}]}
+        s.logs.append((n,s.height(n)-int((time.time()-at)/{'bnb':.45,'eth':12,'base':.2,'xlayer':1}[n]),dict(s.rcp[tx]['logs'][0],transactionHash=tx)))
         s.sales[(n,'0x'+inv)]=(to,u,'0x'+'77'*20,a); s.paid.append({'net':n,'tx':tx,'at':int(at),'to':(hint or to).lower(),'id':'0x'+inv}); return s.paid[-1]
     def hint(s,u):
         q=dict(x.split('=') for x in u.split('?')[1].split('&')); l=sorted([p for p in s.paid if p['to']==q['to'].lower() and int(q['since'])<=p['at']<int(q['until'])],key=lambda p:-p['at']); o,m=int(q['offset']),int(q['limit'])
         return {'sales':[{k:p[k] for k in('net','tx','at')} for p in l[o:o+m]],'more':len(l)>o+m}
+    # ---- Aptos: ledger versions go with the time; the module marks an invoice, the search is a little behind
+    def version(s,at=None): return 8700000000+int(((at or time.time())-s.t0)*130)
+    def apt_in(s,to,cents,cur='USDT',inv=None,at=None,pay=True,by='0x'+'99'*32):
+        at=at or time.time(); u=cents*10000; v=s.version(at)+len(s.apt)+1; s.apt.append({'v':v,'at':at,'to':to,'u':u,'cur':cur,'inv':inv,'pay':pay,'by':by,'tx':'0x'+hex(v)[2:].zfill(64)}); return s.apt[-1]
+    def apt_answer(s,u,body):
+        p=u.split('/v1',1)[1] or '/'; s.paths.add(p.split('/')[1]); s.asked+=1
+        if p=='/': return 200,{'chain_id':1,'ledger_version':str(s.version()),'ledger_timestamp':str(int(time.time()*1e6))}
+        if p.endswith('/item'):
+            k=body['key']; ok=body['key_type']==APTPAY+'::pay::ReceiptKey' and body['value_type']=='bool' and any(x['pay'] and x['to']==k['merchant'] and x['inv']==k['invoice'] for x in s.apt)
+            return (200,True) if ok else (404,{'message':'Table Item not found','error_code':'table_item_not_found','vm_error_code':None})
+        if p.startswith('/transactions/by_version/'):
+            x=next((x for x in s.apt if str(x['v'])==p.split('/')[-1]),None)
+            if not x: return 404,{'message':'not found','error_code':'version_not_found'}
+            if 'sentio' not in u and time.time()-x['at']>86400*12: return 410,{'message':'pruned','error_code':'version_pruned'}
+            fee=x['u']//100; ev=[{'type':'0x1::fungible_asset::Deposit','data':{'amount':str(x['u'])}}]
+            if x['pay']: ev.append({'type':APTPAY+'::pay::Paid','data':{'amount':str(x['u']),'asset':APTTOK[x['cur']],'fee':str(fee),'fee_bps':'100','invoice':x['inv'],'merchant':x['to'],'partner':'0x0','payer':x['by'],'to_merchant':str(x['u']-fee),'to_partner':'0'}})
+            return 200,{'type':'user_transaction','version':str(x['v']),'hash':x['tx'],'success':True,'timestamp':str(int(x['at']*1e6)),'events':ev}
+        if p=='/graphql':
+            q,v=body['query'],body['variables']; t=lambda x:D.datetime.fromtimestamp(x,D.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S')
+            if 'current_fungible_asset_balances' in q: return 200,{'data':{'current_fungible_asset_balances':[{'asset_type':'0xa'}] if any(x['to']==v['a'] for x in s.apt) else []}}
+            l=[x for x in s.apt if x['to']==v['a'] and time.time()-x['at']>=s.lag]
+            l=[x for x in l if x['v']>=v['v']] if 'v' in v else [x for x in l if x['pay'] and v['f']==APTPAY+'::pay::pay' and v['from']<=t(x['at'])<v['to']]; l.sort(key=lambda x:-x['v'])
+            if 'o' in v: l=l[v['o']:v['o']+100]
+            return 200,{'data':{'fungible_asset_activities':[{'transaction_version':x['v'],'transaction_timestamp':t(x['at']),'asset_type':APTTOK[x['cur']],'amount':x['u']*99//100 if x['pay'] else x['u'],'entry_function_id_str':APTPAY+'::pay::pay' if x['pay'] else '0x1::primary_fungible_store::transfer'} for x in l]}}
+        raise ValueError(p)
     def height(s,n): return 1000000+int((time.time()-s.t0)/{'bnb':.45,'eth':1.5,'base':.2,'xlayer':1}[n])
     def pay(s,sale,way='bnb:USDT',cents=None,to=None):
-        n=way.split(':')[0]; a,d=TOK[way]; s.sales[(n,sale['id'].lower())]=(to or sale['to'],int(cents or sale['cents'])*10**(d-2),'0x'+'77'*20,a)
+        n=way.split(':')[0]
+        if n=='aptos': return s.apt_in(to or sale['apt'],int(cents or sale['cents']),way.split(':')[1],sale['id'].lower())
+        a,d=TOK[way]; s.sales[(n,sale['id'].lower())]=(to or sale['to'],int(cents or sale['cents'])*10**(d-2),'0x'+'77'*20,a)
     def transfer(s,to,way,cents,tx):
         n=way.split(':')[0]; a,d=TOK[way]; pad=lambda x:'0x'+'0'*24+x.lower()[2:]
         s.logs.append((n,s.height(n)+1,{'address':a,'topics':['0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef',pad('0x'+'99'*20),pad(to)],'data':'0x'+hex(cents*10**(d-2))[2:].zfill(64),'transactionHash':tx}))
@@ -41,7 +72,7 @@ class Chain:
         if m=='eth_getTransactionReceipt': return None if p[0] in s.deaf else s.rcp.get(p[0],{'logs':[]})
         if m=='eth_getLogs':
             q=p[0]; f,t=int(q['fromBlock'],16),int(q['toBlock'],16); ads=q['address'] if isinstance(q['address'],list) else [q['address']]
-            return [dict(l,blockNumber=hex(b)) for k,b,l in s.logs if k==n and f<=b<=t and l['address'].lower() in [x.lower() for x in ads] and l['topics'][0]==q['topics'][0]]
+            return [dict(l,blockNumber=hex(b)) for k,b,l in s.logs if k==n and f<=b<=t and l['address'].lower() in [x.lower() for x in ads] and all(want is None or got.lower()==want.lower() for want,got in zip(q['topics'],l['topics']))]
         if m=='eth_call':
             d=p[0]['data']
             if d.startswith('0x38d56afe'):
@@ -60,6 +91,11 @@ class Chain:
         if 'er-api' in u: return await route.fulfill(status=200 if s.rates else 500,headers=hd,content_type='application/json',body=json.dumps({'result':'success','time_last_update_unix':int(time.time())-3600,'rates':{'EUR':.93791,'UAH':42.7051,'IDR':18471,'BRL':5.6804,'TJS':10.61,'JPY':162.79}}))
         if 'frankfurter' in u: return await route.fulfill(status=500,headers=hd,body='{}')
         if u.startswith('https://wallet.tavarov.com/api/sales?'): return await route.fulfill(status=200 if s.hints else 503,headers=hd,content_type='application/json',body=json.dumps(s.hint(u) if s.hints else {'error':'x'}))
+        if 'aptoslabs.com/v1' in u or 'sentio.xyz/aptos/v1' in u:
+            if 'sentio' in u and not s.sentio: return await route.abort()
+            try: code,r=s.apt_answer(u,json.loads(route.request.post_data) if route.request.method=='POST' else None)
+            except Exception as e: s.outside.append(u+' '+repr(e)); return await route.abort()
+            return await route.fulfill(status=code,headers=hd,content_type='application/json',body=json.dumps(r))
         if route.request.method!='POST': s.outside.append(u); return await route.abort()
         q=json.loads(route.request.post_data); 
         try: r=s.answer(netof(u),q['method'],q['params'])
@@ -67,7 +103,7 @@ class Chain:
         await route.fulfill(status=200,headers=hd,content_type='application/json',body=json.dumps({'jsonrpc':'2.0','id':q['id'],'result':r}))
 async def open_page(b,chain,w=1366,h=768,lang='ru-RU',cfg=None,store=None,scale=1,touch=False,look='light',hash='',port=8813,home=False,path='/index.html'):
     c=await b.new_context(viewport={'width':w,'height':h},locale=lang,device_scale_factor=scale,has_touch=touch,is_mobile=touch,color_scheme=look,accept_downloads=True); p=await c.new_page(); p.errs=[]
-    p.on('pageerror',lambda e:p.errs.append(str(e))); p.on('console',lambda m:p.errs.append(m.text) if m.type=='error' and 'ERR_' not in m.text and '500' not in m.text else None)
+    p.on('pageerror',lambda e:p.errs.append(str(e))); p.on('console',lambda m:p.errs.append(m.text) if m.type=='error' and 'ERR_' not in m.text and '500' not in m.text and '404' not in m.text and '410' not in m.text else None)
     await c.route('**/*',chain.route)
     init={}
     if cfg: init['tavarov.pay.cfg.v1']=json.dumps(cfg)

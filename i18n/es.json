@@ -927,7 +927,7 @@
  "kf3aeff38": "El nombre «",
  "k3bb2f026": "» aún no tiene dirección en Solana. Pida al destinatario que abra NoN Wallet una vez: la dirección se vincula sola. O pegue su dirección de Solana.",
  "k8053021c": "También puede pagar esta caja en: ",
- "kfa13eb6c": ": cambie la red arriba y vuelva a escanear la pegatina",
+ "kfa13eb6c": ": cambie la red arriba",
  "k731e9ba7": "El programa de socios funciona en BNB Chain, Ethereum, Base y Solana. Cambie a una de ellas para obtener su enlace.",
  "k33bde553": "El socio se fija en la red en la que está ahora: ",
  "kae8557a6": ". Si también cobra en otras redes, fíjelo también allí: cada red es aparte.",
@@ -1035,5 +1035,7 @@
  "k31d1c0d1": "Este código no es un pago, sino un enlace al sitio web ",
  "k31d1c0d2": "La billetera no pudo leer este código. Abra la página de pago: allí puede pagar con NoN Wallet y con otras billeteras.",
  "k31d1c0d3": "Abrir la página de pago",
- "k31d1c0d4": "En este código no hay una dirección de pago."
+ "k31d1c0d4": "En este código no hay una dirección de pago.",
+ "k31d1c0d5": "Este código no se puede pagar en %a. Se puede pagar en: %b.",
+ "k31d1c0d6": "Volver a %a"
 }

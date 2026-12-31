@@ -17,7 +17,7 @@ def ok(name, cond, detail=''):
     global n; n += 1
     if not cond: bad.append(name); print('FAILED', name, '|', str(detail)[:400])
 # The pages run under their real addresses, but every file comes from this folder.
-SITES = {'https://tavarov.com': 'site', 'https://wallet.tavarov.com': 'www'}; WALLET = 'https://wallet.tavarov.com'
+SITES = {'https://tavarov.com': 'site', 'https://wallet.tavarov.com': 'www', 'https://till.tavarov.com': 'till/www'}; WALLET = 'https://wallet.tavarov.com'
 TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.json': 'application/json'}
 async def local(r):
     m = re.match(r'(https://[^/]+)(/[^?#]*)', r.request.url)
@@ -86,10 +86,18 @@ async def main():
         # 5. The Telegram bot's picture, 6. the web till
         for net in ('bnb', 'eth', 'base', 'solana', 'aptos'):
             url = full[net] + '&lang=ru'; t = node("import{codeOf}from'./functions/api/_tg.js';console.log(JSON.stringify(codeOf(%s)))" % json.dumps(url)); codes.append(('Telegram bot ' + net, t, 0, say(net, h='0x' + 'c4' * 32, name='Кофейня', api='1')))
-        t = node("import C from './till/www/core.js';console.log(JSON.stringify(C.counterLink({to:%s,id:C.newId(),routes:C.ROUTES,first:'bnb:USDT',cents:1250n,name:'Кофейня на углу'})))" % json.dumps(EVM)); codes.append(('web till', t, 0, say('bnb', name='Кофейня', till=1)))
+        # The web till draws its own way (pieces of the line in the cheapest alphabet), so the code and its grid come from the screen itself
+        import cv2, numpy as np, zxingcpp
+        for where, cfg in (('web till', {}), ('web till with Aptos', {'apt': APT, 'routes': ['bnb:USDT', 'bnb:USDC', 'eth:USDT', 'eth:USDC', 'base:USDC', 'xlayer:USDT', 'xlayer:USDC', 'aptos:USDT', 'aptos:USDC']})):
+            c = await ctx(); p = await c.new_page(); p.on('pageerror', lambda e: errs.append('till ' + str(e)[:200])); cfg = {'address': EVM, 'shop': 'Кофейня на углу', 'cur': '', 'goods': [], 'sound': True, 'routes': ['bnb:USDT', 'bnb:USDC', 'eth:USDT', 'eth:USDC', 'base:USDC', 'xlayer:USDT', 'xlayer:USDC'], **cfg}
+            await c.add_init_script("localStorage.setItem('tavarov.pay.cfg.v1',%s)" % json.dumps(json.dumps(cfg))); await p.goto('https://till.tavarov.com/'); await p.wait_for_timeout(500)
+            for k in ('1', '2', '.', '5', 'Enter'): await p.keyboard.press(k)
+            await p.wait_for_timeout(300); size = await p.evaluate("document.querySelector('.code').viewBox.baseVal.width-6"); got = zxingcpp.read_barcodes(cv2.imdecode(np.frombuffer(await p.screenshot(), np.uint8), 1)); codes.append((where, got[0].text if got else None, size, say('bnb', name='Кофейня', till=1)))
+            if OUT: await p.screenshot(path=OUT + '/' + where.replace(' ', '-') + '.png')
+            await c.close()
 
         for c in codes:
-            if 'aptos' in c[0] and 'name' in c[3]: c[3]['name'] = 'Коф'                    # an Aptos address is 24 characters longer: of a Russian name only the beginning fits
+            if 'aptos' in c[0] and 'name' in c[3] and not c[3].get('till'): c[3]['name'] = 'Коф'                    # an Aptos address is 24 characters longer: of a Russian name only the beginning fits
         # The readers
         grid = await page(WALLET + '/pay.html', 300); old = old_reader([c[1] or '' for c in codes]); await w.evaluate("()=>{switchNetwork('bnb')}")
         for (where, text, size, want), o in zip(codes, old):
@@ -97,17 +105,22 @@ async def main():
             if not text: continue
             size = size or await grid.evaluate("t=>{const q=new QRCode(document.createElement('div'),{text:t,width:64,height:64,correctLevel:QRCode.CorrectLevel.L});return q._oQRCode.getModuleCount()}", text)
             ok(where + ': sparse enough for the scanner in the app', size <= 57, (size, len(text)))
-            good = lambda r: r and (r.get('m') or r.get('to') or '').lower() == want['m'].lower() and r.get('net') == want['net'] and r.get('cur') == want['cur'] and float(r.get('amt') or 0) == 12.5 and re.fullmatch(r'0x[0-9a-f]{64}', r.get('inv') or '') and ('h' not in want or r['inv'] == want['h']) and (r.get('name') or '').startswith(want.get('name', ''))
+            low = lambda x: (x or '').lower() if (x or '')[:2] == '0x' else x or ''
+            good = lambda r: r and low(r.get('m') or r.get('to')) == low(want['m']) and r.get('net') == want['net'] and r.get('cur') == want['cur'] and float(r.get('amt') or 0) == 12.5 and re.fullmatch(r'0x[0-9a-f]{64}', low(r.get('inv'))) and ('h' not in want or low(r['inv']) == want['h']) and (r.get('name') or '').startswith(want.get('name', ''))
             ok(where + ': read by NoN Wallet 1.1.0', good(o), o)
             now = await w.evaluate('t=>parsePayLink(t)', text)
-            if want.get('till'): now = {**now, 'net': want['net'], 'cur': want['cur']}          # the wallet itself picks where to pay from
+            if want.get('till'):          # the wallet itself picks where to pay from
+                ok(where + ': every way is known', len(now.get('ways') or []) == (9 if 'Aptos' in where else 7), now); now = {**now, 'net': want['net'], 'cur': want['cur']}
             ok(where + ': read by the wallet of today', good(now), now)
             # A phone camera opens the page: the same money to the same shop
             ph = await page(text, 900, w=390, h=844, touch=True, ua='Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1')
-            if want.get('till'): ok(where + ': the page lets the customer choose', await ph.is_visible('#pickCard') and '12.50' in await ph.inner_text('#pickSum'))
-            else:
+            if want.get('till'): ok(where + ': the page lets the customer choose', await ph.is_visible('#pickCard') and '12.50' in await ph.inner_text('#pickSum') and ('Aptos' in await ph.inner_text('#pickNets')) == ('Aptos' in where))
+            if want.get('till') and 'Aptos' in where:
+                await ph.click('#pickNets button:has-text("Aptos") >> nth=0'); await ph.wait_for_timeout(500); g = await ph.evaluate("[inv.m,inv.net,inv.c,inv.a,inv.h,!document.getElementById('aptWallets').classList.contains('hidden')]"); ok(where + ': Aptos on the page: the address of Aptos and its wallets', g[0] == APT and g[1] == 'aptos' and g[2] in ('USDT', 'USDC') and g[3] == '12.50' and g[5], g)
+                if OUT: await ph.screenshot(path=OUT + '/pay-aptos.png')
+            if not want.get('till'):
                 g = await ph.evaluate("({m:inv&&inv.m,net:inv&&inv.net,c:inv&&inv.c,a:inv&&inv.a,h:inv&&inv.h,api:inv&&inv.api,t:inv&&inv.t,amount:document.getElementById('amount').textContent,shop:document.getElementById('shop').textContent,order:document.getElementById('order').textContent,item:document.getElementById('item').textContent,err:!document.getElementById('err').classList.contains('hidden'),sheet:!document.getElementById('wSheet').classList.contains('hidden')})")
-                ok(where + ': the payment page takes it', not g['err'] and g['m'].lower() == want['m'].lower() and g['net'] == want['net'] and g['c'] == want['cur'] and float(g['a']) == 12.5 and want['cur'] in g['amount'] and ('h' not in want or g['h'] == want['h']) and g['t'] > 1.7e9, g)
+                ok(where + ': the payment page takes it', not g['err'] and (g['m'] or '').lower() == want['m'].lower() and g['net'] == want['net'] and g['c'] == want['cur'] and float(g['a'] or 0) == 12.5 and want['cur'] in g['amount'] and ('h' not in want or g['h'] == want['h']) and (g['t'] or 0) > 1.7e9, (text, g))
                 if 'name' in want: ok(where + ': the shop is named', want['name'] in g['shop'], g['shop'])
                 if 'api' in want: ok(where + ': the hurry-up to the shop is kept', str(g['api']) == want['api'], g)
                 if 'order' in want: ok(where + ': the order is kept', g['order'] == want['order'], g['order'])

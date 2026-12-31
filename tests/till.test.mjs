@@ -21,7 +21,7 @@ for (let i = 0; i < 40; i++){
 eq(C.checkAddress('0x12'), null); eq(C.checkAddress('maria'), null);
 
 /* The same addresses as on the payment page and on the server. */
-const pay = fs.readFileSync(new URL('../www/pay.html', import.meta.url), 'utf8').toLowerCase(), status = fs.readFileSync(new URL('../functions/api/status.js', import.meta.url), 'utf8').toLowerCase();
+const pay = fs.readFileSync(new URL('../www/pay.html', import.meta.url), 'utf8').toLowerCase(), status = ['status.js', '_apt.js'].map(f => fs.readFileSync(new URL('../functions/api/' + f, import.meta.url), 'utf8')).join('').toLowerCase();
 for (const [k, net] of Object.entries(C.NETS)){
   ok(status.includes(net.pay.toLowerCase()), 'contract on ' + k);
   for (const c of Object.keys(net.tokens)){ ok(pay.includes(net.tokens[c].a.toLowerCase()), c + ' on ' + k); ok(status.includes(net.tokens[c].a.toLowerCase())); }
@@ -46,31 +46,39 @@ for (let i = 0; i < 300; i++){ const p = BigInt(1 + Math.floor(Math.random() * 1
 const TO = U.getAddress('0x5e11e7c0ffee000000000000000000000000beef');
 const page = fs.readFileSync(new URL('../www/pay.html', import.meta.url), 'utf8'), wallet = fs.readFileSync(new URL('../www/index.html', import.meta.url), 'utf8');
 const cut = (src, from, to) => { const a = src.indexOf(from), b = src.indexOf(to, a); assert.ok(a > 0 && b > a, from); return src.slice(a, b); };
-const onPage = url => new Function('location', "const payloadOf = k => (location.hash.match(new RegExp('[#&]' + k + '=([A-Za-z0-9_-]+)')) || [])[1] || null, KNOWN_NETS = ['bnb','eth','base','xlayer'];"
-  + cut(page, 'const K_ROUTES', '/* Из кода кассы') + 'return readCounter();')({ hash: new URL(url).hash });
+const APT = require('../www/lib/aptcore.js'), SHOPA = '0x181928ce8f281ba32482613798d9633d902fcde0db09a1cce46cde90b670bd7d', EVM = C.ROUTES.filter(r => !r.startsWith('aptos:'));
+const onPage = url => new Function('location', "const payloadOf = k => (location.hash.match(new RegExp('[#&]' + k + '=([A-Za-z0-9_-]+)')) || [])[1] || null, KNOWN_NETS = ['bnb','eth','base','xlayer','aptos'];"
+  + cut(page, 'const aptAddr =', '/* Монета, которой сеть') + cut(page, 'const K_ROUTES', '/* Из кода кассы') + 'return readCounter();')({ hash: new URL(url).hash });
 const cache = {}; let openNet = 'bnb';
-const inWallet = url => new Function('wallet', 'addressFor', 'balCacheAll', 'balCacheId', 'network', 'ourLinkHost', 'parseEip681', 'parseSolanaPay', 'parseStickerLink', 'SOL',
+const inWallet = (url, pick) => new Function('ENABLED_NETS', 'APT', 'wallet', 'addressFor', 'balCacheAll', 'balCacheId', 'network', 'ourLinkHost', 'parseEip681', 'parseSolanaPay', 'parseStickerLink', 'SOL',
   cut(wallet, 'function payLinkFromUrl', '/* Ссылка на страницу донатов автора') + cut(wallet, 'function parsePayLink', '/* ---------- Оплата по ссылке из интернет-магазина') + 'return parsePayLink;')
-  ({}, () => '0xme', () => cache, (n, a) => n + ':' + a, openNet, h => h === 'wallet.tavarov.com', () => null, () => null, () => null, { isAddress: () => false })(url);
+  (['bnb', 'eth', 'base', 'xlayer', 'solana', 'aptos'], APT, {}, () => '0xme', () => cache, (n, a) => n + ':' + a, openNet, h => h === 'wallet.tavarov.com', () => null, () => null, () => null, { isAddress: () => false })(url, pick);
 const inOldApp = require('./released-scanner.cjs');
-for (const [routes, cents, name] of [[['bnb:USDT'], 1n, ''], [C.ROUTES, 99999999999n, 'Кофейня на углу и ещё гораздо длиннее'], [['base:USDC', 'xlayer:USDT'], 586n, 'Corner Coffee'],
+for (const [routes, cents, name] of [[['bnb:USDT'], 1n, ''], [EVM, 99999999999n, 'Кофейня на углу и ещё гораздо длиннее'], [C.ROUTES, 99999999999n, 'Кофейня на углу и ещё гораздо длиннее'], [['bnb:USDT', 'aptos:USDC'], 10n, 'nonwallet'], [['base:USDC', 'xlayer:USDT'], 586n, 'Corner Coffee'],
   [['eth:USDC'], 128n, '☕️ Café'], [['bnb:USDT'], 5n, 'A & B = 100% + C # 5?'], [['bnb:USDC'], 700n, 'Қаҳвахонаи кунҷ'], [['bnb:USDT'], 9n, '%41%zz&m=0x1&amt=9']]){
-  const first = routes.at(-1), id = C.newId(), t = 1798600000, url = C.counterLink({ to: TO, id, t, routes, first, cents, name }), [net, cur] = first.split(':'), amt = C.centsStr(cents);
-  ok(url.length <= 268 && /^[\x21-\x7e]+$/.test(url), url.length + ' ' + url);
+  const first = routes.filter(r => EVM.includes(r)).at(-1), apt = routes.length > routes.filter(r => EVM.includes(r)).length ? SHOPA : undefined;
+  const id = C.newId(), t = 1798600000, url = C.counterLink({ to: TO, apt, id, t, routes, first, cents, name }), [net, cur] = first.split(':'), amt = C.centsStr(cents);
+  ok(C.qrBits(url) <= C.LINK_BITS && /^[\x21-\x7e]+$/.test(url), C.qrBits(url) + ' ' + url); eq(C.qrParts(url).map(x => x.text).join(''), url, 'cut into pieces without a loss');
   const p = onPage(url), shown = p.n; ok(name.startsWith(shown.replace(/\u2026$/, '')) && (shown === name || shown.endsWith('\u2026')) && (name === '') === (shown === ''), shown);
-  eq({ ...p, routes: p.routes.map(String), first: String(p.first) }, { m: TO.toLowerCase(), h: id, o: id.slice(28, 34).toUpperCase(), routes: C.ROUTES.filter(r => routes.includes(r)).map(r => r.replace(':', ',')), first: net + ',' + cur, a: amt, t, n: shown }, 'the payment page');
+  eq({ ...p, routes: p.routes.map(String), first: String(p.first) }, { m: TO.toLowerCase(), apt: apt || null, h: id, o: id.slice(28, 34).toUpperCase(), routes: C.ROUTES.filter(r => routes.includes(r)).map(r => r.replace(':', ',')), first: net + ',' + cur, a: amt, t, n: shown }, 'the payment page');
   const same = { to: '', net, m: TO.toLowerCase(), cur, amt, item: '', name: shown, inv: id, structured: true };
-  openNet = 'solana'; eq(inWallet(url), same, 'NoN Wallet'); eq(inOldApp(url), same, 'NoN Wallet 1.1.0');
+  const low = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, /^0x/i.test(v) ? v.toLowerCase() : v]));
+  openNet = 'solana'; const { ways, ...now } = inWallet(url); eq(now, same, 'NoN Wallet'); eq(ways.map(r => r.join(':')), C.ROUTES.filter(r => routes.includes(r)), 'its list of ways'); eq(low(inOldApp(url)), same, 'NoN Wallet 1.1.0');
+  if (apt){ openNet = 'aptos'; const a = inWallet(url); eq([a.net, a.m, a.cur, a.inv], ['aptos', SHOPA, routes.includes('aptos:USDT') ? 'USDT' : 'USDC', id], 'on Aptos the address is the one for Aptos'); }
 }
-eq(C.shortName('Кофейня на углу большой площади', 100), 'Кофейня на углу\u2026'); eq(C.shortName('  Corner   Coffee ', 90), 'Corner Coffee'); eq(C.shortName('a\ud800b', 90), 'ab'); eq(C.shortName('Кофе', 3), '');
+const room = k => s => [...s].length <= k;
+eq(C.shortName('Кофейня на углу большой площади', room(18)), 'Кофейня на углу\u2026'); eq(C.shortName('  Corner   Coffee ', room(90)), 'Corner Coffee'); eq(C.shortName('a\ud800b', room(90)), 'ab'); eq(C.shortName('Кофе', room(1)), '');
+eq(C.counterLink({ to: TO, id: C.newId(), routes: ['bnb:USDT', 'aptos:USDT'], first: 'aptos:USDT', cents: 1n }).match(/&net=.*?&w=\d+/)[0].replace(/&amt.*&w/, '&w'), '&net=bnb&cur=USDT&w=1', 'no Aptos address, no Aptos in the code; never the first way');
 eq(new URL(C.counterLink({ to: TO, id: C.newId(), routes: ['bnb:USDT', 'base:USDC'], first: 'eth:USDT', cents: 1n })).hash.includes('&net=bnb&cur=USDT&'), true, 'a wish the shop no longer accepts');
 /* The customer has a choice, so NoN Wallet takes the way there is money for. */
 const asked1 = { to: TO, id: C.newId(), t: 1798600000, routes: ['bnb:USDT', 'bnb:USDC', 'base:USDC', 'xlayer:USDT'], first: 'base:USDC', cents: 123456n, name: 'Кофейня' }, line = C.counterLink(asked1), way = () => { const d = inWallet(line); return d.net + ':' + d.cur; };
 openNet = 'bnb'; eq(way(), 'bnb:USDT', 'no balances known: the open network'); openNet = 'solana'; eq(way(), 'base:USDC', 'the open network is not taken here: the way the shop likes best');
 cache['xlayer:0xme'] = { b: { USDT: '2000.5' } }; eq(way(), 'xlayer:USDT', 'where the money is'); cache['base:0xme'] = { b: { USDC: 1234.56 } }; eq(way(), 'base:USDC', 'enough on both: the shop\'s way first');
+const pick = (net, cur) => { const d = inWallet(line, [net, cur]); return d.net + ':' + d.cur; };
+eq([pick('bnb', 'USDT'), pick('bnb', 'USDC'), pick('xlayer', 'USDC'), pick('base', 'USDT')], ['bnb:USDT', 'bnb:USDC', 'xlayer:USDT', 'base:USDC'], 'the buyer has chosen the network: stay there'); eq(pick('eth', 'USDT'), 'base:USDC', 'not taken there: as if nothing was chosen');
 eq(inWallet(line.replace(/&w=\d+/, '')).net, 'base', 'no list of ways: exactly what is written'); eq(inWallet(line.replace(/&w=\d+/, '&w=1')).net, 'base', 'a list without the named way is not trusted');
 /* The page refuses a spoilt line instead of guessing. */
-for (const [a, b] of [[/&w=\d+/, ''], [/&w=\d+/, '&w=0'], [/&w=\d+/, '&w=255'], [/&w=\d+/, '&w=1'], [/amt=[\d.]+/, 'amt=1,5'], [/amt=[\d.]+/, 'amt=0.00'], [/amt=[\d.]+/, 'amt=1e3'], [/m=0x../, 'm=0x'], [/inv=0x../, 'inv=0x'], [/&t=\w+/, ''], [/net=base/, 'net=tron'], [/cur=USDC/, 'cur=DAI'], ['tavarov:pay?', 'other:pay?'], ['%', '%%']])
+for (const [a, b] of [[/&w=\d+/, ''], [/&w=\d+/, '&w=0'], [/&w=\d+/, '&w=999'], [/&w=\d+/, '&w=1'], [/amt=[\d.]+/, 'amt=1,5'], [/amt=[\d.]+/, 'amt=0.00'], [/amt=[\d.]+/, 'amt=1e3'], [/m=0x../, 'm=0x'], [/inv=0x../, 'inv=0x'], [/&t=\w+/, ''], [/net=base/, 'net=tron'], [/cur=USDC/, 'cur=DAI'], ['tavarov:pay?', 'other:pay?'], ['%', '%%']])
   { const spoilt = line.replace(a, b); assert.notEqual(spoilt, line, String(a)); eq(onPage(spoilt), null, spoilt.slice(30, 200)); }
 /* One day, 30 December 2026, the till drew the code as bytes. A till that has not updated yet still does. */
 const bytes = 'https://wallet.tavarov.com/pay#k=AV4R58D_7gAAAAAAAAAAAAAAAL7vASNFZ4mrze8BI0VniavN72s0iQATBMDEB9Ca0L7RhNC1', old = onPage(bytes);
@@ -81,7 +89,20 @@ const sales = {}, height = {}, logs = {}, down = new Set(), liar = {}, receipts 
 const abi = U.defaultAbiCoder, S = ['address', 'uint96', 'address', 'uint96', 'address', 'uint128', 'uint128'];
 const empty = abi.encode(S, [C.ZERO, 0, C.ZERO, 0, C.ZERO, 0, 0]);
 const netOfUrl = u => Object.keys(C.NETS).find(k => C.NETS[k].call.includes(u) || C.NETS[k].logs.includes(u));
+/* Aptos: marks of paid invoices, records of transactions, a search that knows what came to an address. */
+const apt = { high: 8700000000, done: new Set(), tx: {}, came: [], paths: [], late: false };
+const aptFetch = async (url, o) => {
+  const path = url.split('/v1')[1], owner = C.ownerOf(url), J = (status, d) => ({ ok: status < 300, status, json: async () => d }); apt.paths.push([owner, path]);
+  if (down.has('aptos') || down.has(owner)) throw new Error('offline');
+  const b = o.body && JSON.parse(o.body);
+  if (path === '/') return J(200, { ledger_version: String(apt.high) });
+  if (path.endsWith('/item')) return apt.done.has(b.key.merchant + b.key.invoice) ? J(200, true) : J(404, { error_code: 'table_item_not_found' });
+  if (path === '/graphql'){ const v = b.variables, l = apt.late ? [] : apt.came.filter(x => x.to === v.a && (!v.v || x.v >= v.v)).sort((x, y) => y.v - x.v);
+    return J(200, { data: { fungible_asset_activities: l.map(x => ({ transaction_version: x.v, transaction_timestamp: '2026-12-31T19:00:00.5', asset_type: x.token, amount: x.amount, entry_function_id_str: x.by })) } }); }
+  const tx = (liar[owner] || {})[path] || apt.tx[path.split('/').pop()]; return tx ? J(200, tx) : J(404, { error_code: 'version_not_found' });
+};
 globalThis.fetch = async (url, o) => {
+  if (/aptos/.test(url)) return aptFetch(url, o);
   const { method, params, id } = JSON.parse(o.body), k = netOfUrl(url), owner = C.ownerOf(url);
   assert.ok(C.READ_ONLY.has(method), method); asked.push([k, owner, method]);
   if (down.has(k) || down.has(owner)) throw new Error('offline');
@@ -147,6 +168,33 @@ receipts['0x05'] = { logs: [{ address: C.NETS.bnb.pay }] }; height.bnb = 9010;
 const got = await C.strangers(s, new Set(['0x04']));
 eq(got, [{ net: 'bnb', cur: 'USDT', tx: '0x02', from: BUYER, amount: '10.00' }], 'not the old one, not the small one, not the refused one, not a contract payment');
 eq(await C.strangers(s, new Set()), [], 'each block once'); eq((await C.look(s)).found, undefined, 'a transfer is not a paid sale');
+
+/* ---------- Aptos ----------
+   A real transaction of 17 December 2026 (0xf1e2…53d7) is the pattern. */
+const PAID = C.NETS.aptos.pay + '::pay::Paid', real = JSON.parse(fs.readFileSync(new URL('./fixtures/aptos-paid.json', import.meta.url), 'utf8')); apt.tx[real.version] = real;
+const rec = (await C.aptRecords(real.version)).list; eq(rec.length, 1); eq([rec[0].merchant, rec[0].amount, rec[0].got, rec[0].fee, rec[0].tx], ['0xd544d7d70077b5e816beb23e2ef0742b3a2a3f292f5148d2510e46eaf790c051', '100000', '99000', '1000', real.hash], 'a real payment is read');
+const aSale = (o = {}) => sale({ apt: SHOPA, routes: ['bnb:USDT', 'aptos:USDT', 'aptos:USDC'], ...o });
+const aPut = (s, o = {}) => { const v = ++apt.high, amount = String(C.toUnits(o.cents || s.cents, 6)), token = o.token || C.NETS.aptos.tokens[o.cur || 'USDT'].a, fee = BigInt(amount) / 100n;
+  apt.tx[v] = { type: 'user_transaction', success: o.success !== false, version: String(v), hash: '0x' + String(v).padStart(64, '0'), timestamp: '1798743600000000', events: [{ type: o.type || PAID, data: { amount, asset: token, fee: String(fee), invoice: o.id || s.id, merchant: o.to || SHOPA, payer: '0x' + '9'.repeat(64), to_merchant: String(BigInt(amount) - fee), to_partner: '0' } }] };
+  apt.came.push({ v, to: SHOPA, token, amount: 1, by: C.NETS.aptos.pay + '::pay::pay' }); apt.done.add(SHOPA + s.id); return v; };
+s = aSale(); l = await C.look(s); eq([l.online, l.coming, l.net], [true, false, undefined], 'nothing on Aptos yet'); ok(s.scan.apt > 0 && s.scan.apt < apt.high);
+let v = aPut(s); l = await C.look(s); eq([l.net, l.cur, l.found.amount, l.found.tx], ['aptos', 'USDT', '10000000', apt.tx[v].hash], 'found'); s.seen = { ...l.found, net: l.net, cur: l.cur, owner: l.owner, at: Date.now() };
+const before = apt.paths.length; c = await C.confirm(s); eq([c.done, c.second], [true, true], 'final at once, once a second node agrees'); ok(apt.paths.slice(before).every(([who]) => who !== s.seen.owner), 'the second node is of other hands');
+eq(await C.paidEvent(s), { tx: apt.tx[v].hash, received: '9.90', fee: '0.10' }); eq(await C.givenBack({ net: 'aptos', id: s.id, cur: 'USDT' }), null);
+/* Paid, but the search has not caught up: "coming", never "paid" on a word. */
+s = aSale(); await C.look(s); aPut(s); apt.late = true; l = await C.look(s); eq([l.coming, l.found], [true, undefined], 'the mark alone is not a payment'); apt.late = false; eq((await C.look(s)).net, 'aptos');
+/* The first node lies, or nobody else answers. */
+s = aSale(); await C.look(s); v = aPut(s); l = await C.look(s); s.seen = { ...l.found, net: l.net, cur: l.cur, owner: l.owner, at: Date.now() }; const other = C.NETS.aptos.call.map(C.ownerOf).find(x => x !== l.owner); liar[other] = { ['/transactions/by_version/' + v]: { ...apt.tx[v], events: [] } };
+for (let i = 0; i < 5; i++) eq((await C.confirm(s)).done, false, 'two nodes disagree: not paid'); delete liar[other]; down.add(other); s.seen.tries = 0; for (let i = 0; i < 5; i++) eq((await C.confirm(s)).done, false); eq((await C.confirm(s)).done, true, 'nobody else: the first one again after a while'); down.clear();
+/* Under our number: a cent, a coin of nobody, another shop, a failed transaction, somebody else's module. */
+for (const [o, why] of [[{ cents: '1' }, 'a cent'], [{ token: '0x' + 'ee'.repeat(32) }, 'a coin of nobody']]){ s = aSale(); await C.look(s); aPut(s, o); l = await C.look(s); ok(l.found && l.cur === null, why); }
+for (const [o, why] of [[{ to: '0x' + 'dd'.repeat(32) }, 'another shop'], [{ success: false }, 'failed'], [{ type: '0x' + 'ab'.repeat(32) + '::pay::Paid' }, 'a module of somebody else'], [{ id: C.newId() }, 'another number']]){ s = aSale(); await C.look(s); aPut(s, o); eq((await C.look(s)).found, undefined, why); }
+s = aSale({ routes: ['bnb:USDT', 'aptos:USDC'] }); await C.look(s); aPut(s); eq((await C.look(s)).cur, null, 'a coin the shop does not take');
+/* Past the code: asked about; a payment through the module and a small one are not. */
+s = aSale(); await C.look(s); await C.strangers(s, new Set()); const x0 = ++apt.high; apt.came.push({ v: x0, to: SHOPA, token: C.NETS.aptos.tokens.USDT.a.replace(/^0x0*/, '0x'), amount: 10000000, by: '0x1::primary_fungible_store::transfer' }, { v: ++apt.high, to: SHOPA, token: C.NETS.aptos.tokens.USDT.a, amount: 9000000, by: null }, { v: ++apt.high, to: SHOPA, token: '0xa', amount: 99999999, by: null });
+eq(await C.strangers(s, new Set()), [{ net: 'aptos', cur: 'USDT', tx: 'v' + x0, from: '', amount: '10.00' }]); eq(await C.strangers(s, new Set(['v' + x0])), [], 'refused once');
+eq([C.aptAddress('0x' + 'A1'.repeat(32)), C.aptAddress('0x' + 'a'.repeat(63)), C.aptAddress(TO), C.aptAddress('0x' + '0'.repeat(62) + '0a'), C.aptAddress('kofeinya')], ['0x' + 'a1'.repeat(32), '0x0' + 'a'.repeat(63), null, null, null]);
+for (const path of ['/transactions', '/transactions/simulate', '/transactions/encode_submission', '/view', '/accounts/' + SHOPA, '/tables/0x1/item']){ await assert.rejects(C.aptGet(path, {}), /not a read/, path); n++; }
 
 /* Only reads go out. */
 await assert.rejects(C.rpc(C.NETS.bnb, 'eth_sendRawTransaction', ['0x00'])); n++;

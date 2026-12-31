@@ -2,9 +2,9 @@
    The till's own files only: nodes and exchange rates always go to the network.
    scripts/till.py puts the version in, made from the files themselves. */
 'use strict';
-const CACHE = 'till-61e29b98c417';
+const CACHE = 'till-d981b7f3f1bb';
 const FILES = ['./', 'till.css', 'core.js', 'words.js', 'app.js', 'lib/qrcode.min.js', 'manifest.json', 'mark.svg', 'icon-192.png',
-  'fonts/unbounded-latin.woff2', 'fonts/unbounded-cyrillic.woff2', 'fonts/manrope-latin.woff2', 'fonts/manrope-latin-ext.woff2', 'fonts/manrope-cyrillic.woff2'];
+  'fonts/manrope-latin.woff2', 'fonts/manrope-latin-ext.woff2', 'fonts/manrope-cyrillic.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache:'reload' }))))));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(all => Promise.all(all.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 /* The page asks for the new version when the counter is empty. */

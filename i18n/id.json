@@ -927,7 +927,7 @@
  "kf3aeff38": "Nama “",
  "k3bb2f026": "” belum punya alamat Solana. Minta penerima membuka NoN Wallet sekali — alamatnya akan tertaut sendiri. Atau tempel alamat Solana mereka.",
  "k8053021c": "Kasir ini juga bisa dibayar di: ",
- "kfa13eb6c": " — ganti jaringan di atas lalu pindai stikernya lagi",
+ "kfa13eb6c": " — ganti jaringan di atas",
  "k731e9ba7": "Program mitra berlaku di BNB Chain, Ethereum, Base, dan Solana. Beralih ke salah satunya untuk mendapatkan tautan Anda.",
  "k33bde553": "Mitra ditetapkan di jaringan yang sedang Anda pakai: ",
  "kae8557a6": ". Jika Anda juga menerima pembayaran di jaringan lain, tetapkan juga di sana — setiap jaringan terpisah.",
@@ -1035,5 +1035,7 @@
  "k31d1c0d1": "Kode ini bukan pembayaran, melainkan tautan ke situs ",
  "k31d1c0d2": "Dompet tidak bisa membaca kode ini. Buka halaman pembayaran: di sana Anda bisa membayar dengan NoN Wallet dan dompet lain.",
  "k31d1c0d3": "Buka halaman pembayaran",
- "k31d1c0d4": "Tidak ada alamat pembayaran di kode ini."
+ "k31d1c0d4": "Tidak ada alamat pembayaran di kode ini.",
+ "k31d1c0d5": "Kode ini tidak bisa dibayar di %a. Bisa dibayar di: %b.",
+ "k31d1c0d6": "Kembali ke %a"
 }

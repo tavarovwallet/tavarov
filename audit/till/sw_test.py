@@ -25,9 +25,9 @@ async def main():
         await c.route('**/*',r)
         await c.add_init_script(f"if(!localStorage.getItem('tavarov.pay.cfg.v1'))localStorage.setItem('tavarov.pay.cfg.v1',{json.dumps(json.dumps(CFG))})")
         await p.goto('http://localhost:8814/'); await p.wait_for_timeout(2500); print('worker',await p.evaluate("navigator.serviceWorker.controller&&navigator.serviceWorker.controller.scriptURL"),'caches',await p.evaluate('caches.keys()'),'errors',errs)
-        up[0]=False; await p.reload(); await p.wait_for_timeout(900); print('site down, page opens:',await p.evaluate("document.body.dataset.screen"),await p.evaluate("document.fonts.check('500 40px Unbounded')"),errs[-2:]); up[0]=True
+        up[0]=False; await p.reload(); await p.wait_for_timeout(900); print('site down, page opens:',await p.evaluate("document.body.dataset.screen"),await p.evaluate("document.fonts.check('600 40px Manrope')"),errs[-2:]); up[0]=True
         # a new version arrives: waits for an empty counter
-        j=open(R+'/core.js').read().replace("VERSION = '2.0.0'","VERSION = '2.0.1'"); open(R+'/core.js','w').write(j); w=open(R+'/sw.js').read(); open(R+'/sw.js','w').write(re.sub(r"till-[0-9a-f]{12}",'till-newversion01',w))
+        j=open(R+'/core.js').read().replace("VERSION = '","VERSION = '9"); open(R+'/core.js','w').write(j); w=open(R+'/sw.js').read(); open(R+'/sw.js','w').write(re.sub(r"till-[0-9a-f]{12}",'till-newversion01',w))
         await p.keyboard.press('5'); await p.evaluate("navigator.serviceWorker.getRegistration().then(r=>r.update())"); await p.wait_for_timeout(7000); print('typing: still',await p.evaluate('Core.VERSION')); await p.keyboard.press('Backspace'); await p.wait_for_timeout(7000); print('empty: now',await p.evaluate('Core.VERSION'),'caches',await p.evaluate('caches.keys()')); print('errors',errs)
         await b.close()
 asyncio.run(main())

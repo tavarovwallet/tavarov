@@ -927,7 +927,7 @@
  "kf3aeff38": "O nome “",
  "k3bb2f026": "” ainda não tem endereço na Solana. Peça ao destinatário que abra a NoN Wallet uma vez — o endereço se vincula sozinho. Ou cole o endereço Solana dele.",
  "k8053021c": "Também é possível pagar este caixa em: ",
- "kfa13eb6c": " — troque a rede no topo e escaneie o adesivo de novo",
+ "kfa13eb6c": " — troque a rede no topo",
  "k731e9ba7": "O programa de parceiros funciona na BNB Chain, Ethereum, Base e Solana. Mude para uma delas para obter seu link.",
  "k33bde553": "O parceiro é fixado na rede em que você está agora: ",
  "kae8557a6": ". Se também recebe em outras redes, fixe-o lá também — cada rede é separada.",
@@ -1035,5 +1035,7 @@
  "k31d1c0d1": "Este código não é um pagamento, e sim um link para o site ",
  "k31d1c0d2": "A carteira não conseguiu ler este código. Abra a página de pagamento: lá você pode pagar com a NoN Wallet e com outras carteiras.",
  "k31d1c0d3": "Abrir a página de pagamento",
- "k31d1c0d4": "Este código não tem um endereço de pagamento."
+ "k31d1c0d4": "Este código não tem um endereço de pagamento.",
+ "k31d1c0d5": "Este código não pode ser pago em %a. Pode ser pago em: %b.",
+ "k31d1c0d6": "Voltar para %a"
 }

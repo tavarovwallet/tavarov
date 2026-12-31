@@ -1738,13 +1738,15 @@ function readTill(){
      том же списке), 1–5 сумма в центах, дальше имя магазина.
    Незнакомый бит — способ оплаты, которого эта страница не знает: не
    гадаем, код не принимаем. */
-const K_ROUTES = [['bnb','USDT'], ['bnb','USDC'], ['eth','USDT'], ['eth','USDC'], ['base','USDC'], ['xlayer','USDT'], ['xlayer','USDC']];
+const K_ROUTES = [['bnb','USDT'], ['bnb','USDC'], ['eth','USDT'], ['eth','USDC'], ['base','USDC'], ['xlayer','USDT'], ['xlayer','USDC'], ['aptos','USDT'], ['aptos','USDC']];
 let counter = null;
 /* Код кассы с 31 декабря 2026: #pay=tavarov:pay?m=…&net=…&cur=…&amt=…&inv=…
    — тот вид, который сканер NoN Wallet понимает с версии 1.1.0, плюс поля для
    этой страницы: w — способы оплаты (биты по списку выше), t — «действует до»
-   (секунды, по основанию 36), name — магазин. Собирает till/www/core.js,
-   counterLink. Разбираем так же, как приложение: строка раскодируется дважды. */
+   (секунды, по основанию 36), name — магазин, а с 1 января 2027 и ap — адрес
+   магазина в Aptos (32 байта, base64url): у Aptos адреса свои. Собирает
+   till/www/core.js, counterLink. Разбираем так же, как приложение: строка
+   раскодируется дважды. */
 function lineFields(){
   if (location.hash.indexOf('#pay=') !== 0) return null;
   try{
@@ -1761,9 +1763,10 @@ function readCounterLine(){
     const mask = /^\d{1,3}$/.test(o.w || '') ? Number(o.w) : 0, first = K_ROUTES.find(r => r[0] === o.net && r[1] === o.cur);
     if (!mask || (mask >> K_ROUTES.length) || !first || !/^0x[0-9a-f]{40}$/i.test(o.m || '') || !/^0x[0-9a-f]{64}$/i.test(o.inv || '')) return null;
     if (!/^\d{1,9}\.\d\d$/.test(o.amt || '') || !(parseFloat(o.amt) > 0) || !/^[0-9a-z]{6,7}$/.test(o.t || '')) return null;
-    const routes = K_ROUTES.filter((r, i) => mask & (1 << i)).filter(r => KNOWN_NETS.includes(r[0]));
-    if (!routes.includes(first)) return null;
-    return { m: o.m, h: o.inv, o: o.inv.slice(28, 34).toUpperCase(), routes, first, a: o.amt, t: parseInt(o.t, 36), n: cleanName(o.name || '').slice(0, 64) };
+    const apt = /^[\w-]{43}$/.test(o.ap || '') ? aptAddr('0x' + Array.from(atob(o.ap.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0).toString(16).padStart(2, '0')).join('')) : null;
+    const routes = K_ROUTES.filter((r, i) => mask & (1 << i)).filter(r => KNOWN_NETS.includes(r[0]) && (r[0] !== 'aptos' || apt));
+    if (!routes.includes(first) || first[0] === 'aptos') return null;
+    return { m: o.m.toLowerCase(), apt, h: o.inv.toLowerCase(), o: o.inv.slice(28, 34).toUpperCase(), routes, first, a: o.amt, t: parseInt(o.t, 36), n: cleanName(o.name || '').slice(0, 64) };
   } catch(e){ return null; }
 }
 /* Короткий код обычного счёта (shortCode ниже): та же строка без w — сеть и
@@ -1800,7 +1803,7 @@ function readCounter(){
 }
 /* Из кода кассы — обычный счёт в одной сети. Дальше всё как по ссылке. */
 function counterInv(r){
-  return { m: counter.m, a: counter.a, c: r[1], o: counter.o, n: counter.n, i: '', net: r[0], t: counter.t, h: counter.h, w: null, r: null };
+  return { m: r[0] === 'aptos' ? counter.apt : counter.m, a: counter.a, c: r[1], o: counter.o, n: counter.n, i: '', net: r[0], t: counter.t, h: counter.h, w: null, r: null };
 }
 const ROUTE_KEY = 'tavarov.pay.route';
 function startPick(){
@@ -1822,7 +1825,7 @@ function startPick(){
     const box = $('pickNets'); box.textContent = '';
     list.forEach(r => { const b = document.createElement('button'); b.type = 'button'; way(b, r); box.appendChild(b); });
   };
-  draw(null);
+  draw(aptWalletsHere().length ? 'aptos' : null);
   try{
     if (window.ethereum && window.ethereum.request) window.ethereum.request({ method: 'eth_chainId' }).then(id => {
       const here = Object.keys(CHAIN_IDS).find(k => CHAIN_IDS[k] === parseInt(id, 16));

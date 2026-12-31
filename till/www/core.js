@@ -14,7 +14,7 @@
    The same file runs in the browser and in the tests (tests/till.test.mjs). */
 'use strict';
 const Core = (() => {
-const VERSION = '2.0.0';
+const VERSION = '2.1.0';
 const SITE = 'https://wallet.tavarov.com';      // where the payment page lives
 
 /* ---------- Networks ----------
@@ -57,13 +57,27 @@ const NETS = {
     explorer:'https://web3.okx.com/explorer/x-layer',
     pay:'0x29a318431053127E2fBf3C0Ae9cbaF84Cb6Aa1D4',
     tokens:{ USDT:{ a:'0x779Ded0c9e1022225f8E0630b35a9b54bE713736', d:6 },
-             USDC:{ a:'0xB6CEceAB302E2E4948951eE7843FC24E92933061', d:6 } } }
+             USDC:{ a:'0xB6CEceAB302E2E4948951eE7843FC24E92933061', d:6 } } },
+  /* Aptos is another family: its own addresses of 64 digits, its own nodes, and
+     a payment is final the moment a node shows it. pay is our module
+     (aptos/move/sources/pay.move), done the table where it marks paid invoices.
+     The third node keeps every transaction ever made, the first two the last
+     few weeks; logs answer "what came to this address". */
+  aptos: { name:'Aptos', short:'Aptos', apt:true,
+    call:['https://api.mainnet.aptoslabs.com/v1', 'https://fullnode.mainnet.aptoslabs.com/v1', 'https://rpc.sentio.xyz/aptos/v1'],
+    logs:['https://api.mainnet.aptoslabs.com/v1', 'https://fullnode.mainnet.aptoslabs.com/v1'],
+    explorer:'https://explorer.aptoslabs.com',
+    pay:'0xd8e35e17bd362e6fd140a86fc26f4565119c42af6d66bea026141e632e5f7647',
+    done:'0x1e3caee02712d22bb09b451e1c32ff93a3151c8e3b66f2630d9b0b94fdbe789e',
+    tokens:{ USDT:{ a:'0x357b0b74bc833e95a115ad22604854d6b0fca151cecd94111770e5d6ffc9dc2b', d:6 },
+             USDC:{ a:'0xbae207659db88bea0cbead6da0ed00aac12edcdda169e591cd41c94180b46f3b', d:6 } } }
 };
+const txUrl = (k, tx) => NETS[k].explorer + (NETS[k].apt ? '/txn/' + tx.replace(/^v/, '') + '?network=mainnet' : '/tx/' + tx);
 const BIG = 50000n;                             // 500.00 in cents
 /* A way to pay = a coin on a network. The order is part of the printed code
    (one bit each): add new ones at the end, never move or remove. The same
    list is in www/pay.html and www/index.html. */
-const ROUTES = ['bnb:USDT', 'bnb:USDC', 'eth:USDT', 'eth:USDC', 'base:USDC', 'xlayer:USDT', 'xlayer:USDC'];
+const ROUTES = ['bnb:USDT', 'bnb:USDC', 'eth:USDT', 'eth:USDC', 'base:USDC', 'xlayer:USDT', 'xlayer:USDC', 'aptos:USDT', 'aptos:USDC'];
 const netsOf = routes => Object.keys(NETS).filter(k => routes.some(r => r.startsWith(k + ':')));
 const coinsOn = (routes, net) => routes.filter(r => r.startsWith(net + ':')).map(r => r.split(':')[1]);
 
@@ -127,30 +141,70 @@ const bytesHex = b => [...b].map(x => x.toString(16).padStart(2, '0')).join('');
    So the first five fields must stay as they are for as long as old versions
    are on people's phones. A shorter code of bytes (#k=…) lived here for one
    day: no installed app could read it.
-     m the seller, net and cur the way the shop likes best, amt dollars, inv the
-     invoice number; for the payment page and new versions also w, the ways to
-     pay (a bit each, see ROUTES), t, "valid until" in seconds, in base 36, and
-     name, the shop.
+     m the seller, net and cur the way the shop likes best (never Aptos: its
+     address is another one), amt dollars, inv the invoice number; for the
+     payment page and new versions also w, the ways to pay (a bit each, see
+     ROUTES), ap, the seller's address on Aptos in 43 signs, t, "valid until" in
+     seconds, in base 36, and name, the shop.
    The payment page stops taking a payment fifteen minutes after the code was
-   drawn; a waiting till draws a fresh one long before that. */
-const LINK_TTL = 900, LINK_MAX = 268;           // a grid of 57 dots: at arm's length the app on people's phones reads 57, not 61
+   drawn; a waiting till draws a fresh one long before that.
+
+   At arm's length the app on people's phones reads a grid of 57 dots, not 61,
+   so a line that does not fit into 57 gives up a part of the shop's name. */
+const LINK_TTL = 900, LINK_BITS = 2192;
 /* The reader decodes the line twice, so the signs that would break it go in twice. */
 const forLink = s => encodeURIComponent(s.replace(/[%&+]/g, c => encodeURIComponent(c)));
 /* A name that does not fit is cut after a whole word, with dots. */
-function shortName(name, room){
+function shortName(name, fits){
   const full = String(name || '').replace(/\p{Surrogate}/gu, '').replace(/\s+/g, ' ').trim(); let out = '';
-  if (forLink(full).length <= room) return full;
-  for (const ch of full){ if (forLink(out + ch + '\u2026').length > room) break; out += ch; }
+  if (fits(full)) return full;
+  for (const ch of full){ if (!fits(out + ch + '\u2026')) break; out += ch; }
   const at = out.lastIndexOf(' ');
   return out && (at > out.length / 2 ? out.slice(0, at) : out).trim() + '\u2026';
 }
+/* Hexadecimal digits go in capitals: in a QR code they take a third less room. */
+const caps = h => '0x' + h.slice(2).toUpperCase();
 function counterLink(o){
-  const [net, cur] = (o.routes.includes(o.first) ? o.first : o.routes[0]).split(':'), mask = o.routes.reduce((m, r) => m | (1 << ROUTES.indexOf(r)), 0);
-  const url = SITE + '/pay#pay=tavarov:pay?m=' + o.to.toLowerCase() + '&net=' + net + '&cur=' + cur + '&amt=' + centsStr(o.cents) + '&inv=' + o.id
-    + '&w=' + mask + '&t=' + (o.t || Math.floor(Date.now() / 1000) + LINK_TTL).toString(36);
-  const name = shortName(o.name, LINK_MAX - url.length - 6);
+  const ways = o.routes.filter(r => !r.startsWith('aptos:') || o.apt), old = ways.filter(r => !r.startsWith('aptos:'));
+  const [net, cur] = (old.includes(o.first) ? o.first : old[0]).split(':'), mask = ways.reduce((m, r) => m | (1 << ROUTES.indexOf(r)), 0);
+  const url = SITE + '/pay#pay=tavarov:pay?m=' + caps(o.to) + '&net=' + net + '&cur=' + cur + '&amt=' + centsStr(o.cents) + '&inv=' + caps(o.id)
+    + '&w=' + mask + '&t=' + (o.t || Math.floor(Date.now() / 1000) + LINK_TTL).toString(36) + (ways.length > old.length ? '&ap=' + b64(o.apt) : '');
+  const name = shortName(o.name, n => qrBits(url + '&name=' + forLink(n)) <= LINK_BITS);
   return name ? url + '&name=' + forLink(name) : url;
 }
+const b64 = h => btoa(String.fromCharCode(...hexBytes(h))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+/* ---------- Writing a line into a QR code ----------
+   A QR code has three alphabets: digits, 45 signs with the capital letters, and
+   any bytes. The line is cut into pieces, each in the cheapest alphabet; every
+   reader knows all three. The result goes to lib/qrcode.min.js as its data. */
+const QR45 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:';
+const QR_KINDS = [{ mode:1, head:96, each:20, has: c => c >= '0' && c <= '9' }, { mode:2, head:90, each:33, has: c => QR45.includes(c) }, { mode:4, head:120, each:48, has: () => true }];   // prices in sixths of a bit
+function qrParts(text){
+  if (!/^[\x20-\x7e]*$/.test(text)) text = encodeURI(text);
+  let cost = QR_KINDS.map(k => k.head); const from = [];
+  for (const c of text){
+    const now = [], was = [];
+    QR_KINDS.forEach((k, i) => {
+      if (!k.has(c)){ now[i] = Infinity; was[i] = 0; return; }
+      let best = i; cost.forEach((x, j) => { if (x + (j === i ? 0 : k.head) < cost[best] + (best === i ? 0 : k.head)) best = j; });
+      now[i] = cost[best] + (best === i ? 0 : k.head) + k.each; was[i] = best;
+    });
+    cost = now; from.push(was);
+  }
+  const kind = []; let i = cost.indexOf(Math.min(...cost));
+  for (let n = text.length - 1; n >= 0; n--){ kind[n] = i; i = from[n][i]; }
+  const parts = [];
+  for (let n = 0; n < text.length; n++){ if (n && kind[n] === kind[n - 1]) parts[parts.length - 1].text += text[n]; else parts.push({ mode: QR_KINDS[kind[n]].mode, text: text[n] }); }
+  return parts.map(p => ({ mode: p.mode, text: p.text, getLength: () => p.text.length, write(out){
+    const t = p.text;
+    if (p.mode === 1) for (let k = 0; k < t.length; k += 3){ const g = t.slice(k, k + 3); out.put(Number(g), g.length * 3 + 1); }
+    else if (p.mode === 2) for (let k = 0; k < t.length; k += 2) t[k + 1] ? out.put(QR45.indexOf(t[k]) * 45 + QR45.indexOf(t[k + 1]), 11) : out.put(QR45.indexOf(t[k]), 6);
+    else for (const c of t) out.put(c.charCodeAt(0), 8);
+  } }));
+}
+/* The length in bits on a grid of 57 dots (version 10). */
+const qrBits = text => qrParts(text).reduce((n, p) => n + 4 + (p.mode === 1 ? 12 + Math.ceil(p.text.length * 10 / 3) : p.mode === 2 ? 11 + Math.ceil(p.text.length * 5.5) : 16 + p.text.length * 8), 0);
 function newId(){ const b = new Uint8Array(16); crypto.getRandomValues(b); return '0x' + bytesHex(b) + '0'.repeat(32); }
 
 /* ---------- keccak256, only for the capital letters in an address ----------
@@ -193,6 +247,14 @@ function checkAddress(v){
   return mixed && sum !== v ? false : sum;
 }
 
+/* An Aptos address in its full form, or null. It has no capital letters to catch
+   a typo; 40 digits are an address of the other family, not a short one. */
+function aptAddress(v){
+  const m = /^0x([0-9a-f]{50,64})$/i.exec(String(v || '').trim());
+  return m && !/^0*[0-9a-f]{0,2}$/i.test(m[1]) ? '0x' + m[1].toLowerCase().padStart(64, '0') : null;
+}
+const aptSame = (a, b) => [a, b].map(x => String(x || '').toLowerCase().replace(/^0x0*/, '')).every((x, i, all) => x === all[0]);
+
 /* ---------- Reading the chain ----------
    The only door to the network, and only reads fit through it: no later change
    can quietly turn this till into something that moves money.
@@ -218,10 +280,9 @@ async function ask(url, method, params, ok, ms){
     return d.result;
   } finally { clearTimeout(timer); }
 }
-function rpc(net, method, params, o = {}){
-  if (!READ_ONLY.has(method)) return Promise.reject(new Error('not a read: ' + method));
-  const all = (o.logs ? net.logs : net.call).filter(u => !o.not || ownerOf(u) !== o.not), key = all.join(), now = Date.now();
-  const rank = u => (resting.get(u + !!o.logs) > now ? 2 : 0) + (u === lastGood.get(key) ? 0 : 1);
+function race(all, logs, go){
+  const key = all.join() + !!logs, now = Date.now();
+  const rank = u => (resting.get(u + !!logs) > now ? 2 : 0) + (u === lastGood.get(key) ? 0 : 1);
   const list = all.map((u, i) => [rank(u), i, u]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
   return new Promise((resolve, reject) => {
     let i = 0, open = 0, done = false, last = null, timer = null;
@@ -231,11 +292,34 @@ function rpc(net, method, params, o = {}){
       if (i >= list.length){ if (!open){ done = true; reject(last || new Error('no node answered')); } return; }
       const u = list[i++]; open++;
       timer = setTimeout(next, HEDGE);
-      ask(u, method, params, o.ok, o.ms).then(
+      go(u).then(
         result => { open--; if (done) return; done = true; clearTimeout(timer); lastGood.set(key, u); resolve({ result, owner: ownerOf(u) }); },
-        e => { open--; last = e; resting.set(u + !!o.logs, Date.now() + REST); next(); });
+        e => { open--; last = e; resting.set(u + !!logs, Date.now() + REST); next(); });
     };
     next();
+  });
+}
+const others = (list, o) => list.filter(u => !o.not || ownerOf(u) !== o.not);
+function rpc(net, method, params, o = {}){
+  if (!READ_ONLY.has(method)) return Promise.reject(new Error('not a read: ' + method));
+  return race(others(o.logs ? net.logs : net.call, o), o.logs, u => ask(u, method, params, o.ok, o.ms));
+}
+/* The same door for Aptos: how high the chain is, one line of a table, one
+   transaction, a search. There is no path here that could send anything. */
+const APT_READS = /^\/(tables\/0x[0-9a-f]{64}\/item|transactions\/by_version\/\d+|graphql)?$/;
+function aptGet(path, body, o = {}){
+  if (!APT_READS.test(path)) return Promise.reject(new Error('not a read: ' + path));
+  const net = NETS.aptos, search = path === '/graphql';
+  return race(others(search ? net.logs : net.call, o), search, async u => {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), o.ms || GIVE_UP);
+    try {
+      const r = await fetch(u + path, { method: body ? 'POST' : 'GET', headers: body ? { 'content-type':'application/json' } : {}, cache:'no-store', referrerPolicy:'no-referrer', signal: ctl.signal, body: body ? JSON.stringify(body) : undefined });
+      const d = await r.json();
+      if (r.status === 404 && d.error_code === 'table_item_not_found') return null;
+      if (!r.ok || d.errors) throw new Error('HTTP ' + r.status);
+      if (o.ok && !o.ok(d)) throw new Error('strange answer');
+      return d;
+    } finally { clearTimeout(timer); }
   });
 }
 const blockNumber = async net => parseInt((await rpc(net, 'eth_blockNumber', [], { ok: r => /^0x[0-9a-f]+$/i.test(r) })).result, 16);
@@ -265,19 +349,55 @@ async function saleOf(net, id, o = {}){
    Returns the coin, or null. */
 function coinOf(sale, k, s){
   const net = NETS[k];
-  if (!same(s.merchant, sale.to)) return null;
+  if (!same(s.merchant, net.apt ? sale.apt : sale.to)) return null;
   const cur = coinsOn(sale.routes, k).find(c => same(net.tokens[c].a, s.token));
   return cur && BigInt(s.amount) >= toUnits(sale.cents, net.tokens[cur].d) ? cur : null;
+}
+
+/* ---------- Aptos ----------
+   The module marks an invoice as paid in a table, so a payment cannot be missed
+   here either. The mark does not say how much was paid: that is in the record
+   of the transaction. Which transaction, a search over what came to the seller
+   tells; it is only a hint, the record itself is read from a node. */
+const APT_CAME = 'query($a:String!,$v:bigint!){fungible_asset_activities(where:{owner_address:{_eq:$a},transaction_version:{_gte:$v},type:{_eq:"0x1::fungible_asset::Deposit"},is_transaction_success:{_eq:true}},order_by:{transaction_version:desc},limit:60){transaction_version transaction_timestamp asset_type amount entry_function_id_str}}';
+const APT_PAID = 'query($a:String!,$f:String!,$from:timestamp!,$to:timestamp!,$o:Int!){fungible_asset_activities(where:{owner_address:{_eq:$a},entry_function_id_str:{_eq:$f},transaction_timestamp:{_gte:$from,_lt:$to},type:{_eq:"0x1::fungible_asset::Deposit"}},order_by:{transaction_version:desc},limit:100,offset:$o){transaction_version transaction_timestamp}}';
+const APT_USED = 'query($a:String!){current_fungible_asset_balances(where:{owner_address:{_eq:$a}},limit:1){asset_type}}';
+const aptPay = NETS.aptos.pay + '::pay::pay', aptTime = s => Date.parse(String(s) + 'Z');
+async function aptSearch(query, variables){
+  const { result } = await aptGet('/graphql', { query, variables }, { ok: d => d.data && Object.values(d.data).every(Array.isArray) });
+  return Object.values(result.data)[0];
+}
+const aptHeight = async () => Number((await aptGet('/', null, { ok: d => /^\d+$/.test(d.ledger_version) })).result.ledger_version);
+/* Every payment through our module inside one transaction. */
+async function aptRecords(version, o = {}){
+  const net = NETS.aptos, { result: tx, owner } = await aptGet('/transactions/by_version/' + version, null, { ...o, ok: d => d.type === 'user_transaction' && Array.isArray(d.events) });
+  const list = tx.success !== true ? [] : tx.events.filter(e => { const [a, ...rest] = String(e.type).split('::'); return aptSame(a, net.pay) && rest.join('::') === 'pay::Paid'; }).map(({ data: d }) => ({
+    id: String(d.invoice).toLowerCase(), merchant: aptAddress(d.merchant), buyer: aptAddress(d.payer), token: '0x' + String(d.asset).toLowerCase().replace(/^0x/, '').padStart(64, '0'),
+    amount: BigInt(d.amount).toString(), got: BigInt(d.to_merchant).toString(), fee: (BigInt(d.fee) + BigInt(d.to_partner || 0)).toString(), tx: tx.hash, version: String(tx.version), at: Math.floor(Number(tx.timestamp) / 1000) }));
+  return { list, owner };
+}
+async function aptSale(sale){
+  const net = NETS.aptos, scan = sale.scan = sale.scan || {};
+  /* From half a minute before the code appeared; Aptos makes some 150 versions a second. */
+  if (scan.apt === undefined) scan.apt = Math.max(0, await aptHeight() - 5000 - Math.ceil(Math.max(0, Date.now() - sale.at) * .4));
+  const { result, owner } = await aptGet('/tables/' + net.done + '/item', { key_type: net.pay + '::pay::ReceiptKey', value_type: 'bool', key: { merchant: sale.apt, invoice: sale.id } }, { ok: d => d === null || typeof d === 'boolean' });
+  if (result !== true) return { owner, sale:null };
+  for (const x of await aptSearch(APT_CAME, { a: sale.apt, v: scan.apt })){
+    if (x.entry_function_id_str !== aptPay) continue;
+    const r = await aptRecords(x.transaction_version), hit = r.list.find(p => p.id === sale.id && p.merchant === sale.apt);
+    if (hit) return { owner: r.owner, sale: hit };
+  }
+  return { owner, sale:null, coming:true };                                              // paid, but the search has not caught up yet
 }
 
 /* One look at every network the sale can be paid on. */
 async function look(sale){
   const all = await Promise.all(netsOf(sale.routes).map(async k => {
-    try { return { k, ...(await saleOf(NETS[k], sale.id)) }; } catch (e) { return { k, failed:true }; }
+    try { return { k, ...(NETS[k].apt ? await aptSale(sale) : await saleOf(NETS[k], sale.id)) }; } catch (e) { return { k, failed:true }; }
   }));
   const hit = all.find(x => x.sale);
   const silent = all.filter(x => x.failed).map(x => x.k);
-  if (!hit) return { silent, online: silent.length < all.length };
+  if (!hit) return { silent, online: silent.length < all.length, coming: all.some(x => x.coming) };
   return { silent, online:true, net: hit.k, owner: hit.owner, found: hit.sale, cur: coinOf(sale, hit.k, hit.sale) };
 }
 
@@ -286,6 +406,14 @@ async function look(sale){
    else answers, the till waits four times longer instead. */
 async function confirm(sale){
   const s = sale.seen, net = NETS[s.net], need = BigInt(sale.cents) >= BIG ? net.confBig : net.conf;
+  if (net.apt){
+    /* Final already. A node of other hands has to show the same record; after
+       five tries without an answer the first one is asked again. */
+    s.tries = (s.tries || 0) + 1;
+    const agree = r => r.list.some(p => p.id === sale.id && coinOf(sale, s.net, p) === s.cur);
+    try { const r = await aptRecords(s.version, s.tries < 6 ? { not: s.owner, ms: 3000 } : {}); if (agree(r)) s.second = r.owner; } catch (e) { /* the next try */ }
+    return { have: s.tries, need: 1, second: !!s.second, done: !!s.second };
+  }
   const now = Math.max(s.last || 0, await blockNumber(net));
   s.last = now;
   if (!s.block) s.block = now;
@@ -305,6 +433,7 @@ async function confirm(sale){
    "Paid": if the node does not answer, the receipt goes without the link. */
 async function paidEvent(sale){
   const s = sale.seen, net = NETS[s.net], d = net.tokens[s.cur].d;
+  if (net.apt) return { tx: s.tx, received: unitsStr(s.got, d), fee: unitsStr(s.fee, d) };
   const back = Math.min(net.step - 10, Math.ceil(Math.max(30, (s.at - sale.at) / 1000) / net.blockSec) + 20);
   try {
     const { result } = await rpc(net, 'eth_getLogs', [{ address: net.pay, fromBlock: hex(s.block - back), toBlock: hex(s.block + 8),
@@ -329,6 +458,14 @@ async function strangers(sale, skip){
   await Promise.all(netsOf(sale.routes).map(async k => {
     const net = NETS[k], coins = coinsOn(sale.routes, k);
     try {
+      if (net.apt){
+        if (sale.scan.apt === undefined) return;
+        for (const x of await aptSearch(APT_CAME, { a: sale.apt, v: sale.scan.apt })){
+          const cur = coins.find(c => aptSame(net.tokens[c].a, x.asset_type)), tx = 'v' + x.transaction_version;
+          if (cur && x.entry_function_id_str !== aptPay && !skip.has(tx) && BigInt(x.amount) * 100n >= toUnits(sale.cents, 6) * 99n) out.push({ net:k, cur, tx, from:'', amount: unitsStr(x.amount, 6) });
+        }
+        return;
+      }
       const latest = await blockNumber(net);
       if (sale.scan[k] === undefined){ sale.scan[k] = latest; return; }        // from the moment the code appeared
       for (let i = 0; i < 4 && sale.scan[k] < latest; i++){
@@ -368,23 +505,62 @@ async function payments(to, since, until, offset){
     return { more: !!d.more, list: d.sales.filter(x => NETS[x.net] && /^0x[0-9a-f]{64}$/i.test(x.tx)).map(x => ({ net:x.net, tx:x.tx.toLowerCase(), at:x.at * 1000 })) };
   } finally { clearTimeout(timer); }
 }
+/* One record of the payment contract as a payment to this address, or null. */
+function paidOf(k, l, to){
+  const net = NETS[k];
+  if (!same(l.address, net.pay) || !same(l.topics[0], TOPIC.Paid) || !same(l.topics[1], pad32(to))) return null;
+  const cur = Object.keys(net.tokens).find(c => same(l.topics[3], pad32(net.tokens[c].a)));
+  if (!cur) return null;
+  const d = net.tokens[cur].d, got = BigInt(word(l.data, 0)), fee = BigInt(word(l.data, 1));
+  return { id: word(l.data, 3).toLowerCase(), net:k, tx: l.transactionHash, cur, amount: unitsStr(got + fee, d), received: unitsStr(got, d), fee: unitsStr(fee, d),
+           from: '0x' + String(l.topics[2]).slice(-40).toLowerCase() };
+}
 /* What one transaction paid to this address: usually one payment. */
 async function paidIn(k, tx, to){
-  const net = NETS[k], { result } = await rpc(net, 'eth_getTransactionReceipt', [tx], { ok: r => !!r && Array.isArray(r.logs) });
+  if (NETS[k].apt) return (await aptRecords(tx.slice(1))).list.filter(p => p.merchant === to).map(aptRow).filter(Boolean);
+  const { result } = await rpc(NETS[k], 'eth_getTransactionReceipt', [tx], { ok: r => !!r && Array.isArray(r.logs) });
+  return result.logs.map(l => paidOf(k, { ...l, transactionHash: tx }, to)).filter(Boolean);
+}
+function aptRow(p){
+  const cur = Object.keys(NETS.aptos.tokens).find(c => NETS.aptos.tokens[c].a === p.token);
+  return cur ? { id: p.id, net:'aptos', tx: p.tx, cur, amount: unitsStr(p.amount, 6), received: unitsStr(p.got, 6), fee: unitsStr(p.fee, 6), from: p.buyer } : null;
+}
+/* The same list for the seller's address on Aptos: the network's own search
+   remembers everything, so our server is not asked. tx is 'v' and a number. */
+async function aptPayments(to, since, until, offset){
+  const day = t => new Date(t).toISOString().slice(0, 19), list = await aptSearch(APT_PAID, { a: to, f: aptPay, from: day(since), to: day(until), o: offset || 0 });
+  return { more: list.length === 100, list: list.map(x => ({ net:'aptos', tx:'v' + x.transaction_version, at: aptTime(x.transaction_timestamp) })) };
+}
+/* The last five minutes of it, with the sums. */
+async function aptFresh(to, mark){
+  const { list } = await aptPayments(to, Date.now() - 300000, Date.now() + 60000), out = [];
+  for (const x of list){ if (mark[x.tx]) continue; out.push(...(await paidIn('aptos', x.tx, to)).map(r => ({ ...r, at: x.at }))); mark[x.tx] = 1; }
+  return out;
+}
+/* Has this Aptos address ever held anything? A new wallet has not, a mistyped address neither. */
+const aptUsed = async to => (await aptSearch(APT_USED, { a: to })).length > 0;
+/* The payments of the last five minutes, straight from the nodes: our server's
+   list is a minute or two behind. mark remembers how far each network is read. */
+async function fresh(to, mark){
   const out = [];
-  for (const l of result.logs){
-    if (!same(l.address, net.pay) || !same(l.topics[0], TOPIC.Paid) || !same(l.topics[1], pad32(to))) continue;
-    const cur = Object.keys(net.tokens).find(c => same(l.topics[3], pad32(net.tokens[c].a)));
-    if (!cur) continue;
-    const d = net.tokens[cur].d, got = BigInt(word(l.data, 0)), fee = BigInt(word(l.data, 1));
-    out.push({ id: word(l.data, 3), net:k, tx, cur, amount: unitsStr(got + fee, d), received: unitsStr(got, d), fee: unitsStr(fee, d), from: '0x' + String(l.topics[2]).slice(-40).toLowerCase() });
-  }
+  await Promise.all(Object.keys(NETS).filter(k => !NETS[k].apt).map(async k => {
+    const net = NETS[k];
+    try {
+      const latest = await blockNumber(net);
+      for (let from = Math.max(latest - Math.ceil(300 / net.blockSec), (mark[k] || 0) - 6); from <= latest; from += net.step){
+        const { result } = await rpc(net, 'eth_getLogs', [{ address: net.pay, fromBlock: hex(from), toBlock: hex(Math.min(latest, from + net.step - 1)), topics: [TOPIC.Paid, pad32(to)] }], { logs:true, ok: Array.isArray });
+        for (const l of result){ const r = paidOf(k, l, to); if (r) out.push({ ...r, at: Math.round(Date.now() - (latest - parseInt(l.blockNumber, 16)) * net.blockSec * 1000) }); }
+      }
+      mark[k] = latest;
+    } catch (e) { /* the next look starts from the same block */ }
+  }));
   return out;
 }
 /* The till's own invoice numbers end in sixteen zero bytes, nobody else's do. */
 const fromTill = id => /0{32}$/.test(id);
 /* What the contract says was given back to the customer, as money. */
 async function givenBack(r){
+  if (NETS[r.net].apt) return null;
   const net = NETS[r.net], { result } = await rpc(net, 'eth_call', [{ to: net.pay, data: SEL.saleOf + r.id.slice(2) }, 'latest'], { ok: x => /^0x([0-9a-f]{64}){5,}$/i.test(x) });
   const back = BigInt(word(result, 3));
   return back > 0n ? unitsStr(back, net.tokens[r.cur].d) : null;
@@ -441,8 +617,8 @@ function csv(list, head){
   return '\ufeff' + [head, ...rows].map(x => x.map(cell).join(',')).join('\r\n') + '\r\n';
 }
 
-return { VERSION, SITE, NETS, ROUTES, NAME_RE, ZERO, SEL, TOPIC, LINK_TTL, RATE_OLD, READ_ONLY, netsOf, coinsOn, cents, centsStr, toUnits, unitsStr, micro, toDollars,
-         shortName, counterLink, newId, keccak, checkAddress, ownerOf, rpc, blockNumber, resolveName, isContract, saleOf, coinOf,
-         look, confirm, paidEvent, strangers, payments, paidIn, fromTill, givenBack, fetchRates, pinHash, newSalt, totals, csv };
+return { VERSION, SITE, NETS, ROUTES, NAME_RE, ZERO, SEL, TOPIC, LINK_TTL, LINK_BITS, RATE_OLD, READ_ONLY, APT_READS, txUrl, qrParts, qrBits, netsOf, coinsOn, cents, centsStr, toUnits, unitsStr, micro, toDollars,
+         shortName, counterLink, newId, keccak, checkAddress, aptAddress, ownerOf, rpc, aptGet, aptRecords, aptPayments, aptFresh, aptUsed, blockNumber, resolveName, isContract, saleOf, coinOf,
+         look, confirm, paidEvent, strangers, payments, paidIn, fresh, fromTill, givenBack, fetchRates, pinHash, newSalt, totals, csv };
 })();
 if (typeof module !== 'undefined') module.exports = Core;

@@ -23,7 +23,7 @@ for f in files: h.update(f.encode() + b'\0' + (W / f).read_bytes())
 want = 'till-' + h.hexdigest()[:12]
 now = re.search(r"const CACHE = '([^']+)'", sw)[1]
 core = (W / 'core.js').read_text(encoding='utf-8')
-asked = {u for u in re.findall(r"https://[a-z0-9.-]+", core[core.index('const NETS'):core.index('const BIG')]) if not re.search(r'bscscan|etherscan|basescan|web3\.okx', u)}
+asked = {u for u in re.findall(r"https://[a-z0-9.-]+", core[core.index('const NETS'):core.index('const BIG')]) if not re.search(r'bscscan|etherscan|basescan|web3\.okx|explorer\.aptoslabs', u)}
 asked |= set(re.findall(r"https://[a-z0-9.-]+", core[core.index('const RATE_SOURCES'):core.index('async function fetchRates')]))
 asked.add(re.search(r"const SITE = '([^']+)'", core)[1])          # only the shop dashboard asks it: which transactions to read
 allowed = set(re.findall(r"https://[a-z0-9.-]+", re.search(r'connect-src ([^;]+);', (W / '_headers').read_text())[1]))
