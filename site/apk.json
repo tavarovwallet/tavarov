@@ -1,10 +1,10 @@
 {
   "file": "tavarov.apk",
-  "version": "1.1.9",
-  "versionCode": 43,
-  "tag": "wallet-v1.1.9",
-  "source": "77f8d47ad46a6fb9adfbaf585c2587b14a30859d",
+  "version": "1.1.10",
+  "versionCode": 44,
+  "tag": "wallet-v1.1.10",
+  "source": "7233961ef3f78dbe31c39dc70bad1e96b1f06c54",
   "size": "7.4 MB",
-  "bytes": 7788505,
-  "sha256": "bd008c7e1bc3e797aa5e1429d4691c52969deae1acfee63248f25344b8b7bf63"
+  "bytes": 7799514,
+  "sha256": "658ae6a34c2be6f7a0f71d59868d73d8fd62edcee7d9256b1d7ffddf566764e7"
 }
