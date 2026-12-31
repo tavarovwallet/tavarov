@@ -404,8 +404,9 @@ function chime(){
    the till does not wait for a number, it looks through what has come to the
    address, checks such a payment like any other sale and writes it into its
    own book: the cashier sees it even when the list of payments is behind a PIN. */
-let hits = [], hitT = null, lastHit = null;
+let hits = [], hitT = null, deaf = false;                 // deaf: not one network has answered the last time
 const checking = new Set();
+const lastStand = () => (demo ? demoBook : book()).find(r => byStand(r) && Date.now() - r.at < 12 * HOUR);
 /* A till that has used the code in the last two months keeps looking for its payments. */
 const standUsed = () => { cfg.stand = Date.now(); save(); }, usesStand = () => !!cfg && Date.now() - cfg.stand < 60 * 24 * HOUR;
 const standCode = () => demo ? 'https://tavarov.com/pay' : C.counterLink({ to:cfg.address, apt: cfg.routes.some(isApt) ? cfg.apt : undefined, routes:cfg.routes, first:cfg.first, name:cfg.shop });
@@ -417,16 +418,16 @@ function openStand(){
 }
 function viewStand(){
   if (hits.length) return viewPaid(hits[0], nextHit, 'next');
-  const own = shopCur(), moved = !demo && cfg.changed && Date.now() - cfg.changed < 60 * 24 * HOUR;
+  const own = shopCur(), moved = !demo && cfg.changed && Date.now() - cfg.changed < 60 * 24 * HOUR, r = lastStand();
   return [h('section', { class:'ask' }, h('h1', {}, T('stand')), own ? h('p', { class:'hint' }, T('standUsd')) : null,
       moved ? h('p', { class:'hint bad' }, T('standOld', { t:dayTime(cfg.changed) })) : null,
-      h('p', { class:'status', role:'status' }, lastHit ? T('standLast', { a:usd(lastHit.amount, lastHit.cur), t:clock(lastHit.at) }) : T('waiting'))),
+      h('p', { class: deaf ? 'status bad' : 'status', role:'status' }, deaf ? T('noNet') : r ? T('standLast', { a:usd(r.amount, r.cur), t:clock(r.at) }) : T('waiting'))),
     h('section', { class:'card' }, h('div', { class:'code-box' }, standDrawn()), h('p', {}, T('standScan'))),
     h('section', { class:'acts pairs' }, h('button', { class:'ghost', onclick:printStand }, T('print')), h('button', { class:'ghost', onclick:standPicture }, T('picture')),
       h('button', { class:'ghost', onclick: () => share(standCode(), conf().shop || 'Tavarov Pay') }, T('sendLink')), h('button', { class:'ghost', onclick:toCounter }, T('done')))];
 }
 /* Payments are shown one after another, a few seconds each. */
-function hit(r){ lastHit = r; chime(); if (screen !== 'stand'){ toast(T('standCame', { a:usd(r.amount, r.cur) }), 7000); if (screen === 'shop') paint(); return; } hits.push(r); if (hits.length === 1) showHit(); if (conf().autoPrint && !demo) printReceipt(r); }
+function hit(r){ chime(); if (screen !== 'stand'){ toast(T('standCame', { a:usd(r.amount, r.cur) }), 7000); if (screen === 'shop') paint(); return; } hits.push(r); if (hits.length === 1) showHit(); if (conf().autoPrint && !demo) printReceipt(r); }
 function showHit(){ clearTimeout(hitT); hitT = setTimeout(nextHit, 7000); paint(); }
 function nextHit(){ clearTimeout(hitT); hits.shift(); if (hits.length) showHit(); else if (screen === 'stand') paint(); }
 function catchStand(rows){
@@ -570,9 +571,11 @@ async function freshen(){
   if (demo || !(screen === 'shop' ? !limited() || stand : stand && ['stand', 'till', 'paid'].includes(screen)) || !to || document.hidden || !navigator.onLine) return;
   if (late.to !== to) late = { to, mark:{}, rows:new Map(), busy:false };
   const mine = late; if (mine.busy) return; mine.busy = true;
+  const read = JSON.stringify(mine.mark);
   const got = (await Promise.all([evm ? C.fresh(evm, mine.mark) : [], apt ? C.aptFresh(apt, mine.mark).catch(() => []) : []])).flat(); mine.busy = false;
   const add = got.filter(r => !mine.rows.has(r.id)); add.forEach(r => mine.rows.set(r.id, r));
   if (late !== mine) return;
+  const silent = !!evm && read === JSON.stringify(mine.mark); if (silent !== deaf){ deaf = silent; if (screen === 'stand' && !hits.length) paint(); }
   if (add.length && screen === 'shop' && !limited()) paint();
   catchStand([...mine.rows.values()]);
 }
@@ -784,8 +787,8 @@ function askApt(){
 }
 
 /* ---------- training ---------- */
-function startDemo(){ demo = true; demoBook = []; demoCfg.shop = cfg && cfg.shop || ''; demoCfg.cur = cfg && cfg.cur || ''; demoCfg.ownRate = cfg && cfg.ownRate; demoCfg.goods = cfg && cfg.goods || []; demoCfg.look = cfg && cfg.look; demoCfg.sound = !cfg || cfg.sound !== false; typed = ''; cart = []; wakeSound(); show('till'); }
-function endDemo(){ const at = screen; demo = false; typed = ''; cart = []; sale = null; last = null; clearTimeout(loopT); all = { to:'', key:'', rows:[], state:'' }; if (at === 'shop') openShop(); else show(cfg ? 'till' : 's1'); }
+function startDemo(){ demo = true; demoBook = []; hits = []; deaf = false; demoCfg.shop = cfg && cfg.shop || ''; demoCfg.cur = cfg && cfg.cur || ''; demoCfg.ownRate = cfg && cfg.ownRate; demoCfg.goods = cfg && cfg.goods || []; demoCfg.look = cfg && cfg.look; demoCfg.sound = !cfg || cfg.sound !== false; typed = ''; cart = []; wakeSound(); show('till'); }
+function endDemo(){ const at = screen; demo = false; hits = []; typed = ''; cart = []; sale = null; last = null; clearTimeout(loopT); all = { to:'', key:'', rows:[], state:'' }; if (at === 'shop') openShop(); else show(cfg ? 'till' : 's1'); }
 
 /* ---------- the customer's screen: a second window that only listens ---------- */
 const bus = 'BroadcastChannel' in window ? new BroadcastChannel('tavarov-till') : null;

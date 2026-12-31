@@ -202,7 +202,7 @@ summary::-webkit-details-marker{display:none}
 .sheet[open],.sheet form{display:grid;grid-template-columns:minmax(0,1fr)}
 .sheet .figure{margin:-6px 0 4px}
 .sheet .pair{margin-top:-14px}
-#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 26px);z-index:9;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);padding:13px 20px;border-radius:18px;background:#17122B;color:#fff;box-shadow:0 0 0 1px rgba(255,255,255,.14);font-weight:600;text-align:center}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 26px);z-index:9;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);padding:13px 20px;border-radius:18px;background:#17122B;color:#fff;box-shadow:0 0 0 1px rgba(255,255,255,.14);font-weight:600;text-align:center;pointer-events:none}
 @media (hover:hover){
  .round:hover:not(:disabled),.keys button:hover{background:var(--tile)}
  .ghost:hover,.goods button:hover,.lines button:hover{background:var(--press)}

@@ -40,7 +40,7 @@ const scan = async line => { await page.evaluate(() => { tab = 'pay'; setPayMode
 const code = (o = {}) => C.counterLink({ to: SHOP, apt: SHOPA, routes: ['bnb:USDT', 'bnb:USDC', 'base:USDC', 'aptos:USDT', 'aptos:USDC'], first: 'bnb:USDT', name: 'Кофейня', ...o });
 const marked = id => /^0x[0-9a-f]{32}0{30}01$/.test(id) && C.fromStand(id) && !C.fromTill(id);
 
-await page.evaluate(() => { lang = 'ru'; refreshBalances = async () => {}; });          // the balances are the ones given below
+await page.evaluate(() => { lang = 'ru'; refreshBalances = async () => {}; balCacheSave = () => {}; });          // the balances are the ones given below
 await cache({ bnb: { USDT: 5 }, base: { USDC: 20 }, aptos: { USDT: 7 } });
 await page.evaluate(() => { document.getElementById('sendAmount').value = '99'; });
 let s = await scan(code()), id = s.inv;
