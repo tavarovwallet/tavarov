@@ -2,6 +2,8 @@
 // WebView's own debugging port for the page. The phone is offline.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync, appendFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+const TILL = createRequire(import.meta.url)('../../till/www/core.js');
 const [, , apk, out] = process.argv;
 const PKG = 'com.tavarov.wallet', ACT = PKG + '/com.example.multichainwallet.MainActivity';
 mkdirSync(out, { recursive: true });
@@ -103,6 +105,21 @@ try {
   await js(`setTab('wallet')`); await wait(600);
   await js('switchNetwork("aptos")'); await wait(1200); await shot('aptos'); await js('switchNetwork("bnb")'); await wait(600);
   sh('cmd uimode night yes'); await wait(2500); await shot('dark'); sh('cmd uimode night no'); await wait(2000); await shot('light-again');
+  // The till's code: the wallet names the networks the shop takes, and after a change of the
+  // network by hand the same payment stands in the form, with the shop's address over there.
+  const SHOP = '0x5e11e7c0ffee000000000000000000000000beef', SHOPA = '0x' + '5a'.repeat(32), sale = TILL.newId();
+  const line = TILL.counterLink({ to: SHOP, apt: SHOPA, id: sale, routes: ['bnb:USDT', 'bnb:USDC', 'base:USDC', 'aptos:USDT', 'aptos:USDC'], first: 'bnb:USDT', cents: 10n, name: 'Coffee' });
+  const form = async () => JSON.parse(await js(`JSON.stringify({net:network,to:document.getElementById('sendTo').value,amt:document.getElementById('sendAmount').value,cur:document.getElementById('sendCurrency').value,inv:scannedInvoice,say:document.getElementById('scanIntentBox').textContent,back:!!document.querySelector('#scanIntentBox button')})`));
+  await js(`setTab('pay');setPayMode('buy');applyScannedPayment(${JSON.stringify(line)});0`); await wait(1500); await shot('till-code');
+  let f = await form();
+  check("the till's code fills the payment in", f.net === 'bnb' && f.to === SHOP && f.amt === '0.10' && f.cur === 'USDT' && f.inv === sale && /Base, Aptos/.test(f.say), JSON.stringify(f));
+  await js(`switchNetwork('aptos');0`); await wait(1500); await shot('till-code-aptos'); f = await form();
+  check('after the change to Aptos the same code is paid there', f.net === 'aptos' && f.to === SHOPA && f.amt === '0.10' && f.cur === 'USDT' && f.inv === sale && !f.back, JSON.stringify(f));
+  await js(`switchNetwork('solana');0`); await wait(1500); await shot('till-code-not-here'); f = await form();
+  check('a network the shop does not take is said in words, with the way back', f.back && /Solana/.test(f.say) && /BNB Chain, Base, Aptos/.test(f.say), JSON.stringify(f));
+  await js(`document.querySelector('#scanIntentBox button').click();0`); await wait(1200); f = await form();
+  check('one tap leads back to the payment', f.net === 'bnb' && f.to === SHOP && f.amt === '0.10' && f.inv === sale, JSON.stringify(f));
+  await js(`(()=>{const e=document.getElementById('sendTo');e.value='';sendToInput(e);document.getElementById('sendAmount').value='';setTab('wallet');})()`); await wait(600);
   // the scanner asks for the camera
   await js(`document.getElementById('quickScan').click()`); await wait(3000); await shot('camera-question');
   const xml = (() => { try { sh('uiautomator dump /sdcard/u.xml'); return sh('cat /sdcard/u.xml'); } catch (e) { return ''; } })();
