@@ -1,6 +1,6 @@
 # Tavarov Pay
 
-Take payments in USDT and USDC on BNB Chain, Ethereum, Base and Solana — and, through the payment page, the merchant API and the WooCommerce plugin, on X Layer — with no bank in the middle.
+Take payments in USDT and USDC on BNB Chain, Ethereum, X Layer, Solana and Aptos, and in USDC on Base, with no bank in the middle.
 
 A seller fills in an amount and gets a payment link with a QR code. The buyer
 pays, and the money goes **from their wallet straight to the seller's wallet**.
@@ -66,9 +66,10 @@ minutes — better to hear it from us.
   receiver, amounts or fee differ from what you were shown. On Solana it also
   simulates the transaction and refuses it if any of your token accounts other
   than the one you are swapping from would lose a single unit.
-* **Four networks, not all equal.** BNB Chain is home: the names contract
-  lives there. Names work on all four networks — on Solana through a link the
-  wallet signs with both of its keys (`functions/api/solname.js`). On Ethereum and Base the same payment contract is deployed
+* **Six networks, not all equal.** BNB Chain is home: the names contract
+  lives there. On Ethereum, Base and X Layer the wallet reads names from BNB
+  Chain, on Solana through a link it signs with both of its keys
+  (`functions/api/solname.js`); on Aptos you send to an address. On Ethereum and Base the same payment contract is deployed
   (same source, same compiler settings), but it is **not yet verified on
   Etherscan/Basescan** — until it is, compare the bytecode yourself. Solana has
   no contract of ours at all: a payment is one transaction the buyer signs,
@@ -111,6 +112,14 @@ bot and the partner cabinet (the contract carries the same partner rule on X
 Layer; the cabinet just does not read X Layer yet). OKX's nodes return
 `eth_getLogs` for at most 100 blocks at a time, so the API reads the log in
 100-block chunks.
+
+## Aptos
+
+Our payment module `tavarov::pay` is published at
+`0xd8e35e17bd362e6fd140a86fc26f4565119c42af6d66bea026141e632e5f7647` (17 December
+2026). One transaction moves USDT or USDC from the buyer: 99% to the merchant, 1% to
+the development wallet. The module holds no money, and its fee cannot be set above 2%.
+Source and checks: [`aptos/`](aptos/README.md).
 
 ## Solana
 
@@ -167,11 +176,11 @@ solana/             a dependency-free Solana Pay library (see its README)
 woocommerce/        the Tavarov Pay plugin for WooCommerce (GPL)
 shops/              Tavarov Pay modules for PrestaShop 8–9 and OpenCart 3–4 (MIT)
 site/               the tavarov.com website
-creator/            creator.tavarov.com, the creator dashboard (donations on all four networks)
+creator/            creator.tavarov.com, the creator dashboard (donations on BNB Chain, Ethereum, Base and Solana)
 android-app/        NoN Wallet for Android: a Capacitor shell around www/, built with Gradle only
 tests/              Node checks run before every deploy
 token/              contracts
-i18n/               the wallet's dictionaries (ru, en, es, tr, pt, tg) and the build script
+i18n/               the wallet's dictionaries (ru, en, es, tr, pt, id, tg) and the build script
 audit/              checks that run in a real browser
 ```
 
