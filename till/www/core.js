@@ -14,7 +14,7 @@
    The same file runs in the browser and in the tests (tests/till.test.mjs). */
 'use strict';
 const Core = (() => {
-const VERSION = '2.2.0';
+const VERSION = '2.2.1';
 const SITE = 'https://wallet.tavarov.com';      // where the payment page lives
 
 /* ---------- Networks ----------

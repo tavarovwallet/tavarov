@@ -87,14 +87,15 @@ const icon = k => svg('0 0 24 24', ICON[k], 'icon');
    can smudge it, so bigger dots are worth more than spare ones: the smallest
    grid that holds the line. Paper gets dirty, so there the spare ones come
    first (level M), as long as the grid stays within 57 dots. */
-function qr(text, levels = ['L']){
+function dots(text, levels = ['L']){
   const m = new QRCode(document.createElement('div'), { text:'0', width:8, height:8 })._oQRCode, parts = C.qrParts(text); let ok = false;
   for (const level of levels) for (let t = 1; t <= (level === 'L' ? 40 : 10) && !ok; t++) try { Object.assign(m, { typeNumber:t, errorCorrectLevel:QRCode.CorrectLevel[level], dataList:parts, dataCache:null }); m.make(); ok = true; } catch (e) { /* does not fit: the next size */ }
-  if (!ok) return h('p', {}, text);
+  if (!ok) return null;
   const n = m.getModuleCount(); let d = '';
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (m.isDark(r, c)){ let w = 1; while (c + w < n && m.isDark(r, c + w)) w++; d += `M${c} ${r}h${w}v1h-${w}z`; c += w; }
-  return svg(`-3 -3 ${n + 6} ${n + 6}`, d, 'code', true);
+  return { n, d };
 }
+const qr = (text, levels) => { const c = dots(text, levels); return c ? svg(`-3 -3 ${c.n + 6} ${c.n + 6}`, c.d, 'code', true) : h('p', {}, text); };
 
 /* ---------- state ---------- */
 let screen = '', demo = false, typed = '', cart = [], sale = null, last = null, shift = 0, unlocked = false, note = null, movedName = false;
@@ -446,32 +447,17 @@ async function settle(r){
   }
   checking.delete(s.id);                                                  // not settled: the next look brings it again
 }
-/* On paper: an ordinary sheet, or the ribbon of a receipt printer. */
-function printStand(){
-  paper([conf().shop ? h('h3', {}, conf().shop) : null, h('p', { class:'say' }, T('hello')), h('div', { class:'sheet-code' }, standDrawn()), h('p', { class:'say' }, T('standScan')),
-    lang === 'en' ? null : h('p', {}, WORDS.en.standScan), h('p', { class:'fine' }, standNets()), h('p', { class:'fine' }, 'Tavarov Pay · tavarov.com')], 'page');
+/* The same code to hang at the counter: on an ordinary sheet, on the ribbon of a
+   receipt printer, or as a picture for a print shop or a chat. lib/card.js draws it. */
+const standNets = () => [...new Set(conf().routes.map(r => C.NETS[r.split(':')[0]].name))].join(', ');
+const standCard = () => ({ code:dots(standCode(), ['M', 'L']), title:['USDT', 'USDC'].filter(c => conf().routes.some(r => r.endsWith(':' + c))).join(' ' + T('or') + ' '),
+  say:T('scanPay'), en:WORDS.en.scanPay, name:conf().shop, nets:standNets(), brand:'pay' });
+async function printStand(){
+  const o = standCard(); await Card.ready(o);
+  paper([Card.svg({ ...o, round:56 }), Card.svg({ ...o, plain:true })], 'page');
 }
-const standNets = () => [...new Set(conf().routes.map(r => C.NETS[r.split(':')[0]].name))].join(' · ');
-/* The same sheet as a picture: for a print shop, a chat, a social network. */
 async function standPicture(){
-  const W = 1200, H = 1600, cv = h('canvas', { width:W, height:H }), x = cv.getContext('2d'), code = standDrawn(), n = code.viewBox.baseVal.width - 6, k = Math.floor(860 / n), side = n * k, face = getComputedStyle(document.body).fontFamily;
-  await Promise.all(['700 90px ', '600 44px ', '500 34px '].map(f => document.fonts.load(f + face, conf().shop + T('standScan')))).catch(() => {});
-  x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.textAlign = 'center';
-  /* Text by lines of about the same length, no wider than the sheet; returns where the next one begins. */
-  const rows = (text, wide) => text.split(' ').reduce((l, w) => { const t = l[l.length - 1] + ' ' + w; if (l[0] && x.measureText(t).width <= wide) l[l.length - 1] = t; else l.push(w); return l; }, []);
-  const say = (text, y, size, weight, color, most) => {
-    let wide = W - 150, list; const set = () => { x.font = `${weight} ${size}px ${face}`; return list = rows(text, wide); };
-    while ((set().length > most || list.some(r => x.measureText(r).width > W - 100)) && size > 20) size -= 2;
-    for (const n = list.length; n > 1 && rows(text, wide - 20).length === n && !rows(text, wide - 20).some(r => x.measureText(r).width > wide - 20);) list = rows(text, wide -= 20);
-    x.fillStyle = color; list.forEach((r, i) => x.fillText(r, W / 2, y + size + i * size * 1.22)); return y + size * 1.22 * list.length;
-  };
-  let y = conf().shop ? say(conf().shop, 80, 84, 700, '#17122B', 2) + 14 : 130;
-  y = say(T('hello'), y, 46, 600, '#655D7E', 1) + 50;
-  x.save(); x.translate(Math.round((W - side) / 2), Math.round(y)); x.scale(k, k); x.fillStyle = '#17122B'; x.fill(new Path2D(code.firstChild.getAttribute('d'))); x.restore();
-  y = say(T('standScan'), y + side + 40, 46, 600, '#17122B', 2) + 8;
-  if (lang !== 'en') y = say(WORDS.en.standScan, y, 34, 500, '#655D7E', 1);
-  say(standNets(), H - 128, 30, 500, '#787090', 1); say('Tavarov Pay · tavarov.com', H - 82, 30, 500, '#787090', 1);
-  const file = new File([await new Promise(ok => cv.toBlob(ok, 'image/png'))], 'tavarov-pay-qr.png', { type:'image/png' });
+  const file = new File([await Card.picture(standCard())], 'tavarov-pay-qr.png', { type:'image/png' });
   if (navigator.canShare && matchMedia('(pointer: coarse)').matches && navigator.canShare({ files:[file] })){ try { await navigator.share({ files:[file] }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   saveFile(file, file.name);
 }

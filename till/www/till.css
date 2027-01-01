@@ -271,9 +271,13 @@ summary::-webkit-details-marker{display:none}
  #paper .mini{width:26mm;margin:6px auto 0}
  #paper .code{fill:#000}
  #paper .fine{font-size:9.5px;overflow-wrap:anywhere}
- #paper[data-mm=page]{width:auto;max-width:150mm;padding-top:8mm;font-size:16px}
- #paper[data-mm=page] h3{font-size:34px;line-height:1.15;letter-spacing:-.03em;overflow-wrap:anywhere}
- #paper .say{margin:3mm 0;font-size:21px;font-weight:600;line-height:1.3;text-wrap:balance}
- #paper .sheet-code{max-width:118mm;margin:0 auto}
- #paper[data-mm=page] .fine{margin-top:4mm;font-size:13px}
+ /* the card with the reusable code: a whole sheet, or black on the ribbon of a receipt printer */
+ @page card{margin:0}
+ #paper[data-mm=page]{page:card;width:auto}
+ #paper[data-mm=page] svg{display:block;box-sizing:border-box;width:100vw;height:100vh;padding:8mm}
+ #paper[data-mm=page] svg+svg{display:none}
+}
+@media print and (max-width:100mm){
+ #paper[data-mm=page] svg{display:none}
+ #paper[data-mm=page] svg+svg{display:block;width:100%;height:auto;padding:2mm}
 }

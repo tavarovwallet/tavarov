@@ -49,6 +49,11 @@ const видно = sel => page.evaluate(s => {
 }, sel);
 const текст = sel => page.evaluate(s => (document.querySelector(s)?.textContent || '').trim(), sel);
 
+/* Что написано на самой карточке: с 1 января 2027 её рисует card.js, одна на
+   экран, бумагу и картинку. */
+const карточка = () => page.evaluate(() => [...document.querySelectorAll('#stickerBox svg.sheet text')].map(t => t.textContent));
+const есть = async строка => (await карточка()).includes(строка);
+
 const база = 'http://localhost:' + PORT;
 
 // ======================= пустая страница =======================
@@ -69,18 +74,21 @@ await page.selectOption('#lang', 'ru');
 await page.waitForTimeout(250);
 
 t('наклейка появилась', await видно('#stickerBox') && !(await видно('#err')));
-t('НАВЕРХУ ВСЕГДА НАШЕ ИМЯ, А НЕ ИМЯ МАГАЗИНА',
-  /N\s*N\s*Wallet/.test((await текст('#sShop')).replace(/\s+/g, ' ')), await текст('#sShop'));
-t('название магазина стоит ПОД кодом', (await текст('#sPlace')) === 'Кофейня на углу');
-t('и оно вставлено текстом, а не разметкой', await page.evaluate(() =>
-  document.getElementById('sPlace').children.length === 0));
-t('и номер кассы', (await текст('#sTill')) === 'Касса 2');
-t('и подпись на выбранном языке', (await текст('#sCap')) === 'Наведите камеру телефона');
-t('ВТОРАЯ ПОДПИСЬ ПО-АНГЛИЙСКИ — ДЛЯ ТЕХ, КТО С УЛИЦЫ',
-  (await текст('#sCap2')) === 'Point your phone camera here');
+t('ЧТО ПРИНИМАЮТ, НАПИСАНО КРУПНЕЕ ВСЕГО', await page.evaluate(() => {
+  const т = [...document.querySelectorAll('#stickerBox svg.sheet text')].sort((a, b) => b.getAttribute('font-size') - a.getAttribute('font-size'));
+  return т[0].textContent === 'USDT или USDC'; }));
+t('наше имя на карточке есть', (await карточка()).slice(-3).join(' ') === 'N N Wallet', JSON.stringify(await карточка()));
+t('название магазина на ней тоже', await есть('Кофейня на углу'));
+t('и номер кассы', await есть('Касса 2'));
+t('и подпись на выбранном языке', await есть('Наведите камеру и оплатите'));
+t('ВТОРАЯ ПОДПИСЬ ПО-АНГЛИЙСКИ — ДЛЯ ТЕХ, КТО С УЛИЦЫ', await есть('Scan to pay'));
+/* Название приходит из адреса страницы, то есть снаружи: только текстом. */
+await page.fill('#n', '<img src=x onerror=alert(1)>'); await page.waitForTimeout(250);
+t('название вставлено текстом, а не разметкой', await есть('<img src=x onerror=alert(1)>') && await page.evaluate(() => !document.querySelector('#stickerBox img')));
+await page.fill('#n', 'Кофейня на углу'); await page.waitForTimeout(250);
 t('адрес показан продавцу для сверки', (await текст('#sAddr')) === MERCHANT);
 t('НО НА БУМАГУ ОН НЕ ИДЁТ — ПОКУПАТЕЛЮ ОН НИ К ЧЕМУ', await page.evaluate(() =>
-  !document.getElementById('sticker').contains(document.getElementById('sAddr'))));
+  !document.getElementById('stickerBox').textContent.toLowerCase().includes(document.getElementById('sAddr').textContent.toLowerCase())));
 t('ПОЛЯ ПЕЧАТИ НУЛЕВЫЕ — ИНАЧЕ БРАУЗЕР ПЕЧАТАЕТ СВОЙ АДРЕС И НОМЕР ЛИСТА',
   await page.evaluate(() => {
     for (const st of document.styleSheets){
@@ -95,7 +103,7 @@ t('ПОЛЯ ПЕЧАТИ НУЛЕВЫЕ — ИНАЧЕ БРАУЗЕР ПЕЧАТ
     return false;
   }));
 t('код нарисован', await page.evaluate(() =>
-  document.querySelectorAll('#sCode img, #sCode canvas').length > 0));
+  document.querySelector('#stickerBox svg.sheet path').getAttribute('d').length > 1000));
 
 /* ---------- касса номер 12 ----------
    Приложение разрешает кассы до 99-й, а в списке на этой странице было
@@ -111,7 +119,9 @@ t('и попадает в код', (await текст('#link')).length > 0 && awa
   let b = h.replace(/-/g,'+').replace(/_/g,'/'); while (b.length % 4) b += '=';
   return JSON.parse(decodeURIComponent(escape(atob(b)))).k === 12;
 }));
-t('и подпись под кодом её называет', (await текст('#sTill')) === 'Касса 12');
+t('и на карточке она названа', await есть('Касса 12'));
+await page.selectOption('#k', '1'); await page.waitForTimeout(250);
+t('ЕДИНСТВЕННОЙ КАССЕ НОМЕР НА КАРТОЧКЕ НЕ НУЖЕН', !(await карточка()).some(x => /^Касса/.test(x)));
 await page.selectOption('#k', '2');
 await page.waitForTimeout(250);
 
@@ -136,11 +146,11 @@ t('суммы в наклейке нет и быть не может',
 // ======================= язык подписи меняется =======================
 await page.selectOption('#lang', 'tr');
 await page.waitForTimeout(200);
-t('подпись переключилась на турецкий', (await текст('#sCap')).includes('kamera'), await текст('#sCap'));
-t('и номер кассы тоже', (await текст('#sTill')) === 'Kasa 2');
+t('подпись переключилась на турецкий', await есть('Kodu okutun ve ödeyin') && await есть('USDT veya USDC'), JSON.stringify(await карточка()));
+t('и номер кассы тоже', await есть('Kasa 2'));
 await page.selectOption('#lang', 'en');
 await page.waitForTimeout(200);
-t('на английском вторую строку не дублируем', !(await видно('#sCap2')));
+t('на английском вторую строку не дублируем', (await карточка()).filter(x => x === 'Scan to pay').length === 1);
 await page.selectOption('#lang', 'ru');
 await page.waitForTimeout(200);
 
@@ -150,8 +160,8 @@ await page.waitForTimeout(200);
   await page.waitForTimeout(150);
   const вПечати = await page.evaluate(() => {
     const ви = el => el && getComputedStyle(el).display !== 'none';
-    return { форма: ви(document.querySelector('.card.noprint')),
-             наклейка: ви(document.getElementById('sticker')) };
+    return { форма: ви(document.querySelector('.side')),
+             наклейка: ви(document.querySelector('#stickerBox svg.sheet')) };
   });
   t('НА ПЕЧАТЬ УХОДИТ ТОЛЬКО НАКЛЕЙКА', !вПечати.форма && вПечати.наклейка,
     JSON.stringify(вПечати));
