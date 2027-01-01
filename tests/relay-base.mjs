@@ -15,6 +15,7 @@ if (!globalThis.crypto) globalThis.crypto = webcrypto;
 const require = createRequire(import.meta.url);
 const E = (r => r.ethers || r)(require('../www/lib/ethers.umd.min.js'));
 const relay = await import('../functions/api/relay-base.js');
+const { newDB } = await import('../audit/payment-db.mjs');
 
 let fails = 0;
 const ok = (name, cond, detail) => { console.log((cond ? 'OK   ' : 'FAIL ') + name + (detail ? '  [' + detail + ']' : '')); if (!cond) fails++; };
@@ -52,7 +53,7 @@ const fakeFetch = async (url, init) => {
   }
   return err('no method');
 };
-const env = { BASE_RELAYER_KEY: relayKey, V1_NO_THROTTLE: '1' };
+const env = { BASE_RELAYER_KEY: relayKey, V1_NO_THROTTLE: '1', PAYMENTS_DB: newDB() };
 const post = async (body, e = env) => {
   const request = new Request('https://wallet.tavarov.com/api/relay-base', { method: 'POST', body: JSON.stringify(body) });
   const r = await relay.onRequestPost({ request, env: e }, { fetch: fakeFetch });
@@ -97,6 +98,13 @@ r = await post(Object.assign({}, msg, { signature }), { V1_NO_THROTTLE: '1' });
 ok('без ключа — выключено', r.status === 503);
 const g = await relay.onRequestGet({ env: {} });
 ok('GET без ключа: off', (await g.json()).on === false);
+
+/* 3. Пять раз в сутки на кошелёк, счёт в базе. Базы нет — не платим. */
+{ const e = { ...env, PAYMENTS_DB: newDB() }, st = []; sent = [];
+  for (let i = 0; i < 7; i++) st.push((await post(Object.assign({}, msg, { signature }), e)).status);
+  ok('один кошелёк — пять раз в сутки', st.join() === '200,200,200,200,200,429,429' && sent.length === 5, st.join());
+  sent = []; r = await post(Object.assign({}, msg, { signature }), { ...env, PAYMENTS_DB: undefined });
+  ok('базы нет — не платим', r.status === 503 && sent.length === 0, JSON.stringify(r.j)); }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall ok');
 process.exit(fails ? 1 : 0);

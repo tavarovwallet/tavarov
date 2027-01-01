@@ -25,7 +25,7 @@
        кошелька, и не больше ста в сутки на всех;
      — сначала пробный вызов (eth_call): перевод, который не пройдёт, мы не
        отправляем и газ за него не платим. */
-import { overLimit, limitsWork } from './_limit.js';
+import { overLimit, limitsWork, mayPay } from './_limit.js';
 import { keccak256, toHex, fromHex } from './_crypto.js';
 import { getPublicKey, signAsync } from './_secp256k1.js';
 
@@ -148,9 +148,7 @@ export async function onRequestPost({ request, env }, deps){
   const now = BigInt(Math.floor(Date.now() / 1000));
   if (validBefore <= now + 30n || validBefore > now + 7200n) return reply({ error: 'bad validity window' }, 400);
 
-  if (await overLimit(request, env, 'relay-base', 10, 86400) ||
-      await overLimit(request, env, 'relay-base-from', 5, 86400, from.toLowerCase()))
-    return reply({ error: 'too many requests' }, 429);
+  if (await overLimit(request, env, 'relay-base', 10, 86400)) return reply({ error: 'too many requests' }, 429);
 
   try{
     /* У кого ETH есть, тот платит сам: служебный кошелёк — для тех, кому нечем. */
@@ -167,11 +165,10 @@ export async function onRequestPost({ request, env }, deps){
     try{ await rpc('eth_call', [{ from: me, to: USDC, data }, 'latest'], F); }
     catch(e){ return reply({ error: 'transfer would fail: ' + String(e.message).slice(0, 120) }, 400); }
 
-    /* Общий потолок: не больше 100 оплаченных переводов в сутки на всех.
-       Считаем только те, что дошли до отправки, — отказы выше его не
-       тратят. Счётчик живёт в кэше дата-центра Cloudflare, у каждого свой:
-       это ограничитель расхода, а не точный учёт. */
-    if (await overLimit(request, env, 'relay-base-all', 100, 86400, 'all'))
+    /* Кошелёк и общий потолок: пять и сто оплаченных переводов в сутки.
+       Считаем только те, что дошли до отправки, — отказы выше их не тратят.
+       Счёт точный, один на весь мир (mayPay в _limit.js). */
+    if (!await mayPay(env, [['relay-base ' + from.toLowerCase(), 5], ['relay-base', 100]]))
       return reply({ error: 'daily limit reached' }, 429);
 
     let gas = 90000n;

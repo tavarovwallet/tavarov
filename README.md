@@ -269,7 +269,10 @@ are the same file.
   wallet sends exactly the BNB that one operation costs
   (`functions/api/drip-bnb.js`). The same covers USDT/USDC transfers for people
   with no BNB; on Base, USDC moves by signature (`functions/api/relay-base.js`).
-  Both have per-user and daily caps and answer only on wallet.tavarov.com.
+  Both have per-user and daily caps and answer only on wallet.tavarov.com. The
+  caps are counted in one database (`mayPay` in `functions/api/_limit.js`): a
+  counter in each data centre's cache was not enough. On 27 November and 6
+  December 2026 bots took 654 of the first 739 top-ups, about 0.005 BNB in all.
 
 ## Found a hole
 

@@ -26,9 +26,11 @@
      — десять раз в сутки с одного адреса клиента (за одним адресом у
        мобильного оператора сидят сотни людей) и три на один кошелёк;
      — перевод — от 0.10 USDT/USDC; только на wallet.tavarov.com;
-     — не больше пятидесяти в сутки на всех;
+     — не больше пятидесяти в сутки на всех. Кошелёк и общий потолок считает
+       база, один счёт на весь мир (mayPay в _limit.js): счётчик в кэше бот
+       обошёл 27 ноября 2026, 610 раз за день вместо пятидесяти;
      — у кого BNB на операцию уже хватает, тому не даём. */
-import { overLimit, limitsWork } from './_limit.js';
+import { overLimit, limitsWork, mayPay } from './_limit.js';
 import { keccak256, toHex, fromHex } from './_crypto.js';
 import { signAsync } from './_secp256k1.js';
 import { bytesOfInt, rlp, concat, relayerAddress } from './relay-base.js';
@@ -42,7 +44,7 @@ export const USDC = '0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d';
 const CLAIM = '0xf3fe12c9', TRANSFER = '0xa9059cbb';
 const MAX_GAS = 300000n;                          // claim — около 120 тысяч, перевод — около 50
 const MAX_WEI = 60000000000000n;                  // 0.00006 BNB: потолок на одного человека
-const PER_DAY_ALL = 50;
+const PER_DAY_ONE = 3, PER_DAY_ALL = 50;
 const MIN_TOKEN = 100000000000000000n;            // 0.10 USDT/USDC
 
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS',
@@ -125,9 +127,7 @@ export async function onRequestPost({ request, env }, deps){
   const me = relayerAddress(key);
   if (from.toLowerCase() === me.toLowerCase()) return reply({ error: 'bad address' }, 400);
 
-  if (await overLimit(request, env, 'drip-bnb', 10, 86400) ||
-      await overLimit(request, env, 'drip-bnb-from', 3, 86400, from.toLowerCase()))
-    return reply({ error: 'too many requests' }, 429);
+  if (await overLimit(request, env, 'drip-bnb', 10, 86400)) return reply({ error: 'too many requests' }, 429);
 
   try{
     /* Пройдёт ли операция вообще. Имя занято, долларов не хватает — отказ
@@ -146,8 +146,8 @@ export async function onRequestPost({ request, env }, deps){
     if (have >= need) return reply({ error: 'has gas', gas: gas.toString(), gasPrice: gasPrice.toString() }, 409);
     const value = need - have;
 
-    /* Общий потолок считаем только по тем, кто дошёл до отправки. */
-    if (await overLimit(request, env, 'drip-bnb-all', PER_DAY_ALL, 86400, 'all'))
+    /* Кошелёк и общий потолок: считаем только тех, кто дошёл до отправки. */
+    if (!await mayPay(env, [['drip-bnb ' + from.toLowerCase(), PER_DAY_ONE], ['drip-bnb', PER_DAY_ALL]]))
       return reply({ error: 'daily limit reached' }, 429);
 
     for (let attempt = 0; attempt < 2; attempt++){

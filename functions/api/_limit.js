@@ -10,7 +10,10 @@
    свой — это первая линия, а не броня. Вторая линия — правило ограничения
    частоты в панели Cloudflare (Security → WAF → Rate limiting rules).
 
-   Где кэша нет (проверки на машине, в Node) — ограничителя тоже нет. */
+   Где кэша нет (проверки на машине, в Node) — ограничителя тоже нет.
+
+   Службам, которые платят нашими деньгами, этого мало: им — mayPay внизу. */
+import { database } from './_payment-store.js';
 
 export function clientIp(request){
   const h = request.headers;
@@ -60,4 +63,25 @@ export const tooMany = () => new Response(JSON.stringify({ error: 'too many requ
 export function limitsWork(request){
   let h = ''; try{ h = new URL(request.url).hostname; } catch(e){}
   return h === 'wallet.tavarov.com' || h === 'localhost' || h === '127.0.0.1';
+}
+
+/* Точный счётчик — для служб, которые платят НАШИМИ деньгами (drip-bnb,
+   relay-base). Счётчик в кэше их не удержал: 27 ноября 2026 бот за три часа
+   взял BNB 610 раз там, где разрешено 50, — запросы шли одновременно, с
+   разных адресов и через разные дата-центры. Здесь счёт один на весь мир, в
+   D1, и «проверить и прибавить» — одна запись: сколько бы запросов ни пришло
+   разом, пройдёт ровно столько, сколько разрешено.
+
+   rules — [[кто, сколько раз в сутки], …]: сначала кошелёк, потом все. Сутки
+   — по UTC; вчерашние строки стирает ежечасная уборка. true — платить можно, и
+   этот раз уже записан. База не ответила — ошибка, и служба не платит: лучше
+   отказать человеку, чем раздать баланс боту. */
+export async function mayPay(env, rules, now = Date.now()){
+  const db = await database(env), day = Math.floor(now / 864e5);
+  for (const [who, max] of rules){
+    const row = await db.prepare('INSERT INTO paid_day(day,who,n) VALUES(?,?,1) ON CONFLICT(day,who) DO UPDATE SET n=n+1 WHERE n<? RETURNING n')
+      .bind(day, who, max).first();
+    if (!row) return false;
+  }
+  return true;
 }
