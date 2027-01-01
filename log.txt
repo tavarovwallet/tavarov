@@ -1,0 +1,8 @@
+Android 10, API 29
+Current WebView package (name, version): (com.google.android.webview, 74.0.3729.185)
+UA Mozilla/5.0 (Linux; Android 10; Android SDK built for x86_64 Build/QSR1.211112.011; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/74.0.3729.185 Mobile Safari/537.36
+insets top 0px, bottom 0px, window 412x843
+ok   the page opened — NoN Wallet
+ok   an engine too old for the wallet gets an explanation
+ok   no crash in the system log — 01-01 18:27:29.856  3301  3301 D AndroidRuntime: Calling main entry com.android.commands.svc.Svc | 01-01 18:27:30.192  3397  3397 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<< | 01-01 18:27:30.194  3397  3397 I AndroidRuntime: Using default boot image | 01-01 18:27:30.194  3397  3397 I AndroidRuntime: Leaving lock profiling enabled | 01-01 18:27:30.662  3397  3397 D AndroidRuntime: Calling main entry com.android.commands.svc.Svc
+all checks passed

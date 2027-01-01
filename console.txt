@@ -1,0 +1,42 @@
+01-01 18:27:34.236  3725  3725 I chromium: [INFO:library_loader_hooks.cc(50)] Chromium logging enabled: level = 0, default verbosity = 0
+01-01 18:27:34.253  1909  1936 I ActivityManager: Start proc 3839:com.google.android.webview:webview_service/u0a131 for service {com.google.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
+01-01 18:27:34.263  3725  3725 I cr_BrowserStartup: Initializing chromium process, singleProcess=false
+01-01 18:27:34.292  1909  1936 I ActivityManager: Start proc 3849:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0/u0ai9000 for  {com.tavarov.wallet/org.chromium.content.app.SandboxedProcessService0}
+01-01 18:27:34.315  3725  3725 E chromium: [ERROR:filesystem_posix.cc(89)] stat /data/user/0/com.tavarov.wallet/cache/WebView/Crashpad: No such file or directory (2)
+01-01 18:27:34.315  3725  3725 E chromium: [ERROR:filesystem_posix.cc(62)] mkdir /data/user/0/com.tavarov.wallet/cache/WebView/Crashpad: No such file or directory (2)
+01-01 18:27:34.623  3725  3725 D Capacitor: Starting BridgeActivity
+01-01 18:27:34.658  3725  3725 D Capacitor: Registering plugin instance: CapacitorCookies
+01-01 18:27:34.661  3725  3725 D Capacitor: Registering plugin instance: WebView
+01-01 18:27:34.663  3725  3725 D Capacitor: Registering plugin instance: CapacitorHttp
+01-01 18:27:34.664  3725  3725 D Capacitor: Registering plugin instance: NonShare
+01-01 18:27:34.665  3725  3725 D Capacitor: Registering plugin instance: NonBars
+01-01 18:27:34.666  3725  3725 D Capacitor: Registering plugin instance: NativeBiometric
+01-01 18:27:34.699  3725  3725 E Capacitor: Unable to read public/cordova.js file, Cordova plugins will not work
+01-01 18:27:34.699  3725  3725 W Capacitor: Unable to read file at path public/plugins
+01-01 18:27:34.699  3725  3725 E Capacitor: Unable to read public/cordova_plugins.js file, Cordova plugins will not work
+01-01 18:27:34.701  3725  3725 D Capacitor: Loading app at https://localhost
+01-01 18:27:34.786  3725  3912 D Capacitor: Handling local request: https://localhost/
+01-01 18:27:34.810  3725  3725 D Capacitor: App started
+01-01 18:27:34.811  3725  3725 D Capacitor: App resumed
+01-01 18:27:34.846  3849  3895 I chromium: [INFO:library_loader_hooks.cc(50)] Chromium logging enabled: level = 0, default verbosity = 0
+01-01 18:27:36.356  3725  3893 D Capacitor: Handling local request: https://localhost/lib/ethers.umd.min.js
+01-01 18:27:36.362  3725  3912 D Capacitor: Handling local request: https://localhost/lib/nacl-fast.min.js
+01-01 18:27:36.362  3725  3888 D Capacitor: Handling local request: https://localhost/lib/aptcore.js?v=2
+01-01 18:27:36.363  3725  3913 D Capacitor: Handling local request: https://localhost/lib/dna.js?v=3
+01-01 18:27:36.385  3725  4034 D Capacitor: Handling local request: https://localhost/lib/qrcode.min.js
+01-01 18:27:36.393  3725  4033 D Capacitor: Handling local request: https://localhost/lib/qr-scanner.umd.min.js
+01-01 18:27:36.415  3725  3912 D Capacitor: Handling local request: https://localhost/lib/tokens-top.js?v=f119add9c8
+01-01 18:27:36.415  3725  3912 D Capacitor: Handling local request: https://localhost/lib/coin-logos.js?v=73d144a04e
+01-01 18:27:37.573  3725  3725 E Capacitor/Console: File: https://localhost/ - Line 824 - Msg: SyntaxError: Unexpected token ?
+01-01 18:27:37.585  3725  4029 E Capacitor: JavaScript Error: {"type":"js.error","error":{"message":"Uncaught SyntaxError: Unexpected token ?","url":"https://localhost/lib/dna.js?v=3","line":15,"col":75,"errorObject":"{}"}}
+01-01 18:27:37.601  3725  3725 E Capacitor/Console: File: https://localhost/lib/dna.js?v=3 - Line 15 - Msg: Uncaught SyntaxError: Unexpected token ?
+01-01 18:27:37.608  3725  3912 D Capacitor: Handling local request: https://localhost/creator/bridge.js?v=fbccfdfa0416
+01-01 18:27:37.700  3725  3912 D Capacitor: Handling local request: https://localhost/fonts/manrope-latin.woff2
+01-01 18:27:37.701  3725  3893 D Capacitor: Handling local request: https://localhost/fonts/unbounded-latin.woff2
+01-01 18:27:38.108  3725  3912 D Capacitor: Handling local request: https://localhost/fonts/manrope-cyrillic.woff2
+01-01 18:27:38.194  3725  3725 E Capacitor/Console: File: https://localhost/ - Line 824 - Msg: SyntaxError: Unexpected token .
+01-01 18:27:38.242  3725  4029 E Capacitor: JavaScript Error: {"type":"js.error","error":{"message":"Uncaught SyntaxError: Unexpected token .","url":"https://localhost/","line":4675,"col":32,"errorObject":"{}"}}
+01-01 18:27:38.251  3725  3725 E Capacitor/Console: File: https://localhost/ - Line 4675 - Msg: Uncaught SyntaxError: Unexpected token .
+01-01 18:27:38.446  3725  4029 E Capacitor: JavaScript Error: {"type":"js.error","error":{"message":"Uncaught SyntaxError: Unexpected token .","url":"https://localhost/creator/bridge.js?v=fbccfdfa0416","line":30,"col":120,"errorObject":"{}"}}
+01-01 18:27:40.989  3725  3725 E Capacitor/Console: File: https://localhost/ - Line 824 - Msg: SyntaxError: Unexpected token .
+01-01 18:27:40.990  3725  3725 E Capacitor/Console: File: https://localhost/creator/bridge.js?v=fbccfdfa0416 - Line 30 - Msg: Uncaught SyntaxError: Unexpected token .
