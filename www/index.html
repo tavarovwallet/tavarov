@@ -11823,7 +11823,7 @@ function payLinkFromUrl(text){
    в ней не принимает, — удобную магазину. Сеть выбрал сам покупатель (pick:
    сеть и монета на экране) — остаёмся в ней, выбираем только монету. Сумма ещё
    не названа (многоразовый код, cents = 0) — берём ту, где долларов больше. */
-const COUNTER_ROUTES = [['bnb','USDT'], ['bnb','USDC'], ['eth','USDT'], ['eth','USDC'], ['base','USDC'], ['xlayer','USDT'], ['xlayer','USDC'], ['aptos','USDT'], ['aptos','USDC']];
+const COUNTER_ROUTES = [['bnb','USDT'], ['bnb','USDC'], ['eth','USDT'], ['eth','USDC'], ['base','USDC'], ['xlayer','USDT'], ['xlayer','USDC'], ['aptos','USDT'], ['aptos','USDC'], ['solana','USDT'], ['solana','USDC']];
 function counterWay(routes, first, cents, pick){
   const has = r => { const own = wallet && addressFor(r[0], wallet), hit = own && balCacheAll()[balCacheId(r[0], own)]; return hit && hit.b && Math.floor(parseFloat(hit.b[r[1]]) * 100 + 1e-6) || 0; };
   const enough = r => has(r) >= (cents || 1), here = pick ? routes.filter(r => r[0] === pick[0]) : [];
@@ -11834,21 +11834,53 @@ function counterWay(routes, first, cents, pick){
 }
 /* С 31.12.2026 касса рисует обычный tavarov:pay?…, который понимают и старые
    версии, а способы оплаты кладёт рядом, в поле w (биты по тому же списку).
-   У Aptos адреса свои, поэтому адрес магазина там — отдельно, в поле ap.
-   Нет номера счёта — это многоразовый код (1.01.2027): его печатают один раз,
-   сумму вводит покупатель, а номер придумывает кошелёк (standId). */
-function counterChoice(out, w, ap, pick){
-  const mask = /^\d{1,3}$/.test(w || '') ? Number(w) : 0, first = COUNTER_ROUTES.find(r => r[0] === out.net && r[1] === out.cur);
-  if (!mask || !first || (!out.amt && out.inv)) return;
-  const apt = /^[\w-]{43}$/.test(ap || '') ? '0x' + Array.from(atob(ap.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0).toString(16).padStart(2, '0')).join('') : '';
-  const routes = COUNTER_ROUTES.filter((r, i) => mask & (1 << i) && ENABLED_NETS.includes(r[0]) && (r[0] !== 'aptos' || APT.isAddress(apt)));
+   У Aptos и Solana адреса свои, поэтому адрес магазина там — отдельно, в полях
+   ap и s: 32 байта в base64url или одним числом из 78 цифр. Перед числом у Solana
+   цифра, какие монеты: 1 — USDT, 2 — USDC, 3 — обе; в w эти способы не влезают.
+   Нет номера счёта — это многоразовый код (1.01.2027): его печатают один раз.
+   Сумму и номер счёта даёт касса, если на ней сейчас открыта продажа (c — номер
+   кассы, watchStand ниже), а если нет — сумму вводит покупатель, номер
+   придумывает кошелёк (standId). */
+function counterChoice(out, f, pick){
+  const w = /^\d{1,3}$/.test(f.w || '') ? Number(f.w) : 0, first = COUNTER_ROUTES.find(r => r[0] === out.net && r[1] === out.cur);
+  out.chan = '';
+  if (!w || !first || (!out.amt && out.inv)) return;
+  const num = d => { const h = BigInt(d).toString(16).padStart(64, '0'); return h.length === 64 ? '0x' + h : ''; };
+  const apt = /^\d{78}$/.test(f.ap || '') ? num(f.ap) : /^[\w-]{43}$/.test(f.ap || '') ? '0x' + Array.from(atob(f.ap.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0).toString(16).padStart(2, '0')).join('') : '';
+  const raw = /^[123]\d{78}$/.test(f.s || '') ? num(f.s.slice(1)) : '', sol = raw && SOL.b58enc(Uint8Array.from(raw.slice(2).match(/../g), x => parseInt(x, 16)));
+  const own = { aptos: APT.isAddress(apt) && apt, solana: SOL.isAddress(sol) && sol }, mask = w & 511 | (own.solana ? Number(f.s[0]) << 9 : 0);
+  const routes = COUNTER_ROUTES.filter((r, i) => mask & (1 << i) && ENABLED_NETS.includes(r[0]) && (!(r[0] in own) || own[r[0]]));
   if (!routes.includes(first)) return;
   [out.net, out.cur] = counterWay(routes, first, Math.round(parseFloat(out.amt) * 100) || 0, pick);
-  if (out.net === 'aptos') out.m = apt;
+  if (own[out.net]) out.m = own[out.net];
   out.ways = routes; out.open = !out.inv;
+  if (out.open && /^[A-Z2-7]{16}$/.test(f.c || '')) out.chan = f.c;
 }
 /* По хвосту «тридцать нулей и 01» касса узнаёт оплату по многоразовому коду. */
 function standId(){ return ethers.utils.hexlify(ethers.utils.randomBytes(16)) + '0'.repeat(30) + '01'; }
+/* Сумма с кассы. На напечатанном коде её нет, но, пока на кассе открыта продажа,
+   наш сервер по номеру из кода отдаёт сумму и номер счёта (functions/api/stand.js).
+   Спрашиваем, пока открыта форма оплаты: пришла — дальше это обычный счёт кассы,
+   и покупателю остаётся выбрать сеть и монету. Молчит — он вводит сумму сам, как
+   раньше. Адрес магазина всегда из самого кода, с сервера он не приходит. */
+let standWatch = null;
+function watchStand(text, chan, pick){
+  if (standWatch) clearTimeout(standWatch.timer);
+  const w = standWatch = { text, pick, id: '', n: 0, timer: 0 }, form = document.getElementById('sendForm');
+  const mine = () => standWatch === w && !!scannedLine && scannedLine.text.startsWith(text);
+  const calm = () => !document.hidden && !pendingSend && form.offsetParent !== null && !document.getElementById('confirmSendBtn').disabled;
+  const ask = async () => {
+    if (!mine() || ++w.n > 300) return;
+    if (calm()) try{
+      const r = await withTimeout(fetch(tillApi().replace(/till$/, 'stand') + '?c=' + chan, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }), 6000, 'stand'), d = r.ok ? await r.json() : {};
+      if (mine() && calm() && d.i !== w.id && /^0x[0-9a-f]{32}0{32}$/.test(d.i || '') && /^\d{1,9}\.\d\d$/.test(d.a || '') && parseFloat(d.a) > 0){
+        w.id = d.i; await applyScannedPayment(text + '&amt=' + d.a + '&inv=' + d.i, w.pick);
+      }
+    } catch(e){ /* спросим ещё раз */ }
+    if (mine()) w.timer = setTimeout(ask, 2500);
+  };
+  ask();
+}
 function payLinkFromCounter(raw){
   try{
     const b = Uint8Array.from(atob(raw.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
@@ -11957,17 +11989,17 @@ function parsePayLink(text, pick){
   if (st) return st;
   if (low.startsWith('tavarov:pay?')){
     const out = { to:'', net:'', m:'', cur:'', amt:'', item:'', name:'', inv:'', structured:true };
-    let ways = '', apt = '';
+    const till = {};
     _t.slice(_t.indexOf('?') + 1).split('&').forEach(pair=>{
       const i = pair.indexOf('=');
       if (i < 0) return;
       const k = pair.slice(0, i), v = decodeURIComponent(pair.slice(i + 1).replace(/\+/g, ' '));
-      if (k in out) out[k] = v; else if (k === 'w') ways = v; else if (k === 'ap') apt = v;
+      if (k in out) out[k] = v; else if (['w', 'ap', 's', 'c'].includes(k)) till[k] = v;
     });
     /* Касса пишет адрес и номер счёта большими буквами: так код реже. Для сети
        это одно и то же, а человеку привычнее маленькие. */
     ['to', 'm', 'inv'].forEach(k => { if (/^0x[0-9A-F]+$/.test(out[k])) out[k] = out[k].toLowerCase(); });
-    counterChoice(out, ways, apt, pick);
+    counterChoice(out, till, pick);
     return out;
   }
   return { to: _t, net:'', m:'', cur:'', amt:'', item:'', name:'', inv:'', structured:false };
@@ -12100,7 +12132,9 @@ function netAfterScan(){
   if (!line || !scannedNetwork || line.table !== NETWORKS || document.getElementById('confirmSendBtn').disabled) return false;
   if (pendingSend) cancelSend();
   if (line.nets.includes(network)){
-    applyScannedPayment(line.text, [network, document.getElementById('sendCurrency').value]).catch(e => showGlobalError(t('k6dcee2bf') + shortErr(e)));
+    const now = [network, document.getElementById('sendCurrency').value];
+    if (standWatch) standWatch.pick = now;
+    applyScannedPayment(line.text, now).catch(e => showGlobalError(t('k6dcee2bf') + shortErr(e)));
     return true;
   }
   if (!box) return false;
@@ -12565,6 +12599,7 @@ async function applyScannedPayment(text, pick){
   box.style.textAlign = 'left';
   box.classList.remove('hidden');
   if (d.open && !d.amt && !document.getElementById('sendAmount').value) document.getElementById('sendAmount').focus();
+  if (d.open && d.chan) watchStand(text, d.chan, pick);
 }
 
 /* ===================== Имена вместо адресов =====================
@@ -14995,7 +15030,7 @@ async function askPersistentStorage(){
 
 /* Номер сборки. Нужен ровно для одного: понять, ту ли версию человек
    смотрит. Без него на вопрос «а вы обновились?» ответить нечем. */
-const BUILD = '2027-01-01.3';   // наклейка на кассу: из приложения её открывает браузер, там она печатается
+const BUILD = '2027-01-01.4';   // сумма с веб-кассы приходит по её напечатанному коду сама; касса принимает и в Solana
 /* Версия приложения — та же, что у Android-сборки (versionName). Её видно
    в подвале настроек; раньше там стояло «версия 1.0», вписанное прямо в
    перевод, и оно не менялось с выпусками. Номер сборки (дата) остаётся

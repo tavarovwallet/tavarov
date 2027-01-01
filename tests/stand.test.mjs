@@ -1,0 +1,33 @@
+/* functions/api/stand.js: the amount for a printed code of the web till. */
+import { newDB } from '../audit/payment-db.mjs';
+import { cleanup } from '../functions/api/_payment-store.js';
+import { onRequestGet, onRequestPost, onRequestOptions, channelOf } from '../functions/api/stand.js';
+let bad = 0, n = 0; const ok = (name, cond, more = '') => { n++; if (!cond){ bad++; console.log('FAILED', name, more); } };
+const base = newDB(), db = base.sql, env = { ADMIN_STATS: base };
+const U = 'https://wallet.tavarov.com/api/stand';
+const get = async c => { const r = await onRequestGet({ request: new Request(U + '?c=' + c), env }); return { status: r.status, cors: r.headers.get('access-control-allow-origin'), ...(await r.json()) }; };
+const post = async (o, e = env) => { const r = await onRequestPost({ request: new Request(U, { method:'POST', body: typeof o === 'string' ? o : JSON.stringify(o) }), env: e }); return { status: r.status, ...(await r.json()) }; };
+const K = '0123456789abcdef0123456789abcdef', C = await channelOf(K), I = '0x' + 'ab'.repeat(16) + '0'.repeat(32), T = Date.now();
+ok('sixteen signs', /^[A-Z2-7]{16}$/.test(C), C); ok('another key, another code', C !== await channelOf(K.replace('0', '1')));
+ok('nothing yet', (await get(C)).empty === true); ok('a page of any site may read', (await get(C)).cors === '*');
+ok('the till names an amount', (await post({ k:K, n:T, a:'12.50', i:I })).ok === true);
+let r = await get(C); ok('the customer sees it', r.a === '12.50' && r.i === I && r.left > 890 && r.left <= 900, JSON.stringify(r));
+ok('nothing but the amount and the number', Object.keys(r).sort().join() === 'a,cors,i,left,status', Object.keys(r).join());
+r = await post({ k:K, n:T - 5000, a:'1.00', i:I }); ok('an older amount comes late', r.ok === false && r.n === T && (await get(C)).a === '12.50', JSON.stringify(r));
+ok('the next sale', (await post({ k:K, n:T + 1, a:'3.00', i:I.replace('ab', 'cd') })).ok && (await get(C)).a === '3.00');
+ok('the sale is over', (await post({ k:K, n:T + 2, a:'', i:'' })).ok && (await get(C)).empty === true);
+ok('the stuck amount does not come back', (await post({ k:K, n:T + 1, a:'3.00', i:I })).ok === false && (await get(C)).empty === true);
+ok('a stranger writes only to his own code', (await post({ k:'f'.repeat(32), n:T + 9, a:'0.01', i:I })).ok && (await get(C)).empty === true);
+await post({ k:K, n:T + 3, a:'5.00', i:I }); db.prepare('UPDATE till_stand SET until = ? WHERE c = ?').run(Math.floor(T / 1000) - 1, C); ok('after fifteen minutes it is gone', (await get(C)).empty === true);
+for (const [name, o] of [['no key', { n:T, a:'1.00', i:I }], ['the code instead of the key', { k:C, n:T, a:'1.00', i:I }], ['zero', { k:K, n:T, a:'0.00', i:I }], ['three digits', { k:K, n:T, a:'1.005', i:I }], ['minus', { k:K, n:T, a:'-1.00', i:I }], ['exponent', { k:K, n:T, a:'1e3', i:I }], ['somebody else’s number', { k:K, n:T, a:'1.00', i:'0x' + 'ab'.repeat(32) }], ['only the amount', { k:K, n:T, a:'1.00' }], ['only the number', { k:K, n:T, i:I }], ['no time', { k:K, a:'1.00', i:I }], ['the next century', { k:K, n:4e15, a:'1.00', i:I }], ['not JSON', '{'], ['a list', '[]'], ['nothing', 'null']])
+  ok('refused: ' + name, (await post(o)).status === 400, name);
+ok('a long body', (await post({ k:K, n:T, a:'1.00', i:I, x:'x'.repeat(600) })).status === 413);
+ok('bad code', (await get('abc')).status === 400 && (await get("' OR 1=1")).status === 400);
+const row = () => db.prepare('SELECT a, i, n FROM till_stand WHERE c = ?').get(C), sec = Math.floor(T / 1000);
+await post({ k:K, n:T + 4, a:'6.00', i:I }); await cleanup(env, sec, 0); ok('the hourly cleaning leaves an open sale alone', (await get(C)).a === '6.00');
+await cleanup(env, sec + 1000, 0); ok('a till switched off in the middle of a sale: the amount is erased', row().a === '' && row().i === '' && row().n === T + 4); await cleanup(env, sec + 90000, 0); ok('a day later nothing is left', !row());
+ok('no storage: says so', (await post({ k:K, n:T + 10, a:'1.00', i:I }, {})).status === 503);
+ok('asked beforehand', onRequestOptions().status === 204);
+const { default: Core } = await import('../till/www/core.js');
+if (Core.channelOf) ok('the till counts the same code', await Core.channelOf(K) === C);
+console.log(bad ? bad + ' failed' : 'stand: ' + n + ' ok'); process.exit(bad ? 1 : 0);

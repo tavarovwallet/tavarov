@@ -351,11 +351,14 @@ async function solRpcBatch(net, calls, env){
   for (const c of calls.slice(0, 25)) out.push(await solRpc(net, c[0], c[1], env));
   return out;
 }
-/* Операции по их подписям — пачками по 50. Отдаёт [подпись, операция]. */
+/* Операции по их подписям — пачками по 50. Отдаёт [подпись, операция].
+   Версия 1 — новый вид операций Solana, в блоках их уже много (1.01.2027).
+   С пределом 0 узел вместо такой операции отдаёт ошибку, и оплата, которую
+   кошелёк покупателя отправил в новом виде, осталась бы незамеченной. */
 async function* solTxBatches(net, sigs, env){
   for (let i = 0; i < sigs.length; i += 50){
     const part = sigs.slice(i, i + 50);
-    const txs = await solRpcBatch(net, part.map(s => ['getTransaction', [s.signature, { encoding: 'json', commitment: 'confirmed', maxSupportedTransactionVersion: 0 }]]), env);
+    const txs = await solRpcBatch(net, part.map(s => ['getTransaction', [s.signature, { encoding: 'json', commitment: 'confirmed', maxSupportedTransactionVersion: 1 }]]), env);
     for (let k = 0; k < part.length; k++) yield [part[k], txs[k]];
   }
 }

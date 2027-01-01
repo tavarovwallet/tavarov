@@ -1,4 +1,4 @@
-import datetime as D,asyncio,json,http.server,socketserver,threading,functools,os,subprocess,time
+import base64,hashlib,datetime as D,asyncio,json,http.server,socketserver,threading,functools,os,subprocess,time
 from playwright.async_api import async_playwright
 ROOT=os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','till','www'))
 class H(http.server.SimpleHTTPRequestHandler):
@@ -14,14 +14,34 @@ TOK={'bnb:USDT':('0x55d398326f99059ff775485246999027b3197955',18),'bnb:USDC':('0
 # Aptos: a family of its own
 APT='0x'+'5a'*32; APTPAY='0xd8e35e17bd362e6fd140a86fc26f4565119c42af6d66bea026141e632e5f7647'
 APTTOK={'USDT':'0x357b0b74bc833e95a115ad22604854d6b0fca151cecd94111770e5d6ffc9dc2b','USDC':'0xbae207659db88bea0cbead6da0ed00aac12edcdda169e591cd41c94180b46f3b'}
+# Solana: a shop's wallet, the accounts of its coins, and a payment the way a node writes it down
+SOL='GmaDrppBC7P5ARKV8g3djiwP89vz1jLK23V2GBjuAEGB'; SOLPAY='Ew2cTsGyPv7pmn6CyLzV1X1K8A6nBWvJvmkvMY1sM4KU'; SOLBUYER='7B2NcSGvrWXCH5hzGHxEFnnMEbX3fACjyE8nkDPZcgsh'
+SOLTOK={'USDT':'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB','USDC':'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'}
+_B='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
+def b58d(t):
+    n=0
+    for c in t: n=n*58+_B.index(c)
+    return b'\0'*(len(t)-len(t.lstrip('1')))+n.to_bytes((n.bit_length()+7)//8,'big')
+def b58e(b):
+    n=int.from_bytes(b,'big'); o=''
+    while n: n,r=divmod(n,58); o=_B[r]+o
+    return '1'*(len(b)-len(b.lstrip(b'\0')))+o
+def _curve(b):
+    P=2**255-19; y=int.from_bytes(b,'little')&(2**255-1); d=-121665*pow(121666,P-2,P)%P; x=(y*y-1)*pow(d*y*y+1,P-2,P)%P; return y<P and (x==0 or pow(x,(P-1)//2,P)==1)
+@functools.lru_cache(None)
+def ata(owner,cur):
+    for n in range(255,-1,-1):
+        h=hashlib.sha256(b58d(owner)+b58d('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA')+b58d(SOLTOK[cur])+bytes([n])+b58d('ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL')+b'ProgramDerivedAddress').digest()
+        if not _curve(h): return b58e(h)
 PAY={'bnb':'0x1fc681fa250a17e66b57b7150f2eed4e71d1ca35','eth':'0x5046399643c387d93e1467bad3fd7edf3fb459da','base':'0x5046399643c387d93e1467bad3fd7edf3fb459da','xlayer':'0x29a318431053127e2fbf3c0ae9cbaf84cb6aa1d4'}
 def netof(u):
+    if 'solana' in u or 'solrpc' in u: return 'solana'
     if 'base' in u: return 'base'
     if 'xlayer' in u: return 'xlayer'
     if 'bsc' in u: return 'bnb'
     return 'eth'
 class Chain:
-    def __init__(s): s.t0=time.time(); s.sales={}; s.logs=[]; s.rcp={}; s.down=False; s.names={'kofeinya':A.lower()}; s.contracts=set(); s.methods=set(); s.rates=True; s.asked=0; s.outside=[]; s.paid=[]; s.hints=True; s.deaf=set(); s.back={}; s.apt=[]; s.lag=0; s.sentio=True; s.paths=set()
+    def __init__(s): s.t0=time.time(); s.sales={}; s.logs=[]; s.rcp={}; s.down=False; s.names={'kofeinya':A.lower()}; s.contracts=set(); s.methods=set(); s.rates=True; s.asked=0; s.outside=[]; s.paid=[]; s.hints=True; s.deaf=set(); s.back={}; s.apt=[]; s.sol=[]; s.solslow=set(); s.stand={}; s.lent=[]; s.nolend=False; s.lag=0; s.sentio=True; s.paths=set()
     def event(s,way,cents,at,till=False,to=A,hint=None,stand=False):
         # a payment that is already in the chain and that our server has noticed
         n=way.split(':')[0]; a,d=TOK[way]; i=len(s.paid)+1; pad=lambda x:'0x'+'0'*24+x.lower()[2:]; w=lambda x:hex(x)[2:].zfill(64)
@@ -32,6 +52,34 @@ class Chain:
     def hint(s,u):
         q=dict(x.split('=') for x in u.split('?')[1].split('&')); l=sorted([p for p in s.paid if p['to']==q['to'].lower() and int(q['since'])<=p['at']<int(q['until'])],key=lambda p:-p['at']); o,m=int(q['offset']),int(q['limit'])
         return {'sales':[{k:p[k] for k in('net','tx','at')} for p in l[o:o+m]],'more':len(l)>o+m}
+    # ---- the amount an open sale lends to the printed code: the same rules as functions/api/stand.js
+    def lend(s,m,u,body):
+        now=time.time()
+        if m=='POST':
+            o=json.loads(body); c=base64.b32encode(hashlib.sha256(('tavarov-stand:'+o['k']).encode()).digest())[:16].decode(); s.lent.append(dict(o,c=c)); assert set(o)=={'k','n','a','i'}
+            if c in s.stand and o['n']<=s.stand[c]['n']: return {'ok':False,'late':True,'n':s.stand[c]['n']}
+            s.stand[c]={'n':o['n'],'a':o['a'],'i':o['i'],'until':now+900}; return {'ok':True,'left':900 if o['a'] else 0}
+        r=s.stand.get(u.split('c=')[1]); return {'a':r['a'],'i':r['i'],'left':int(r['until']-now)} if r and r['a'] and r['until']>now else {'empty':True}
+    # ---- Solana
+    def sol_in(s,to,cents,cur='USDT',inv=None,at=None,pay=True):
+        s.sol.append({'sig':b58e(hashlib.sha512(b'%d'%len(s.sol)).digest()),'at':at or time.time(),'to':to,'u':cents*10000,'cur':cur,'inv':inv,'pay':pay}); return s.sol[-1]
+    def sol_answer(s,u,m,p):
+        s.asked+=1; s.methods.add(m); own='public' if 'publicnode' in u else 'ours'
+        if own in s.solslow: return [] if m=='getSignaturesForAddress' else None
+        ref=lambda x:b58e(bytes.fromhex(x['inv'][2:])); touched=lambda x:{ata(x['to'],x['cur']),x['to'],SOLBUYER,*([ref(x),ata(SOLPAY,x['cur'])] if x['pay'] else [])}
+        if m=='getSignaturesForAddress':
+            l=sorted([x for x in s.sol if p[0] in touched(x) and (own=='ours' or time.time()-x['at']<7200)],key=lambda x:-x['at']); b=p[1].get('before')
+            if b: l=l[[x['sig'] for x in l].index(b)+1:]
+            return [{'signature':x['sig'],'slot':1,'err':None,'blockTime':int(x['at']),'memo':None,'confirmationStatus':'finalized'} for x in l[:p[1]['limit']]]
+        if m=='getTransaction':
+            x=next((x for x in s.sol if x['sig']==p[0] and (own=='ours' or time.time()-x['at']<7200)),None)
+            if not x: return None
+            fee=x['u']//100 if x['pay'] else 0; T='TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'; k=[SOLBUYER,ata(SOLBUYER,x['cur']),ata(x['to'],x['cur']),ata(SOLPAY,x['cur']),SOLTOK[x['cur']],T]+([ref(x)] if x['pay'] else [])
+            mv=lambda to,n,mark=[]:{'programIdIndex':5,'accounts':[1,4,to,0]+mark,'data':b58e(bytes([12])+n.to_bytes(8,'little')+bytes([6])),'stackHeight':1}
+            bal=lambda n:[{'accountIndex':2,'mint':SOLTOK[x['cur']],'owner':x['to'],'programId':T,'uiTokenAmount':{'amount':str(n),'decimals':6}}]
+            return {'blockTime':int(x['at']),'slot':1,'version':'legacy','meta':{'err':None,'fee':5000,'innerInstructions':[],'loadedAddresses':{'writable':[],'readonly':[]},'preTokenBalances':bal(5),'postTokenBalances':bal(5+x['u']-fee)},
+                'transaction':{'signatures':[x['sig']],'message':{'header':{'numRequiredSignatures':1,'numReadonlySignedAccounts':0,'numReadonlyUnsignedAccounts':len(k)-4},'accountKeys':k,'recentBlockhash':SOLPAY,'instructions':[mv(2,x['u']-fee,[6] if x['pay'] else [])]+([mv(3,fee)] if fee else [])}}}
+        raise ValueError(m)
     # ---- Aptos: ledger versions go with the time; the module marks an invoice, the search is a little behind
     def version(s,at=None): return 8700000000+int(((at or time.time())-s.t0)*130)
     def apt_in(s,to,cents,cur='USDT',inv=None,at=None,pay=True,by='0x'+'99'*32):
@@ -61,6 +109,7 @@ class Chain:
     def pay(s,sale,way='bnb:USDT',cents=None,to=None):
         n=way.split(':')[0]
         if n=='aptos': return s.apt_in(to or sale['apt'],int(cents or sale['cents']),way.split(':')[1],sale['id'].lower())
+        if n=='solana': return s.sol_in(to or sale['sol'],int(cents or sale['cents']),way.split(':')[1],sale['id'].lower())
         a,d=TOK[way]; s.sales[(n,sale['id'].lower())]=(to or sale['to'],int(cents or sale['cents'])*10**(d-2),'0x'+'77'*20,a)
     def transfer(s,to,way,cents,tx):
         n=way.split(':')[0]; a,d=TOK[way]; pad=lambda x:'0x'+'0'*24+x.lower()[2:]
@@ -91,6 +140,9 @@ class Chain:
         if 'er-api' in u: return await route.fulfill(status=200 if s.rates else 500,headers=hd,content_type='application/json',body=json.dumps({'result':'success','time_last_update_unix':int(time.time())-3600,'rates':{'EUR':.93791,'UAH':42.7051,'IDR':18471,'BRL':5.6804,'TJS':10.61,'JPY':162.79}}))
         if 'frankfurter' in u: return await route.fulfill(status=500,headers=hd,body='{}')
         if u.startswith('https://wallet.tavarov.com/api/sales?'): return await route.fulfill(status=200 if s.hints else 503,headers=hd,content_type='application/json',body=json.dumps(s.hint(u) if s.hints else {'error':'x'}))
+        if u.startswith('https://wallet.tavarov.com/api/stand'):
+            if s.nolend: return await route.abort()
+            return await route.fulfill(status=200,headers=hd,content_type='application/json',body=json.dumps(s.lend(route.request.method,u,route.request.post_data)))
         if 'aptoslabs.com/v1' in u or 'sentio.xyz/aptos/v1' in u:
             if 'sentio' in u and not s.sentio: return await route.abort()
             try: code,r=s.apt_answer(u,json.loads(route.request.post_data) if route.request.method=='POST' else None)
@@ -98,7 +150,7 @@ class Chain:
             return await route.fulfill(status=code,headers=hd,content_type='application/json',body=json.dumps(r))
         if route.request.method!='POST': s.outside.append(u); return await route.abort()
         q=json.loads(route.request.post_data); 
-        try: r=s.answer(netof(u),q['method'],q['params'])
+        try: r=s.sol_answer(u,q['method'],q['params']) if netof(u)=='solana' else s.answer(netof(u),q['method'],q['params'])
         except Exception as e: s.outside.append(u+' '+q['method']); return await route.abort()
         await route.fulfill(status=200,headers=hd,content_type='application/json',body=json.dumps({'jsonrpc':'2.0','id':q['id'],'result':r}))
 async def open_page(b,chain,w=1366,h=768,lang='ru-RU',cfg=None,store=None,scale=1,touch=False,look='light',hash='',port=8813,home=False,path='/index.html'):

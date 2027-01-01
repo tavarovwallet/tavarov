@@ -13,7 +13,9 @@ const schema = [
   'CREATE TABLE IF NOT EXISTS pay_donations (recipient TEXT, h TEXT, stamp INTEGER, meta TEXT, PRIMARY KEY(recipient,h))',
   'CREATE INDEX IF NOT EXISTS pay_feed ON pay_donations(recipient,stamp)',
   'CREATE INDEX IF NOT EXISTS pay_cleanup ON pay_donations(stamp)',
-  'CREATE TABLE IF NOT EXISTS pay_shops (id TEXT PRIMARY KEY, app TEXT, host TEXT, created INTEGER NOT NULL)'
+  'CREATE TABLE IF NOT EXISTS pay_shops (id TEXT PRIMARY KEY, app TEXT, host TEXT, created INTEGER NOT NULL)',
+  // functions/api/stand.js: the amount an open sale of the web till lends to its printed code
+  'CREATE TABLE IF NOT EXISTS till_stand (c TEXT PRIMARY KEY, a TEXT NOT NULL, i TEXT NOT NULL, n INTEGER NOT NULL, until INTEGER NOT NULL)'
 ];
 export async function database(env){
   const db = env.PAYMENTS_DB || env.ADMIN_STATS;
@@ -88,7 +90,9 @@ export async function cleanup(env,now,retention){
   await db.batch([
     db.prepare('DELETE FROM pay_orders WHERE expires<?').bind(now),
     db.prepare('DELETE FROM pay_recent WHERE created<?').bind(now-90*86400),
-    db.prepare('DELETE FROM pay_donations WHERE stamp<?').bind((now-retention)*1000)
+    db.prepare('DELETE FROM pay_donations WHERE stamp<?').bind((now-retention)*1000),
+    db.prepare("UPDATE till_stand SET a='',i='' WHERE until<? AND a<>''").bind(now),
+    db.prepare('DELETE FROM till_stand WHERE until<?').bind(now-86400)
   ]);
 }
 

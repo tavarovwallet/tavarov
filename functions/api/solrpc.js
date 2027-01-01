@@ -22,6 +22,8 @@ export function onRequestOptions(){ return new Response(null, { status: 204, hea
 
 export async function onRequestPost({ request, env }){
   if (await overLimit(request, env, 'solrpc', 120, 60)) return reply({ jsonrpc: '2.0', id: null, error: { code: 429, message: 'too many requests' } }, 429);
+  /* Сто, а не двадцать пять — с 1.01.2027: касса (till/www/core.js, solPayments)
+     листает оплаты магазина, а узлу всё равно, сколько строк в ответе. */
   /* Аудит 2.10.2026: не бесплатный узел для всех. Тело — не больше 4 КБ
      (операция Solana — до 1232 байт, в base64 около 1,7 КБ), выборки —
      небольшие. Иначе чужой трафик съест лимит узла, которым сервер сам
@@ -37,8 +39,8 @@ export async function onRequestPost({ request, env }){
     return reply({ jsonrpc: '2.0', id: q.id || null, error: { code: -32602, message: 'at most 64 accounts' } }, 400);
   if (q.method === 'getSignaturesForAddress'){
     const o = p[1] && typeof p[1] === 'object' ? p[1] : {};
-    if (!(Number(o.limit) >= 1 && Number(o.limit) <= 25))
-      return reply({ jsonrpc: '2.0', id: q.id || null, error: { code: -32602, message: 'limit must be 1..25' } }, 400);
+    if (!(Number(o.limit) >= 1 && Number(o.limit) <= 100))
+      return reply({ jsonrpc: '2.0', id: q.id || null, error: { code: -32602, message: 'limit must be 1..100' } }, 400);
   }
   const net = 'solana';
   try{

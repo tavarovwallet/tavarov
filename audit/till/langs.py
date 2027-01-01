@@ -11,7 +11,7 @@ async def main():
         b=await pw.chromium.launch()
         for (w,h) in (((320,568),(360,640),(390,844),(768,1024),(1024,768),(1366,768),(1920,1080))[int(sys.argv[1])],):
             for l in ('en','ru','es','tr','pt','tg','id'):
-                ch=Chain(); big=dict(CFG,cur='IDR',shop='Café Aroma de la Esquina Vieja',pin=None,foot='Thank you!',changed=int(time.time()*1000),apt=APT,routes=CFG['routes']+['aptos:USDT','aptos:USDC']); touch=w<900
+                ch=Chain(); big=dict(CFG,cur='IDR',shop='Café Aroma de la Esquina Vieja',pin=None,foot='Thank you!',changed=int(time.time()*1000),apt=APT,sol=SOL,routes=CFG['routes']+['aptos:USDT','aptos:USDC','solana:USDT','solana:USDC']); touch=w<900
                 p=await open_page(b,ch,w,h,port=port,lang='en-US',store={'tavarov.pay.lang.v1':l},touch=touch)
                 async def look(name):
                     nonlocal bad,n
@@ -28,7 +28,14 @@ async def main():
                     await look('stand-paid'); await p.click('.done .big'); await look('stand-last')
                 await p.click('.acts .ghost >> nth=3')
                 for k in '18471000': await p.click(f'.keys button:text-is("{k}")')
-                await look('till-typed'); await p.click('#charge'); await p.wait_for_timeout(150); await look('wait'); s=await p.evaluate("JSON.parse(localStorage.getItem('tavarov.pay.open.v1'))"); ch.pay(s)
+                await look('till-typed'); await p.click('#charge'); await p.wait_for_timeout(600); await look('wait'); s=await p.evaluate("JSON.parse(localStorage.getItem('tavarov.pay.open.v1'))")
+                if l in ('es','pt','id'):                                   # the question about a payment by the printed code
+                    ch.event('bnb:USDT',int(s['cents']),time.time(),stand=True)
+                    for i in range(150):
+                        await p.wait_for_timeout(100)
+                        if await p.evaluate("!!document.querySelector('.odd')"): break
+                    await look('asked'); await p.click('.odd .plain')
+                ch.pay(s)
                 for i in range(60):
                     await p.wait_for_timeout(120); st=await p.evaluate('document.body.dataset.screen')
                     if st=='seen' and i>=0: await look('seen'); break
@@ -39,13 +46,15 @@ async def main():
                 for i in range(await p.locator('.settings summary').count()): await p.locator(".settings summary").nth(i).evaluate("e=>e.click()"); await p.wait_for_timeout(30); await look('set'+str(i))
                 await p.locator(".settings summary").nth(0).evaluate("e=>{if(!e.parentNode.open)e.click()}"); await p.wait_for_timeout(60); await p.click('.inner .acts .ghost'); await look('apt')
                 for v in (A,'0x'+'77'*32): await p.fill('.sheet .field',v); await p.wait_for_timeout(600); await look('apt-'+v[2:6])
+                await p.click('.sheet .plain'); await p.click('.inner .acts .ghost >> nth=2'); await look('sol')
+                for v in (A,SOLBUYER): await p.fill('.sheet .field',v); await p.wait_for_timeout(600); await look('sol-'+v[:4])
                 if p.errs: print('ERR',p.errs[:2])
                 await p.context.close()
                 # the shop dashboard: a new device, a full month, one payment, a day, an empty month, the example
                 now=time.time()
                 for i,(way,c) in enumerate((('bnb:USDT',1250),('eth:USDT',1999900),('xlayer:USDC',99),('base:USDC',250000))): ch.event(way,c,now-60*(i+1),till=i%2==0)
                 p=await open_page(b,ch,w,h,port=port,lang='en-US',store={'tavarov.pay.lang.v1':l},touch=touch,home=True,path='/shop'); await look('look')
-                for v in ('7EcDhSYGxXyscszYEp35KHN8vvw3svAuLKTzXwCFLtV','nobody_here'): await p.fill('#view input.field',v); await p.click('#view .big'); await p.wait_for_timeout(250); await look('look-'+v[:3])
+                for v in ('TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE','nobody_here'): await p.fill('#view input.field',v); await p.click('#view .big'); await p.wait_for_timeout(250); await look('look-'+v[:3])
                 await p.fill('#view input.field',A); await p.click('#view .big'); await p.wait_for_timeout(900); await look('shop'); await p.click('.list button'); await p.wait_for_timeout(200); await p.click('.sheet .acts .ghost >> nth=1'); await look('shop-one'); await p.context.close()
                 p=await open_page(b,Chain(),w,h,port=port,lang='en-US',cfg=big,store={'tavarov.pay.lang.v1':l},touch=touch,home=True,path='/shop'); await p.wait_for_timeout(600); await look('shop-empty'); await p.click('.ways button >> nth=1'); await look('site'); await p.context.close()
                 p=await open_page(b,ch,w,h,port=port,lang='en-US',cfg=dict(big,pin={'s':'00','h':'00'}),store={'tavarov.pay.lang.v1':l,'tavarov.pay.history.v1':day(5)},touch=touch,home=True,path='/shop'); await p.wait_for_timeout(300); await look('shop-pin'); await p.click('.pays>.ghost'); await look('pin'); await p.context.close()

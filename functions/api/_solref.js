@@ -72,7 +72,7 @@ export async function soldViaKassa(env, merchant){
     const sigs = await solRpc('solana', 'getSignaturesForAddress', [mAta, { limit: 100 }], env);
     if (!sigs || !sigs.length) continue;
     const txs = await solRpcBatch('solana', sigs.filter(s => !s.err).slice(0, 100).map(s =>
-      ['getTransaction', [s.signature, { encoding: 'json', commitment: 'confirmed', maxSupportedTransactionVersion: 0 }]]), env);
+      ['getTransaction', [s.signature, { encoding: 'json', commitment: 'confirmed', maxSupportedTransactionVersion: 1 }]]), env);
     for (const tx of txs){
       if (!tx || !tx.transaction || !tx.transaction.message) continue;
       const keys = (tx.transaction.message.accountKeys || []).map(x => typeof x === 'string' ? x : x && x.pubkey);

@@ -88,11 +88,12 @@ async def main():
             url = full[net] + '&lang=ru'; t = node("import{codeOf}from'./functions/api/_tg.js';console.log(JSON.stringify(codeOf(%s)))" % json.dumps(url)); codes.append(('Telegram bot ' + net, t, 0, say(net, h='0x' + 'c4' * 32, name='Кофейня', api='1')))
         # The web till draws its own way (pieces of the line in the cheapest alphabet), so the code and its grid come from the screen itself
         import cv2, numpy as np, zxingcpp
-        for where, cfg in (('web till', {}), ('web till with Aptos', {'apt': APT, 'routes': ['bnb:USDT', 'bnb:USDC', 'eth:USDT', 'eth:USDC', 'base:USDC', 'xlayer:USDT', 'xlayer:USDC', 'aptos:USDT', 'aptos:USDC']})):
+        for where, cfg in (('web till', {}), ('web till with Aptos', {'apt': APT, 'routes': ['bnb:USDT', 'bnb:USDC', 'eth:USDT', 'eth:USDC', 'base:USDC', 'xlayer:USDT', 'xlayer:USDC', 'aptos:USDT', 'aptos:USDC']}),
+                           ('web till with Aptos and Solana', {'apt': APT, 'sol': SOL, 'routes': ['bnb:USDT', 'bnb:USDC', 'eth:USDT', 'eth:USDC', 'base:USDC', 'xlayer:USDT', 'xlayer:USDC', 'aptos:USDT', 'aptos:USDC', 'solana:USDT', 'solana:USDC']})):
             c = await ctx(); p = await c.new_page(); p.on('pageerror', lambda e: errs.append('till ' + str(e)[:200])); cfg = {'address': EVM, 'shop': 'Кофейня на углу', 'cur': '', 'goods': [], 'sound': True, 'routes': ['bnb:USDT', 'bnb:USDC', 'eth:USDT', 'eth:USDC', 'base:USDC', 'xlayer:USDT', 'xlayer:USDC'], **cfg}
             await c.add_init_script("localStorage.setItem('tavarov.pay.cfg.v1',%s)" % json.dumps(json.dumps(cfg))); await p.goto('https://till.tavarov.com/'); await p.wait_for_timeout(500)
             for k in ('1', '2', '.', '5', 'Enter'): await p.keyboard.press(k)
-            await p.wait_for_timeout(300); size = await p.evaluate("document.querySelector('.code').viewBox.baseVal.width-6"); got = zxingcpp.read_barcodes(cv2.imdecode(np.frombuffer(await p.screenshot(), np.uint8), 1)); codes.append((where, got[0].text if got else None, size, say('bnb', name='Кофейня', till=1)))
+            await p.wait_for_timeout(300); size = await p.evaluate("document.querySelector('.code').viewBox.baseVal.width-6"); got = zxingcpp.read_barcodes(cv2.imdecode(np.frombuffer(await p.screenshot(), np.uint8), 1)); codes.append((where, got[0].text if got else None, size, say('bnb', name='' if 'Solana' in where else 'Кофейня', till=1)))       # with two more addresses there is no room left for a Russian name
             if OUT: await p.screenshot(path=OUT + '/' + where.replace(' ', '-') + '.png')
             await c.close()
 
@@ -110,7 +111,7 @@ async def main():
             ok(where + ': read by NoN Wallet 1.1.0', good(o), o)
             now = await w.evaluate('t=>parsePayLink(t)', text)
             if want.get('till'):          # the wallet itself picks where to pay from
-                ok(where + ': every way is known', len(now.get('ways') or []) == (9 if 'Aptos' in where else 7), now); now = {**now, 'net': want['net'], 'cur': want['cur']}
+                ok(where + ': every way is known', len(now.get('ways') or []) == (11 if 'Solana' in where else 9 if 'Aptos' in where else 7), now); now = {**now, 'net': want['net'], 'cur': want['cur']}
             ok(where + ': read by the wallet of today', good(now), now)
             # A phone camera opens the page: the same money to the same shop
             ph = await page(text, 900, w=390, h=844, touch=True, ua='Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1')
@@ -118,6 +119,8 @@ async def main():
             if want.get('till') and 'Aptos' in where:
                 await ph.click('#pickNets button:has-text("Aptos") >> nth=0'); await ph.wait_for_timeout(500); g = await ph.evaluate("[inv.m,inv.net,inv.c,inv.a,inv.h,!document.getElementById('aptWallets').classList.contains('hidden')]"); ok(where + ': Aptos on the page: the address of Aptos and its wallets', g[0] == APT and g[1] == 'aptos' and g[2] in ('USDT', 'USDC') and g[3] == '12.50' and g[5], g)
                 if OUT: await ph.screenshot(path=OUT + '/pay-aptos.png')
+                if 'Solana' in where:
+                    await ph.click('#pickAgain'); await ph.wait_for_timeout(900); await ph.click('#pickNets button:has-text("Solana") >> nth=0'); await ph.wait_for_timeout(500); g = await ph.evaluate("[inv.m,inv.net,inv.c,inv.a]"); ok(where + ': Solana on the page: the address of Solana', g[0] == SOL and g[1] == 'solana' and g[2] in ('USDT', 'USDC') and g[3] == '12.50', g)
             if not want.get('till'):
                 g = await ph.evaluate("({m:inv&&inv.m,net:inv&&inv.net,c:inv&&inv.c,a:inv&&inv.a,h:inv&&inv.h,api:inv&&inv.api,t:inv&&inv.t,amount:document.getElementById('amount').textContent,shop:document.getElementById('shop').textContent,order:document.getElementById('order').textContent,item:document.getElementById('item').textContent,err:!document.getElementById('err').classList.contains('hidden'),sheet:!document.getElementById('wSheet').classList.contains('hidden')})")
                 ok(where + ': the payment page takes it', not g['err'] and (g['m'] or '').lower() == want['m'].lower() and g['net'] == want['net'] and g['c'] == want['cur'] and float(g['a'] or 0) == 12.5 and want['cur'] in g['amount'] and ('h' not in want or g['h'] == want['h']) and (g['t'] or 0) > 1.7e9, (text, g))

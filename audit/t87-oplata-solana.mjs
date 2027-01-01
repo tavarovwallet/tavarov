@@ -57,7 +57,7 @@ ok('незнакомая монета в Solana — не показываем', 
 await ctx.close();
 
 // ---- копии ядра Solana одинаковые ----
-const core = fs.readFileSync('/home/claude/sol/solcore.js', 'utf8');
+const core = fs.readFileSync(new URL('../solana/solcore.js', import.meta.url), 'utf8');
 ok('ядро в кошельке совпадает', fs.readFileSync(WWW + '/index.html', 'utf8').includes(core));
 ok('ядро на странице оплаты совпадает', fs.readFileSync(WWW + '/pay.html', 'utf8').includes(core));
 ok('ядро на сервере совпадает', fs.readFileSync('/home/claude/apk/functions/api/_sol.js', 'utf8').startsWith(core));

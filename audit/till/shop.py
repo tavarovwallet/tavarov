@@ -23,7 +23,7 @@ async def main():
         p=await open_page(b,ch,390,844,touch=True,home=True,path='/shop',scale=2)
         ok('a new device starts with one field',await at(p)=='look' and await p.locator('#view input').count()==1,await at(p)); v=(await text(p)).lower(); ok('the name at the top is whole',await p.evaluate("(e=>e.scrollWidth<=e.clientWidth)(document.querySelector('.brand b'))")); ok('no word about keys',not any(x in v for x in('api','ключ','key')),v); ok('the title of the page',await p.title()=='Кабинет магазина · Tavarov Pay',await p.title())
         if OUT: await p.screenshot(path=OUT+'/1-start.png')
-        for v,want in (('0x5e11e7C0FfeE000000000000000000000000BEef','опечатка'),('7EcDhSYGxXyscszYEp35KHN8vvw3svAuLKTzXwCFLtV','Solana'),('!!','не имя NoN'),('nobody_here','ни у кого нет')):
+        for v,want in (('0x5e11e7C0FfeE000000000000000000000000BEef','опечатка'),('TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE','не имя NoN'),('!!','не имя NoN'),('nobody_here','ни у кого нет')):
             await p.fill('#view input',v); await p.click('#view .big'); await p.wait_for_timeout(250); ok('refuses '+v[:14],want in await text(p) and await at(p)=='look',await text(p))
         await p.fill('#view input','kofeinya'); await p.click('#view .big'); await p.wait_for_timeout(1800)
         v=await text(p); ok('opens by a NoN name',await at(p)=='shop',await at(p)); ok('the language is at hand, no gear without a till',await p.locator('.foot select').count()==1 and await p.locator('#top .round').count()==0); ok('two tabs',(await text(p,'.tabs')).split('\n')==['Касса','Оплаты'] and await p.get_attribute(TABS+'1','aria-current')=='page',await text(p,'.tabs'))
@@ -102,6 +102,18 @@ async def main():
         while time.time()-t0<20 and '3,33' not in await text(p): await p.wait_for_timeout(200)
         ok('a new one on Aptos shows by itself','3,33 USDT' in await text(p)); await p.click('.list button:has-text("15,00")'); await p.wait_for_timeout(200); ok('its page: Aptos and the link',"Aptos" in await text(p,'.sheet') and await p.get_attribute('.sheet a','href')==f"https://explorer.aptoslabs.com/txn/{x['tx']}?network=mainnet",await p.get_attribute('.sheet a','href')); ok('no errors',not p.errs and not ch.outside,(p.errs,ch.outside)); await p.context.close()
         p=await open_page(b,ch,390,844,touch=True,home=True,path='/shop'); await p.fill('#view input',APT); await p.click('#view .big'); await p.wait_for_timeout(2000); v=await text(p); ok('opens by an Aptos address alone',await at(p)=='shop' and '15,00 USDT' in v and '10,00' not in v,v[:300]); await p.click(TABS+'0'); await p.wait_for_timeout(500); ok('but the till wants an address of its own',await at(p)=='s1' and await p.input_value('#view input.field')=='',await at(p)); await p.context.close()
+        # 9. Solana beside them: a hundred and thirty payments on several pages, transfers and payments of others are not in the list
+        ch=Chain(); now=time.time(); inv=lambda i:'0x'+hex(0x7700+i)[2:].zfill(32)+'0'*32
+        for i in range(130): ch.sol_in(SOL,100,'USDC' if i%2 else 'USDT',inv(i),at=now-86400*9-i*60)
+        ch.sol_in(SOL,1500,'USDT',inv(500),at=now-3600); ch.sol_in(SOL,9900,'USDT',pay=False,at=now-60); ch.sol_in(SOLBUYER,700,'USDT',inv(501),at=now-50); ch.event('bnb:USDT',1000,now-120); SC={**CFG,'cur':'','sol':SOL,'routes':CFG['routes']+['solana:USDT','solana:USDC']}
+        p=await open_page(b,ch,390,844,cfg=SC,touch=True,home=True,path='/shop')
+        for _ in range(120):
+            await p.wait_for_timeout(250)
+            if await shown()>=132: break
+        v=await text(p); ok('Solana: every payment, and only payments',await shown()==132 and '15,00 USDT' in v and '10,00 USDT' in v and '99,00' not in v and '7,00 USDT' not in v,(await shown(),v[:300])); ch.sol_in(SOL,321,'USDC',inv(502)); t0=time.time()
+        while time.time()-t0<20 and '3,21 USDC' not in await text(p): await p.wait_for_timeout(200)
+        ok('a new one within seconds: %.0f s'%(time.time()-t0),'3,21 USDC' in await text(p)); await p.click('.list button >> nth=0'); await p.wait_for_timeout(300); q=await text(p,'.sheet'); ok('one payment on Solana','Solana' in q and '3,1779 USDC' in q and SOLBUYER[-4:] in q,q); ok('nothing strange, nothing forbidden',not p.errs and not ch.outside,(p.errs,ch.outside)); await p.context.close()
+        ch.solslow={'public'}; p=await open_page(b,ch,390,844,touch=True,home=True,path='/shop'); await p.fill('#view input',SOL); await p.click('#view .big'); await p.wait_for_timeout(9000); v=await text(p); ok('opens by a Solana address alone, one node is enough',await at(p)=='shop' and '15,00 USDT' in v and '10,00 USDT' not in v,v[:300]); await p.click(TABS+'0'); await p.wait_for_timeout(500); ok('the till still wants an address of its own',await at(p)=='s1' and await p.input_value('#view input.field')=='',await at(p)); await p.context.close()
         await b.close()
     print(f'\n{n} checks, {len(bad)} failed'); sys.exit(1 if bad else 0)
 asyncio.run(main())

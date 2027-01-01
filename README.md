@@ -49,7 +49,9 @@ minutes — better to hear it from us.
   buyer. Whether an invoice was paid is still read from the chain. Until
   September 2026 the honest answer here was "nothing at all"; now it is longer,
   and pretending otherwise would be found out by the first person to read
-  `functions/api/till.js`.
+  `functions/api/till.js`. Since January 2027 the web till does the same for
+  its own printed code, with less: the amount, the number of the sale and the
+  time, and no address (`functions/api/stand.js`).
 * **The Telegram bot keeps a little more.** If you use @tavarov_pay_bot, it
   stores your Telegram chat id, the wallet address you gave it and the invoices
   it created, so it can tell you when one is paid. Delete the chat and it has
@@ -189,6 +191,13 @@ A write has to be signed by the seller's wallet key and is checked in
 seller's address — it is printed on the sticker, after all — and a real
 customer would honestly pay one cent for a two-hundred order. The signature
 costs no gas and is not a transaction.
+
+The web till (till.tavarov.com) has no wallet, so it cannot sign. It makes up a
+random key, and its printed code carries a fingerprint of that key. To set an
+amount one has to know the key; whoever has only seen the paper knows the
+fingerprint (`functions/api/stand.js`, in D1, because KV may show an old value
+for up to a minute). The address the money goes to is in the printed code itself
+and never comes from the server.
 
 If the scratchpad is not configured, or is down, nothing breaks: the page falls
 back to the on-chain charge (`TavarovCharges`), and failing that lets the buyer

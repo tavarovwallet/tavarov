@@ -20,15 +20,19 @@ ALL = ['bnb:USDT', 'bnb:USDC', 'eth:USDT', 'eth:USDC', 'base:USDC', 'xlayer:USDT
 def code(**o): return subprocess.run(['node', '-e', "console.log(require(%s).counterLink(%s))" % (json.dumps(ROOT + '/till/www/core.js'), json.dumps({'to': EVM, 'first': 'bnb:USDT', 'name': 'Кофейня на углу', **o}))], capture_output=True, text=True, check=True).stdout.strip()
 IPH = 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1'
 MARK = re.compile(r'0x[0-9a-f]{32}0{30}01')
+CHAN = 'ABCDEFGH23456723'; SOL = 'GmaDrppBC7P5ARKV8g3djiwP89vz1jLK23V2GBjuAEGB'; WITH = ALL + ['solana:USDT', 'solana:USDC']; SID = lambda c: '0x' + c * 16 + '0' * 32
 async def main():
     full = code(routes=ALL, apt=APT); one = code(routes=['bnb:USDT'], name='nonwallet')
     async with async_playwright() as pw:
-        b = await pw.chromium.launch(); errs = []; asked = []; paid = {}
+        b = await pw.chromium.launch(); errs = []; asked = []; paid = {}; till = {'a': None, 'n': 0}
         async def route(r):
             m = re.match(r'https://wallet\.tavarov\.com(/[^?#]*)', r.request.url)
             if not m: return await r.abort()
             if m[1] == '/api/status':
                 q = dict(re.findall(r'[?&](\w+)=([^&]*)', r.request.url)); asked.append(q); return await r.fulfill(status=200, content_type='application/json', body=json.dumps({'paid': True, 'payer': '0x' + '77' * 20, 'tx': '0x' + 'ab' * 32} if q['h'] in paid else {'paid': False}))
+            if m[1] == '/api/stand':
+                till['n'] += 1; ok('the question carries only the number of the counter', r.request.url == 'https://wallet.tavarov.com/api/stand?c=' + CHAN and r.request.method == 'GET' and 'referer' not in r.request.headers, r.request.url)
+                return await r.abort() if till['a'] == 'down' else await r.fulfill(status=200, content_type='application/json', body=json.dumps(till['a'] or {'empty': True}))
             if m[1].startswith('/api/'): return await r.abort()
             f = os.path.join(ROOT, 'www', m[1].lstrip('/') or 'index.html'); f = f if os.path.isfile(f) else f + '.html'
             if not os.path.isfile(f): return await r.fulfill(status=404, body='')
@@ -69,6 +73,20 @@ async def main():
         # an ordinary code of the till: paid means paid there too
         k = code(routes=ALL, apt=APT, id='0x' + 'c4' * 16 + '0' * 32, cents=1250) if False else subprocess.run(['node', '-e', "const C=require(%s);console.log(C.counterLink({to:%s,apt:%s,routes:C.ROUTES,first:'bnb:USDT',name:'x',cents:1250n,id:'0x'+'c4'.repeat(16)+'0'.repeat(32)}))" % (json.dumps(ROOT + '/till/www/core.js'), json.dumps(EVM), json.dumps(APT))], capture_output=True, text=True, check=True).stdout.strip()
         p = await page(k); ok('an ordinary code shows its sum', not await shown(p, '#pickInput') and '12.50' in await p.inner_text('#pickSum')); await p.click('#pickBest'); await p.wait_for_timeout(300); ok('another network is offered', await shown(p, '#pickAgain')); paid['0x' + 'c4' * 16 + '0' * 32] = 1; await p.wait_for_timeout(4600); ok('and not after it is paid', not await shown(p, '#pickAgain')); await p.context.close()
+
+        # 4a. The till has a sale open: the customer only chooses what to pay with
+        live = code(routes=WITH, apt=APT, sol=SOL, c=CHAN); till.update(a={'a': '12.50', 'i': SID('a1'), 'left': 800}, n=0); p = await page(live)
+        ok('the amount of the till is there at once', await shown(p, '#pickSum') and '12.50' in await p.inner_text('#pickSum') and not await shown(p, '#pickInput'), await p.inner_text('#pickCard')); ok('ten more ways', await p.locator('#pickNets button').count() == 10, await p.inner_text('#pickNets'))
+        if OUT: await p.screenshot(path=OUT + '/page-till.png')
+        await p.click('#pickNets button:has-text("Solana") >> nth=0'); await p.wait_for_timeout(500); i = await inv(p); ok('Solana: the address of Solana, the number of the sale', i['net'] == 'solana' and i['m'] == SOL and i['a'] == '12.50' and i['c'] == 'USDT' and i['h'] == SID('a1') and i['o'] == 'A1A1A1' and i['n'] == 'Кофейня на углу' and i['t'] > 1, i)
+        ok('and its wallets', await shown(p, '#solWallets') or await shown(p, '#solBox') or 'Solana' in await p.inner_text('#main'), await p.inner_text('#main')); k = till['n']; await p.wait_for_timeout(4500); ok('chosen: nobody asks the till any more', till['n'] == k); till['a'] = {'a': '99.00', 'i': SID('b2')}; await p.reload(); await p.wait_for_timeout(800); ok('a reload keeps the sale', await inv(p) == i, await inv(p)); ok('and it is being watched', asked and asked[-1]['h'] == SID('a1') and asked[-1].get('net') == 'solana', asked[-1:])
+        await p.context.close(); till['a'] = {'a': '12.50', 'i': SID('a1')}; p = await page(live); await p.click('#pickBest'); await p.wait_for_timeout(300); await p.click('#pickAgain'); await p.wait_for_timeout(1300); ok('another network: the amount of the till again, not a field', await shown(p, '#pickSum') and '12.50' in await p.inner_text('#pickSum') and not await shown(p, '#pickInput')); await p.click('#pickNets button:has-text("Base")'); await p.wait_for_timeout(300); i = await inv(p); ok('the same sale on another network', i['h'] == SID('a1') and i['net'] == 'base' and i['m'] == EVM.lower(), i); await p.context.close()
+        # he is faster than the cashier; the cashier corrects himself; nonsense from the server; the server is down
+        till.update(a=None, n=0); p = await page(live); ok('no sale yet: the field as before', await shown(p, '#pickInput') and not await shown(p, '#pickSum')); await p.fill('#pickInput', '3'); till['a'] = {'a': '7.00', 'i': SID('c3')}; await p.wait_for_timeout(2600); ok('the amount comes by itself', await shown(p, '#pickSum') and '7.00' in await p.inner_text('#pickSum') and not await shown(p, '#pickInput'))
+        till['a'] = {'a': '8.00', 'i': SID('d4')}; await p.wait_for_timeout(2600); ok('and follows the cashier', '8.00' in await p.inner_text('#pickSum'), await p.inner_text('#pickSum')); till['a'] = None; await p.wait_for_timeout(2600); ok('it does not vanish under his finger', '8.00' in await p.inner_text('#pickSum')); await p.click('#pickBest'); await p.wait_for_timeout(300); i = await inv(p); ok('the sum and the number belong together', i['a'] == '8.00' and i['h'] == SID('d4'), i); await p.context.close()
+        for what in ({'a': '1e3', 'i': SID('e5')}, {'a': '0.00', 'i': SID('e5')}, {'a': '5', 'i': SID('e5')}, {'a': '5.00'}, {'a': '5.00', 'i': '0x' + 'e5' * 32}, {'a': '5.00', 'i': '<img>'}, {'a': ['5.00'], 'i': [SID('e5')]}, 'down', []):
+            till['a'] = what; p = await page(live); ok('not taken: ' + json.dumps(what), await shown(p, '#pickInput') and not await shown(p, '#pickSum')); await p.fill('#pickInput', '2'); await p.click('#pickBest'); await p.wait_for_timeout(150); i = await inv(p); ok('and he can still type it himself', i and i['a'] == '2.00' and MARK.fullmatch(i['h']), i); await p.context.close()
+        till.update(a=None, n=0); p = await page(full); await p.wait_for_timeout(2500); ok('a code without the number of a counter asks nobody', till['n'] == 0); await p.context.close()
 
         # 5. One way to pay, a fixed amount, a computer, six languages
         p = await page(one); ok('one way: the amount and one button', await shown(p, '#pickInput') and not await shown(p, '#pickOther') and await p.locator('#pickNets button').count() == 0); await p.fill('#pickInput', '2'); await p.press('#pickInput', 'Enter'); await p.wait_for_timeout(200); i = await inv(p); ok('Enter is enough', i and i['a'] == '2.00', i); await p.context.close()

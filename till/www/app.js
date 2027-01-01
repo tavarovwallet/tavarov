@@ -5,7 +5,7 @@
 (() => {
 const C = Core, $ = id => document.getElementById(id), TITLE = document.title, customer = location.hash === '#customer', tryNow = location.hash === '#try', standNow = location.hash === '#stand';
 const K = { cfg:'tavarov.pay.cfg.v1', book:'tavarov.pay.history.v1', open:'tavarov.pay.open.v1', lang:'tavarov.pay.lang.v1',
-            left:'tavarov.pay.left.v1', rates:'tavarov.pay.rates.v1', tries:'tavarov.pay.pintries.v1', was:'tavarov.pay.address.v1', view:'tavarov.pay.shop.v1', read:'tavarov.pay.read.v1', wasApt:'tavarov.pay.aptos.v1' };
+            left:'tavarov.pay.left.v1', rates:'tavarov.pay.rates.v1', tries:'tavarov.pay.pintries.v1', was:'tavarov.pay.address.v1', view:'tavarov.pay.shop.v1', read:'tavarov.pay.read.v1', wasApt:'tavarov.pay.aptos.v1', wasSol:'tavarov.pay.solana.v1', lent:'tavarov.pay.lent.v1' };
 /* Prices can be typed in any of these. The rouble and the lira are not here on
    purpose: in Russia and in Turkey goods may not be paid for in crypto. */
 const MONEY = ('EUR GBP AED AMD ARS AUD AZN BGN BHD BOB BRL CAD CHF CLP COP CRC CZK DKK DOP GEL GHS GTQ HKD HNL HUF IDR ILS INR ISK JPY KES KGS KHR ' +
@@ -21,7 +21,10 @@ const store = {
   del(k){ try { localStorage.removeItem(k); } catch (e) {} },
   json(k, d){ try { const v = JSON.parse(localStorage.getItem(k)); return v === null || v === undefined ? d : v; } catch (e) { return d; } }
 };
-const isApt = r => r.startsWith('aptos:');
+/* Networks of other families: the seller has another address there, so each one
+   is asked for by itself. own is its name in the settings and in a sale. */
+const FAMILY = { aptos:{ own:'apt', was:K.wasApt, ph:'0x…', read:C.aptAddress, used:C.aptUsed }, solana:{ own:'sol', was:K.wasSol, ph:'', read:C.solAddress, used:C.solUsed } };
+const netOf = r => r.split(':')[0], isOwn = r => netOf(r) in FAMILY, owns = Object.values(FAMILY);
 /* Settings of the first version kept networks and coins as two separate lists. */
 function readCfg(){
   const c = store.json(K.cfg, null);
@@ -30,11 +33,13 @@ function readCfg(){
     const nets = Array.isArray(c.nets) ? c.nets : ['bnb'], coins = Array.isArray(c.coins) && c.coins.length ? c.coins : ['USDT'];
     c.routes = C.ROUTES.filter(r => nets.includes(r.split(':')[0]) && (coins.includes(r.split(':')[1]) || r === 'base:USDC'));
   }
-  c.apt = C.aptAddress(c.apt) || undefined;
-  c.routes = c.routes.filter(r => C.ROUTES.includes(r) && (c.apt || !isApt(r)));
+  owns.forEach(f => { c[f.own] = f.read(c[f.own]) || undefined; });
+  c.routes = c.routes.filter(r => C.ROUTES.includes(r) && (!isOwn(r) || c[FAMILY[netOf(r)].own]));
   return c;
 }
 let cfg = readCfg();
+/* Every address the money may go to now: one for most networks, one for each other family. */
+const payees = c => Object.assign({ to:c.address }, ...Object.entries(FAMILY).filter(([k]) => c.routes.some(r => netOf(r) === k)).map(([, f]) => ({ [f.own]: c[f.own] })));
 const save = () => { if (cfg && !demo) store.set(K.cfg, JSON.stringify(cfg)); };
 const book = () => { const b = store.json(K.book, []); return Array.isArray(b) ? b.filter(r => r && !r.testnet) : []; };
 
@@ -154,6 +159,7 @@ function paint(){
   const paper = getComputedStyle(document.body).getPropertyValue('--ground').trim();              // the bar of the phone goes with the page
   document.querySelectorAll('meta[name=theme-color]').forEach(m => { m.content = paper; });
   if (screen === 'till') paintAmount();
+  if (screen === 'wait') offer();
   tell();
 }
 let toastT = null;
@@ -202,7 +208,7 @@ function viewFirst(){
       cfg = { routes:FIRST_ROUTES, cur:'', goods:[], sound:true, shop:'', ...(cfg || {}), address:found.address, name:found.name };
       if (before && before !== cfg.address) {
         cfg.changed = Date.now(); cfg.changedTo = cfg.address;
-        delete cfg.apt; cfg.routes = cfg.routes.filter(r => !isApt(r));                          // another wallet has another address on Aptos too
+        owns.forEach(f => delete cfg[f.own]); cfg.routes = cfg.routes.filter(r => !isOwn(r));       // another wallet has other addresses there too
         if (!cfg.routes.some(r => r.startsWith('bnb:'))) cfg.routes = FIRST_ROUTES; }
       store.set(K.was, cfg.address); movedName = false; save(); show(first ? 's2' : 'set'); } },
     h('h1', {}, T('s1Title')), h('p', { class:'lead' }, T('s1Sub')), input, status, box, go,
@@ -273,14 +279,30 @@ function startSale(){
   if (!demo && !navigator.onLine){ toast(T('offline')); return; }
   wakeSound();
   const items = cart.map(i => ({ ...i })); if (items.length && b.more > 0n) items.push({ n:'+', q:1, p:C.centsStr(b.more) });
-  sale = { id:C.newId(), at:Date.now(), to:conf().address, apt: conf().routes.some(isApt) ? conf().apt : undefined, shop:conf().shop || '', cents:b.dollars.toString(), routes:conf().routes, first:conf().first, items, demo,
+  sale = { id:C.newId(), at:Date.now(), ...payees(conf()), shop:conf().shop || '', cents:b.dollars.toString(), routes:conf().routes, first:conf().first, items, demo,
            price: shopCur() ? { c:shopCur(), a:C.centsStr(b.price), r:b.rate } : null };
-  keepOpen(); round = 0; show('wait'); watch(600);
+  keepOpen(); round = 0; show('wait'); watch(600); lend(sale);
 }
 const keepOpen = () => { if (sale && !sale.demo) store.set(K.open, JSON.stringify(sale)); };
-const linkOf = s => s.demo ? 'https://tavarov.com/pay' : C.counterLink({ to:s.to, apt:s.apt, id:s.id, routes:s.routes, first:s.first, cents:BigInt(s.cents), name:s.shop });
+const linkOf = s => s.demo ? 'https://tavarov.com/pay' : C.counterLink({ to:s.to, apt:s.apt, sol:s.sol, id:s.id, routes:s.routes, first:s.first, cents:BigInt(s.cents), name:s.shop });
 const bigOf = s => s.price ? money(s.price.a, s.price.c) : usd(C.centsStr(s.cents), s.routes.every(r => r.endsWith('USDC')) ? 'USDC' : 'USDT');
 const smallOf = s => s.price ? '≈ ' + usd(C.centsStr(s.cents), 'USDT') : '';
+/* The amount for the printed code. While a sale is open, our server lends its
+   amount to whoever scans that code (C.lend); the customer then pays this very
+   sale, and the till sees it like any other. Without our server he types the
+   amount himself. Messages are numbered: the last one counts. */
+let lent = Number(store.get(K.lent)) || 0;
+async function lend(s){
+  if (demo || (s && s.demo) || !cfg || !cfg.key) return;
+  const n = lent = Math.max(Date.now(), lent + 1); store.set(K.lent, n);
+  if (s) s.lentAt = Date.now();
+  for (let i = 0; i < 3 && n === lent && cfg && cfg.key; i++){
+    const r = await C.lend(cfg.key, n, s); if (n !== lent) return;
+    if (r === true){ if (s && s === sale && !s.both){ s.both = true; const el = $('how'); if (el && !s.seen) el.textContent = T('scanBoth'); } return; }
+    if (r >= n){ lent = r; return lend(s); }                                 // the clock of this device has been moved back
+    await new Promise(ok => setTimeout(ok, 1500 * (i + 1)));
+  }
+}
 let codeAt = 0;
 function viewWait(){
   codeAt = Date.now();
@@ -288,7 +310,7 @@ function viewWait(){
   return [h('section', { class:'ask' },
       h('p', { class:'label' }, T('toPay')), h('div', { class:'figure', 'data-long': bigOf(s).length > 13 ? '3' : bigOf(s).length > 9 ? '2' : '1' }, bigOf(s)), smallOf(s) && h('p', { class:'under' }, smallOf(s)),
       s.seen ? null : h('p', { id:'status', class:'status', role:'status' }, T('waiting')), h('div', { id:'extra' })),
-    h('section', { class:'card' }, h('div', { class:'code-box' }, s.seen ? h('div', { class:'spin' }) : qr(linkOf(s))), h('p', {}, T(s.seen ? 'seen' : 'scan'))),
+    h('section', { class:'card' }, h('div', { class:'code-box' }, s.seen ? h('div', { class:'spin' }) : qr(linkOf(s))), h('p', { id:'how' }, T(s.seen ? 'seen' : s.both ? 'scanBoth' : 'scan'))),
     h('section', { class:'acts pairs' }, s.seen ? null : [h('button', { class:'ghost', onclick:cancelSale }, T('cancel')), s.demo ? null : h('button', { class:'ghost', onclick:sendLink }, T('sendLink'))])];
 }
 function status(key, bad){ const el = $('status'); if (el && el.textContent !== T(key)){ el.textContent = T(key); el.classList.toggle('bad', !!bad); } }
@@ -314,12 +336,12 @@ async function step(s){
   }
   if (s.seen){
     const c = await C.confirm(s); if (sale !== s) return;
-    if (c.gone){ s.seen = null; keepOpen(); toast(T('gone')); paint(); return; }
+    if (c.gone){ s.seen = null; keepOpen(); toast(T('gone')); paint(); lend(s); return; }
     keepOpen(); if (c.done) finish(s);
     return;
   }
   const r = await C.look(s); if (sale !== s) return;
-  if (r.found && r.cur){ s.seen = seenOf(r); keepOpen(); paint(); return; }
+  if (r.found && r.cur){ s.seen = seenOf(r); keepOpen(); paint(); lend(null); return; }
   if (r.found){ $('extra').replaceChildren(h('p', { class:'odd' }, T('wrong', { a:oddText(r) }))); return; }
   status(r.coming ? 'seen' : r.online ? 'waiting' : 'noNet', !r.online);
   if (++round % 4 === 0 && !$('extra').childElementCount){
@@ -327,21 +349,23 @@ async function step(s){
     const [x] = await C.strangers(s, used); if (sale !== s || s.seen) return;
     keepOpen(); if (x) askStranger(s, x);
   }
-  /* The payment page takes the code for fifteen minutes: draw a fresh one in time. */
+  /* The payment page takes the code for fifteen minutes, and the server lends the amount for as long: a fresh one in time. */
+  if (Date.now() - (s.lentAt || 0) > (s.both ? 5 * 60e3 : 20e3)) lend(s);
   if (Date.now() - codeAt > 8 * 60e3 && !$('extra').childElementCount) paint();
 }
 function oddText(r){ const net = C.NETS[r.net], c = Object.keys(net.tokens).find(k => net.tokens[k].a.toLowerCase() === r.found.token.toLowerCase()); return c ? usd(C.unitsStr(r.found.amount, net.tokens[c].d), c) : net.name; }
-function askStranger(s, x){
-  $('extra').replaceChildren(h('div', { class:'odd' }, h('p', {}, T('stranger', { a:usd(x.amount, x.cur) }), ' ', h('small', {}, tail(x.from))),
-    h('button', { class:'ghost', onclick: () => { if (sale !== s) return; finish(s, { net:x.net, cur:x.cur, tx:x.tx, from:x.from, amount:x.amount, received:x.amount, fee:'0.00', via:'transfer' }); } }, T('yes')),
-    h('button', { class:'plain', onclick: () => { s.skip = [...(s.skip || []), x.tx.toLowerCase()]; keepOpen(); $('extra').replaceChildren(); } }, T('no'))));
+function ask(s, x, key, yes, no){
+  $('extra').replaceChildren(h('div', { class:'odd' }, h('p', {}, T(key, { a:usd(x.amount, x.cur) }), ' ', h('small', {}, tail(x.from))),
+    h('button', { class:'ghost', onclick: () => { if (sale === s && !s.seen) yes(); } }, T('yes')), h('button', { class:'plain', onclick: () => { $('extra').replaceChildren(); no(); } }, T('no'))));
 }
+const askStranger = (s, x) => ask(s, x, 'stranger', () => finish(s, { net:x.net, cur:x.cur, tx:x.tx, from:x.from, amount:x.amount, received:x.amount, fee:'0.00', via:'transfer' }),
+  () => { s.skip = [...(s.skip || []), x.tx.toLowerCase()]; keepOpen(); });
 /* A cancelled code can still be paid from the customer's phone. The till keeps
    an eye on it for an hour and tells the cashier. */
 function cancelSale(){
   if (!sale || sale.seen) return;
   if (!sale.demo){ const left = store.json(K.left, []).filter(x => Date.now() - x.at < 2 * HOUR); left.push(sale); store.set(K.left, JSON.stringify(left.slice(-12))); store.del(K.open); }
-  sale = null; stale = true; clearTimeout(loopT); show('till');
+  sale = null; stale = true; clearTimeout(loopT); show('till'); lend(null);
 }
 let lateBusy = false;
 async function checkLeft(){
@@ -365,9 +389,9 @@ const dropLeft = id => store.set(K.left, JSON.stringify(store.json(K.left, []).f
 let demoBook = [];
 function enter(s, more = {}){
   const all = s.demo ? demoBook : book(), old = all.find(r => r.id === s.id); if (old) return old;
-  const c = BigInt(s.cents), fee = c * 100n;                       // 1% in millionths; the exact split comes with the transaction
+  const on = more.net || (s.seen && s.seen.net), c = BigInt(s.cents), fee = c * 100n;                       // 1% in millionths; the exact split comes with the transaction
   const rec = { id:s.id, no: 1 + all.reduce((m, r) => Math.max(m, r.no || 0), 0), at:Date.now(), net:s.seen && s.seen.net, cur:s.seen && s.seen.cur, amount:C.centsStr(c),
-    received:C.unitsStr(c * 10000n - fee, 6), fee:C.unitsStr(fee, 6), via:'contract', tx:null, from:s.seen && s.seen.buyer, to: s.seen && s.seen.net === 'aptos' ? s.apt : s.to, price:s.price || undefined,
+    received:C.unitsStr(c * 10000n - fee, 6), fee:C.unitsStr(fee, 6), via:'contract', tx:null, from:s.seen && s.seen.buyer, to: on ? C.payTo(s, on) : s.to, price:s.price || undefined,
     items: s.items && s.items.length ? s.items : undefined, ...more };
   if (s.demo){ demoBook.unshift(rec); return rec; }
   store.set(K.book, JSON.stringify([rec, ...all].slice(0, 5000)));
@@ -381,6 +405,7 @@ async function split(s, n){
 }
 function finish(s, more){
   clearTimeout(loopT); store.del(K.open); sale = null; typed = ''; cart = [];
+  if (!s.demo && cfg && cfg.key){ standUsed(); if (!s.seen) lend(null); }
   last = enter(s, more); chime(); show('paid');
   if (conf().autoPrint && !s.demo) printReceipt(last);
 }
@@ -400,27 +425,34 @@ function chime(){
 }
 
 /* ---------- 6. One code for everybody ----------
-   Printed once, or left on a tablet on the counter. There is no amount in it:
-   the customer types it, and his side makes up the number of the invoice. So
-   the till does not wait for a number, it looks through what has come to the
-   address, checks such a payment like any other sale and writes it into its
-   own book: the cashier sees it even when the list of payments is behind a PIN. */
+   Printed once, or left on a tablet on the counter. There is no amount in it.
+   If this till has a sale open, the customer gets the amount from there (lend
+   above). Otherwise he types it, and his side makes up the number of the
+   invoice. So the till also looks through what has come to the address, checks
+   such a payment like any other sale and writes it into its own book: the
+   cashier sees it even when the list of payments is behind a PIN. */
 let hits = [], hitT = null, deaf = false;                 // deaf: not one network has answered the last time
 const checking = new Set();
 const lastStand = () => (demo ? demoBook : book()).find(r => byStand(r) && Date.now() - r.at < 12 * HOUR);
 /* A till that has used the code in the last two months keeps looking for its payments. */
 const standUsed = () => { cfg.stand = Date.now(); save(); }, usesStand = () => !!cfg && Date.now() - cfg.stand < 60 * 24 * HOUR;
-const standCode = () => demo ? 'https://tavarov.com/pay' : C.counterLink({ to:cfg.address, apt: cfg.routes.some(isApt) ? cfg.apt : undefined, routes:cfg.routes, first:cfg.first, name:cfg.shop });
+const standCode = () => demo ? 'https://tavarov.com/pay' : C.counterLink({ ...payees(cfg), routes:cfg.routes, first:cfg.first, name:cfg.shop, c:cfg.chan });
 const standDrawn = () => qr(standCode(), ['M', 'L']);
-function openStand(){
-  wakeSound(); if (!demo) standUsed();
+async function openStand(){
+  wakeSound();
+  if (!demo){
+    /* The key of this till's counter is made once: the codes on paper depend on it. */
+    if (!cfg.key || !cfg.chan){ const key = C.newSalt(); cfg.chan = await C.channelOf(key); cfg.key = key; }
+    standUsed();
+  }
   show('stand');
   if (demo) setTimeout(() => { if (demo && screen === 'stand') hit(enter({ id:C.newId().replace(/00$/, '01'), cents:'450', to:demoCfg.address, demo:true, seen:{ net:'bnb', cur:'USDT', buyer:'0x' + '12'.repeat(20) } })); }, 6000);
 }
 function viewStand(){
   if (hits.length) return viewPaid(hits[0], nextHit, 'next');
-  const own = shopCur(), moved = !demo && cfg.changed && Date.now() - cfg.changed < 60 * 24 * HOUR, r = lastStand();
-  return [h('section', { class:'ask' }, h('h1', {}, T('stand')), own ? h('p', { class:'hint' }, T('standUsd')) : null,
+  const moved = !demo && cfg.changed && Date.now() - cfg.changed < 60 * 24 * HOUR, r = lastStand();
+  return [h('section', { class:'ask' }, h('h1', {}, T('stand')),
+      demo ? null : h('p', { class:'hint' }, T('standSync')),
       moved ? h('p', { class:'hint bad' }, T('standOld', { t:dayTime(cfg.changed) })) : null,
       h('p', { class: deaf ? 'status bad' : 'status', role:'status' }, deaf ? T('noNet') : r ? T('standLast', { a:usd(r.amount, r.cur), t:clock(r.at) }) : T('waiting'))),
     h('section', { class:'card' }, h('div', { class:'code-box' }, standDrawn()), h('p', {}, T('standScan'))),
@@ -437,15 +469,32 @@ function catchStand(rows){
   for (const r of rows) if (C.fromStand(r.id) && Date.now() - r.at < HOUR / 4 && !have.has(idOf(r)) && !checking.has(idOf(r)) && C.micro(r.amount) >= 10000n){ checking.add(idOf(r)); settle(r); }
 }
 async function settle(r){
-  const s = { id:idOf(r), to:cfg.address, apt:cfg.apt, routes:C.ROUTES, cents:String(C.micro(r.amount) / 10000n), at:r.at, seen:{ net:r.net, cur:r.cur, buyer:r.from, version:r.version, owner:r.owner } };
-  for (let i = 0; i < 40 && cfg && [s.to, s.apt].includes(r.net === 'aptos' ? cfg.apt : cfg.address); i++){
+  const s = { id:idOf(r), to:cfg.address, apt:cfg.apt, sol:cfg.sol, routes:C.ROUTES, cents:String(C.micro(r.amount) / 10000n), at:r.at, seen:{ net:r.net, cur:r.cur, buyer:r.from, version:r.version, tx:r.tx, owner:r.owner } };
+  for (let i = 0; i < 40 && cfg && C.payTo(s, r.net) === addressOn(r.net); i++){
     try {
       const c = await C.confirm(s); if (c.gone) break;
-      if (c.done){ hit(enter(s, { at:r.at, amount:r.amount, received:r.received, fee:r.fee, tx:r.tx })); standUsed(); break; }
+      if (c.done){
+        const rec = enter(s, { at:r.at, amount:r.amount, received:r.received, fee:r.fee, tx:r.tx }); standUsed();
+        /* The cashier is waiting for just such a sum: is it that one? */
+        if (screen === 'wait' && sale && !sale.demo && !sale.seen && C.micro(r.amount) >= BigInt(sale.cents) * 10000n){ sale.offer = rec.id; keepOpen(); chime(); offer(); } else hit(rec);
+        break;
+      }
     } catch (e) { /* the next try */ }
     await new Promise(ok => setTimeout(ok, 1500));
   }
   checking.delete(s.id);                                                  // not settled: the next look brings it again
+}
+/* He has typed the amount himself (an old app, no internet to our server): the
+   payment is in the book already. If the cashier says it is the open sale, it
+   gets the goods and the price of that sale. */
+function offer(){
+  const s = sale, r = s && !s.seen && s.offer && book().find(x => x.id === s.offer);
+  if (r) ask(s, r, 'standAsk', () => take(s, r.id), () => { delete s.offer; keepOpen(); });
+}
+function take(s, id){
+  const all = book(), r = all.find(x => x.id === id); r.price = s.price || undefined; r.items = s.items && s.items.length ? s.items : undefined; store.set(K.book, JSON.stringify(all));
+  clearTimeout(loopT); store.del(K.open); sale = null; typed = ''; cart = []; lend(null);
+  last = r; show('paid'); if (conf().autoPrint) printReceipt(r);
 }
 /* The same code to hang at the counter: on an ordinary sheet, on the ribbon of a
    receipt printer, or as a picture for a print shop or a chat. lib/card.js draws it. */
@@ -473,8 +522,9 @@ const BORN = new Date(2026, 7, 1);              // nothing was paid through Tava
 let late = { to:'', mark:{}, rows:new Map(), busy:false }, seenIds = { key:'', ids:null }, news = new Set();
 const viewed = () => String(store.json(K.view, '') || '');               // whoever only looks types one address, of either family
 const who = () => demo ? demoCfg.address : cfg ? cfg.address : C.checkAddress(viewed()) || null;
-const whoApt = () => demo ? null : cfg ? cfg.apt || null : C.aptAddress(viewed());
-const payee = () => who() || whoApt();
+const addressOn = k => FAMILY[k] ? cfg[FAMILY[k].own] : cfg.address;
+const whoOn = k => demo ? null : cfg ? addressOn(k) || null : FAMILY[k].read(viewed());
+const payee = () => who() || whoOn('aptos') || whoOn('solana');
 const idOf = r => String(r.id).toLowerCase(), byStand = r => C.fromStand(r.id), byTill = r => !byStand(r) && (!!r.via || C.fromTill(r.id));
 const wayOf = r => T(byStand(r) ? 'stand' : byTill(r) ? 'atTill' : 'online');
 /* With a PIN the cashier sees what this till has sold today; the rest is the owner's. */
@@ -488,9 +538,8 @@ function viewLook(){
       const raw = input.value.trim(); let a = C.checkAddress(raw); err.textContent = '';
       if (!raw){ input.focus(); return; }
       if (a === false){ err.textContent = T('errTypo'); return; }
-      if (!a) a = C.aptAddress(raw);
+      if (!a) a = C.aptAddress(raw) || C.solAddress(raw);
       if (!a){
-        if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(raw)){ err.textContent = T('errChain'); return; }
         const name = raw.toLowerCase().replace(/^@+/, ''); if (!C.NAME_RE.test(name)){ err.textContent = T('errFormat'); return; }
         go.disabled = true;
         try { a = await C.resolveName(name); if (!a) err.textContent = T('errNoName', { n:name }); } catch (x) { err.textContent = T('errNet'); }
@@ -510,23 +559,23 @@ function range(){
 /* A sale of this till brings its goods and its price from the till's own book. */
 const withOwn = (r, own) => { const m = own.get(idOf(r)); return m ? { ...m, ...r, tx:m.tx || r.tx, at:m.at } : r; };
 function rowsNow(){
-  const [a, b] = range(), to = String(who()).toLowerCase(), apt = whoApt(), mine = demo ? demoBook : book(), own = new Map(mine.map(r => [idOf(r), r])), out = new Map();
+  const [a, b] = range(), to = [who(), whoOn('aptos'), whoOn('solana')].map(x => String(x).toLowerCase()), mine = demo ? demoBook : book(), own = new Map(mine.map(r => [idOf(r), r])), out = new Map();
   if (!limited()){
     all.rows.forEach(r => out.set(idOf(r), withOwn(r, own)));
     if (late.to === payee()) late.rows.forEach((r, id) => { if (!out.has(id)) out.set(id, withOwn(r, own)); });
   }
-  mine.forEach(r => { if (!out.has(idOf(r)) && (demo || [to, apt].includes(String(r.to).toLowerCase()))) out.set(idOf(r), r); });
+  mine.forEach(r => { if (!out.has(idOf(r)) && (demo || to.includes(String(r.to).toLowerCase()))) out.set(idOf(r), r); });
   return [...out.values()].filter(r => r.at >= +a && r.at < +b).sort((x, y) => y.at - x.at);
 }
 async function loadAll(){
   clearTimeout(allT);
-  const to = payee(), [a, b] = range(), key = [who(), whoApt(), +a].join(), mine = ++turn, here = () => mine === turn && screen === 'shop' && !limited();
+  const to = payee(), [a, b] = range(), key = [who(), whoOn('aptos'), whoOn('solana'), +a].join(), mine = ++turn, here = () => mine === turn && screen === 'shop' && !limited();
   if (!to || limited()) return;
   if (all.to !== to){ span = 1; pages = 10; all = { to, key:'', rows:[], state:'' }; return loadAll(); }
   if (all.key !== key){ all = { to, key, rows:all.rows, state:'load' }; paint(); }
   const done = (rows, state) => { if (!here()) return; const same = JSON.stringify([rows, state]) === JSON.stringify([all.rows, all.state]); all = { to, key, rows, state }; if (!same) paint(); };
   if (demo){ if (span < 2) span = 2; done(sample(range()[0], b), 'ok'); return; }
-  const seen = new Map(), from = [[who(), C.payments], [whoApt(), C.aptPayments]].filter(x => x[0]); let more = false, silent = 0, missed = 0, last = Date.now();
+  const seen = new Map(), from = [[who(), C.payments], [whoOn('aptos'), C.aptPayments], [whoOn('solana'), C.solPayments]].filter(x => x[0]); let more = false, silent = 0, missed = 0, last = Date.now();
   await Promise.all(from.map(async ([addr, read]) => { try {
     let on = true;
     for (let i = 0; on && i < pages; i++){ const p = await read(addr, +a, +b, i * 100); if (!here()) return; p.list.forEach(x => seen.set(x.tx, { ...x, to:addr })); on = p.more; }
@@ -553,12 +602,12 @@ async function loadAll(){
 /* The last minutes, from the nodes themselves: while the list or the reusable
    code is on the screen, and behind the keypad of a till that uses that code. */
 async function freshen(){
-  const to = payee(), evm = who(), apt = whoApt(), stand = usesStand();
-  if (demo || !(screen === 'shop' ? !limited() || stand : stand && ['stand', 'till', 'paid'].includes(screen)) || !to || document.hidden || !navigator.onLine) return;
+  const to = payee(), evm = who(), apt = whoOn('aptos'), sol = whoOn('solana'), stand = usesStand();
+  if (demo || !(screen === 'shop' ? !limited() || stand : stand && ['stand', 'till', 'wait', 'paid'].includes(screen)) || !to || document.hidden || !navigator.onLine) return;
   if (late.to !== to) late = { to, mark:{}, rows:new Map(), busy:false };
   const mine = late; if (mine.busy) return; mine.busy = true;
   const read = JSON.stringify(mine.mark);
-  const got = (await Promise.all([evm ? C.fresh(evm, mine.mark) : [], apt ? C.aptFresh(apt, mine.mark).catch(() => []) : []])).flat(); mine.busy = false;
+  const got = (await Promise.all([evm ? C.fresh(evm, mine.mark) : [], apt ? C.aptFresh(apt, mine.mark).catch(() => []) : [], sol ? C.solFresh(sol, mine.mark).catch(() => []) : []])).flat(); mine.busy = false;
   const add = got.filter(r => !mine.rows.has(r.id)); add.forEach(r => mine.rows.set(r.id, r));
   if (late !== mine) return;
   const silent = !!evm && read === JSON.stringify(mine.mark); if (silent !== deaf){ deaf = silent; if (screen === 'stand' && !hits.length) paint(); }
@@ -632,7 +681,7 @@ function tableFile(list, name){
 function saveFile(blob, name){ const a = h('a', { href:URL.createObjectURL(blob), download:name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); }
 /* An example for whoever wants to look first: a small shop, the same every time. */
 function sample(a, b){
-  const out = [], now = Date.now(), nets = [['bnb', 'USDT'], ['bnb', 'USDT'], ['base', 'USDC'], ['bnb', 'USDC'], ['eth', 'USDT'], ['aptos', 'USDT']];
+  const out = [], now = Date.now(), nets = [['bnb', 'USDT'], ['bnb', 'USDT'], ['base', 'USDC'], ['bnb', 'USDC'], ['eth', 'USDT'], ['solana', 'USDC'], ['aptos', 'USDT']];
   for (let d = new Date(a); d < b; d.setDate(d.getDate() + 1)){
     const seed = d.getDate() * 7 + d.getMonth() * 31;
     for (let i = 0; i < 1 + seed % 4; i++){
@@ -687,7 +736,7 @@ function gate(then){
     h('button', { class:'plain', type:'button', onclick: () => sheet(h('p', {}, T('resetAsk')), h('button', { class:'ghost', onclick:reset }, T('reset')), h('button', { class:'big', onclick:closeSheet }, T('cancel'))) }, T('pinForgot'))));
   inp.focus();
 }
-function reset(){ store.set(K.was, cfg.address); store.set(K.wasApt, cfg.apt || '-'); store.del(K.cfg); store.del(K.tries); cfg = null; unlocked = false; show('s1'); }
+function reset(){ store.set(K.was, cfg.address); owns.forEach(f => store.set(f.was, cfg[f.own] || '-')); store.del(K.cfg); store.del(K.tries); cfg = null; unlocked = false; show('s1'); }
 function installCard(){ return h('div', { class:'box install' }, h('b', {}, T('install')), h('p', { class:'hint' }, T('installText')), h('button', { class:'ghost', onclick: async () => { const i = installer; installer = null; try { await i.prompt(); } catch (e) {} paint(); } }, T('installBtn'))); }
 const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 let opened = '';
@@ -708,15 +757,15 @@ function viewSettings(){
   const go = (title, value, onclick) => h('button', { class:'set-link', onclick }, h('b', {}, title), h('span', {}, value || ''), icon('right'));
   return h('section', { class:'narrow settings' }, h('h1', {}, T('settings')),
     group('money', T('moneyTo'), cfg.name || tail(cfg.address), h('p', { class:'address' }, cfg.name ? h('b', {}, cfg.name + ' ') : '', cfg.address), h('button', { class:'ghost', onclick: () => show('s1') }, T('change')),
-      cfg.apt ? [h('p', { class:'label' }, 'Aptos'), h('p', { class:'address' }, cfg.apt), h('div', { class:'acts pairs' }, h('button', { class:'ghost', onclick:askApt }, T('change')), h('button', { class:'ghost', onclick: () => setApt(null) }, T('remove')))]
-        : h('button', { class:'ghost', onclick:askApt }, T('aptAdd'))),
+      Object.entries(FAMILY).map(([k, f]) => cfg[f.own] ? [h('p', { class:'label' }, C.NETS[k].name), h('p', { class:'address' }, cfg[f.own]), h('div', { class:'acts pairs' }, h('button', { class:'ghost', onclick: () => askOwn(k) }, T('change')), h('button', { class:'ghost', onclick: () => setOwn(k, null) }, T('remove')))]
+        : h('button', { class:'ghost', onclick: () => askOwn(k) }, T('ownAdd', { n:C.NETS[k].name })))),
     group('shop', T('s2Title'), [cfg.shop, cfg.cur].filter(Boolean).join(' · '), text('shop', 'shop', T('shopPh'), 40),
       row('pricesIn', curPick(v => { cfg.cur = v; delete cfg.ownRate; cart = []; typed = ''; save(); loadRates(true).then(() => { if (screen === 'set') paint(); }); paint(); })),
       shopCur() ? row('ownRate', h('input', { type:'text', class:'field', inputmode:'decimal', maxlength:14, value:cfg.ownRate || '', placeholder: today ? T('rateAuto', { r:num(today, 2, 4) }) : '', onchange: e => { const v = e.target.value.trim().replace(',', '.'); if (v && C.micro(v)) cfg.ownRate = v; else delete cfg.ownRate; save(); paint(); } })) : null,
       row('language', langPick())),
     group('ways', T('ways'), [...new Set(cfg.routes.map(r => C.NETS[r.split(':')[0]].short))].join(', '), h('p', { class:'hint' }, T('waysHint')),
       h('div', {}, C.ROUTES.map(r => h('label', { class:'tick' }, h('input', { type:'checkbox', checked: cfg.routes.includes(r), onchange: e => setWay(r, e.target) }), h('span', {}, way(r))))),
-      cfg.routes.length > 1 ? row('best', h('select', { class:'field', onchange: e => { cfg.first = e.target.value; save(); } }, cfg.routes.filter(r => !isApt(r)).map(r => h('option', { value:r, selected: r === cfg.first }, way(r))))) : null),
+      cfg.routes.length > 1 ? row('best', h('select', { class:'field', onchange: e => { cfg.first = e.target.value; save(); } }, cfg.routes.filter(r => !isOwn(r)).map(r => h('option', { value:r, selected: r === cfg.first }, way(r))))) : null),
     group('goods', T('goods'), (cfg.goods || []).length || '', h('p', { class:'hint' }, T('goodsHint')), h('div', {}, (cfg.goods || []).map((g, i) => h('div', { class:'pair' }, h('span', {}, g.n), h('b', {}, money(g.p, shopCur())), h('button', { type:'button', class:'round small', 'aria-label':T('remove') + ' ' + g.n, onclick: () => { cfg.goods.splice(i, 1); save(); paint(); } }, icon('x'))))),
       h('form', { class:'good-add', onsubmit:addNew }, gn, gp, h('button', { class:'ghost', type:'submit' }, T('add')))),
     group('pin', T('pin'), cfg.pin ? '••••' : '', h('p', { class:'hint' }, T(cfg.pin ? 'pinOn' : 'pinHint')), h('form', { class:'two', onsubmit:newPin }, np, h('button', { class:'ghost', type:'submit' }, T(cfg.pin ? 'pinNew' : 'pinSet'))), pe,
@@ -732,8 +781,8 @@ function viewSettings(){
 }
 async function setWay(r, box){
   const net = r.split(':')[0];
-  if (isApt(r) && !cfg.apt){ box.checked = false; askApt(); return; }
-  if (box.checked && !isApt(r) && !cfg.routes.some(x => x.startsWith(net + ':'))){
+  if (isOwn(r) && !cfg[FAMILY[net].own]){ box.checked = false; askOwn(net); return; }
+  if (box.checked && !isOwn(r) && !cfg.routes.some(x => x.startsWith(net + ':'))){
     /* The same 0x address on another network is the same wallet only if it is an
        ordinary one: a contract there may belong to somebody else. */
     box.disabled = true;
@@ -741,34 +790,34 @@ async function setWay(r, box){
     catch (e) { box.checked = false; toast(T('errNet')); return; } finally { box.disabled = false; }
   }
   const now = C.ROUTES.filter(x => x === r ? box.checked : cfg.routes.includes(x));
-  if (!now.some(x => !isApt(x))){ box.checked = true; return; }             // the code always starts with a way that every wallet knows
+  if (!now.some(x => !isOwn(x))){ box.checked = true; return; }             // the code always starts with a way that every wallet knows
   cfg.routes = now; save(); paint();
 }
-/* The address on Aptos is another one, so it is asked for by itself. */
-function setApt(a){
-  const was = store.get(K.wasApt);
+/* The seller's address on a network of another family. */
+function setOwn(k, a){
+  const f = FAMILY[k], was = store.get(f.was), mine = r => netOf(r) === k;
   if (a){
     if (was && was !== a){ cfg.changed = Date.now(); cfg.changedTo = a; }     // the owner sees a line about it, a new till does not
-    store.set(K.wasApt, a); cfg.apt = a;
-    cfg.routes = C.ROUTES.filter(r => isApt(r) || cfg.routes.includes(r));
-  } else { delete cfg.apt; cfg.routes = cfg.routes.filter(r => !isApt(r)); }
+    store.set(f.was, a); cfg[f.own] = a;
+    cfg.routes = C.ROUTES.filter(r => mine(r) || cfg.routes.includes(r));
+  } else { delete cfg[f.own]; cfg.routes = cfg.routes.filter(r => !mine(r)); }
   save(); closeSheet(); paint();
 }
-function askApt(){
-  let got = null, turn = 0, wait = null;
-  const err = h('p', { class:'hint bad', 'aria-live':'polite' }), box = h('div', { hidden:true }), addr = h('p', { class:'address' }), empty = h('p', { class:'warn', hidden:true }, T('aptNew'));
+function askOwn(k){
+  const f = FAMILY[k], n = C.NETS[k].name; let got = null, turn = 0, wait = null;
+  const err = h('p', { class:'hint bad', 'aria-live':'polite' }), box = h('div', { hidden:true }), addr = h('p', { class:'address' }), empty = h('p', { class:'warn', hidden:true }, T('ownNew'));
   const own = h('input', { type:'checkbox', onchange: () => { go.disabled = !(got && own.checked); } }), go = h('button', { class:'big', type:'submit', disabled:true }, T('add'));
   const check = () => {
-    const raw = input.value.trim(), mine = ++turn; got = C.aptAddress(raw); own.checked = false; go.disabled = true; box.hidden = !got; empty.hidden = true;
-    err.textContent = got || !raw ? '' : T(/^0x[0-9a-f]{40}$/i.test(raw) ? 'aptOther' : 'aptBad');
+    const raw = input.value.trim(), mine = ++turn; got = f.read(raw); own.checked = false; go.disabled = true; box.hidden = !got; empty.hidden = true;
+    err.textContent = got || !raw ? '' : T(/^0x[0-9a-f]{40}$/i.test(raw) ? 'ownOther' : 'ownBad', { n });
     if (!got) return;
     addr.replaceChildren(h('span', {}, got.slice(0, 6)), got.slice(6, -6), h('span', {}, got.slice(-6)));
-    C.aptUsed(got).then(is => { if (mine === turn) empty.hidden = is; }).catch(() => {});
+    f.used(got).then(is => { if (mine === turn) empty.hidden = is; }).catch(() => {});
   };
-  const input = h('input', { type:'text', class:'field', placeholder:'0x…', 'aria-label':T('aptAdd'), autocomplete:'off', autocapitalize:'off', spellcheck:'false', oninput: () => { clearTimeout(wait); wait = setTimeout(check, 350); } });
+  const input = h('input', { type:'text', class:'field', placeholder:f.ph, 'aria-label':T('ownAdd', { n }), autocomplete:'off', autocapitalize:'off', spellcheck:'false', oninput: () => { clearTimeout(wait); wait = setTimeout(check, 350); } });
   box.append(h('p', { class:'label' }, T('s1Found')), addr, empty, h('label', { class:'tick' }, own, h('span', {}, T('s1Own'))));
-  sheet(h('form', { onsubmit: e => { e.preventDefault(); if (got && own.checked) setApt(got); else check(); } },
-    h('h2', {}, T('aptAdd')), h('p', { class:'hint' }, T('aptHow')), input, err, box, go, h('button', { class:'plain', type:'button', onclick:closeSheet }, T('cancel'))));
+  sheet(h('form', { onsubmit: e => { e.preventDefault(); if (got && own.checked) setOwn(k, got); else check(); } },
+    h('h2', {}, T('ownAdd', { n })), h('p', { class:'hint' }, T('ownHow', { n })), input, err, box, go, h('button', { class:'plain', type:'button', onclick:closeSheet }, T('cancel'))));
   input.focus();
 }
 
@@ -853,7 +902,7 @@ document.addEventListener('pointerdown', () => { wakeSound(); awake(); }, { once
 const toShop = HOME && /^\/shop\/?$/.test(location.pathname);
 if (cfg){
   const open = store.json(K.open, null);
-  if (open && open.id && open.routes && open.to === cfg.address && Date.now() - open.at < 24 * HOUR){ sale = open; show('wait'); watch(300); } else { store.del(K.open); show('till'); if (toShop) openShop(); else if (standNow) openStand(); }
+  if (open && open.id && open.routes && open.to === cfg.address && Date.now() - open.at < 24 * HOUR){ sale = open; show('wait'); watch(300); if (!sale.seen) lend(sale); } else { store.del(K.open); show('till'); if (toShop) openShop(); else if (standNow) openStand(); }
   if (cfg.name) C.resolveName(cfg.name).then(a => { if (a && a !== cfg.address){ movedName = true; if (screen === 'till') paint(); } }).catch(() => {});
   loadRates();
 } else if (toShop) openShop(); else show('s1');
@@ -864,6 +913,6 @@ window.addEventListener('storage', e => {
   if (e.key === K.cfg && !demo && screen !== 'wait'){ cfg = readCfg(); if (!cfg) show('s1'); else if (!screen.startsWith('s1')) paint(); }
 });
 let beat = 0;
-setInterval(() => { if (++beat % (screen === 'stand' ? 2 : 3) === 0) freshen(); }, 4000);          // every 8 seconds with the reusable code on the screen, every 12 otherwise
+setInterval(() => { if (++beat % (['stand', 'wait'].includes(screen) ? 2 : 3) === 0) freshen(); }, 4000);          // every 8 seconds while somebody is paying, every 12 otherwise
 setInterval(loadRates, HOUR); setInterval(checkLeft, 20000); setTimeout(checkLeft, 4000); awake(); updates();
 })();

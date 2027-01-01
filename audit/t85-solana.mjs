@@ -10,7 +10,7 @@ import { createRequire } from 'node:module';
 import { boot, reporter } from './boot.mjs';
 const require = createRequire(import.meta.url);
 const nacl = require('/home/claude/apk/www/lib/nacl-fast.min.js');
-const SOL = new Function(fs.readFileSync('/home/claude/sol/solcore.js', 'utf8') + '; return SOL;')();
+const SOL = new Function(fs.readFileSync(new URL('../solana/solcore.js', import.meta.url), 'utf8') + '; return SOL;')();
 const R = reporter();
 const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 const TREASURY = 'Ew2cTsGyPv7pmn6CyLzV1X1K8A6nBWvJvmkvMY1sM4KU';

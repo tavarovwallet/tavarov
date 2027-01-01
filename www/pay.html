@@ -1751,18 +1751,24 @@ function readTill(){
      том же списке), 1–5 сумма в центах, дальше имя магазина.
    Незнакомый бит — способ оплаты, которого эта страница не знает: не
    гадаем, код не принимаем. */
-const K_ROUTES = [['bnb','USDT'], ['bnb','USDC'], ['eth','USDT'], ['eth','USDC'], ['base','USDC'], ['xlayer','USDT'], ['xlayer','USDC'], ['aptos','USDT'], ['aptos','USDC']];
+const K_ROUTES = [['bnb','USDT'], ['bnb','USDC'], ['eth','USDT'], ['eth','USDC'], ['base','USDC'], ['xlayer','USDT'], ['xlayer','USDC'], ['aptos','USDT'], ['aptos','USDC'], ['solana','USDT'], ['solana','USDC']];
 let counter = null;
 /* Код кассы с 31 декабря 2026: #pay=tavarov:pay?m=…&net=…&cur=…&amt=…&inv=…
    — тот вид, который сканер NoN Wallet понимает с версии 1.1.0, плюс поля для
    этой страницы: w — способы оплаты (биты по списку выше), t — «действует до»
    (секунды, по основанию 36), name — магазин, а с 1 января 2027 и ap — адрес
-   магазина в Aptos (32 байта, base64url): у Aptos адреса свои. Собирает
-   till/www/core.js, counterLink. Разбираем так же, как приложение: строка
-   раскодируется дважды.
+   магазина в Aptos, s — в Solana: у этих сетей адреса свои. Адрес — 32 байта в
+   base64url или одним числом из 78 цифр; у Solana всегда числом, а перед ним
+   цифра, какие монеты: 1 — USDT, 2 — USDC, 3 — обе (в w эти два способа не
+   помещаются, почему — в till/www/core.js, counterLink, где код и собирают).
+   Разбираем так же, как приложение: строка раскодируется дважды.
    Многоразовый код кассы (1.01.2027) — та же строка без amt, inv и t: её
-   печатают один раз, а сумму вводит покупатель. Номер счёта придумывает эта
-   страница; по хвосту «тридцать нулей и 01» касса узнаёт такую оплату. */
+   печатают один раз. Если на кассе сейчас открыта продажа, сумму и номер счёта
+   даёт она (c — номер кассы, askCounter ниже). Иначе сумму вводит покупатель, а
+   номер придумывает эта страница; по хвосту «тридцать нулей и 01» касса узнаёт
+   такую оплату. */
+const numAddr = d => { const h = BigInt(d).toString(16).padStart(64, '0'); return h.length === 64 ? '0x' + h : ''; };
+const solFromNum = d => { try{ const a = SOL.b58enc(Uint8Array.from(numAddr(d).slice(2).match(/../g), x => parseInt(x, 16))); return SOL.isAddress(a) ? a : null; } catch(e){ return null; } };
 function lineFields(){
   if (location.hash.indexOf('#pay=') !== 0) return null;
   try{
@@ -1776,16 +1782,17 @@ function readCounterLine(){
   const o = lineFields();
   if (!o) return null;
   try{
-    const mask = /^\d{1,3}$/.test(o.w || '') ? Number(o.w) : 0, first = K_ROUTES.find(r => r[0] === o.net && r[1] === o.cur);
+    const w = /^\d{1,3}$/.test(o.w || '') ? Number(o.w) : 0, first = K_ROUTES.find(r => r[0] === o.net && r[1] === o.cur);
     const open = o.inv === undefined && o.t === undefined;
-    if (!mask || (mask >> K_ROUTES.length) || !first || !/^0x[0-9a-f]{40}$/i.test(o.m || '')) return null;
+    if (!w || (w >> 9) || !first || !/^0x[0-9a-f]{40}$/i.test(o.m || '')) return null;
     if (!(open && o.amt === undefined) && (!/^\d{1,9}\.\d\d$/.test(o.amt || '') || !(parseFloat(o.amt) > 0))) return null;
     if (!open && (!/^0x[0-9a-f]{64}$/i.test(o.inv || '') || !/^[0-9a-z]{6,7}$/.test(o.t || ''))) return null;
-    const apt = /^[\w-]{43}$/.test(o.ap || '') ? aptAddr('0x' + Array.from(atob(o.ap.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0).toString(16).padStart(2, '0')).join('')) : null;
-    const routes = K_ROUTES.filter((r, i) => mask & (1 << i)).filter(r => KNOWN_NETS.includes(r[0]) && (r[0] !== 'aptos' || apt));
-    if (!routes.includes(first) || first[0] === 'aptos') return null;
-    if (open) return { open, line: location.hash.slice(1), m: o.m.toLowerCase(), apt, routes, first, a: o.amt || '', n: cleanName(o.name || '').slice(0, 64) };
-    return { m: o.m.toLowerCase(), apt, h: o.inv.toLowerCase(), o: o.inv.slice(28, 34).toUpperCase(), routes, first, a: o.amt, t: parseInt(o.t, 36), n: cleanName(o.name || '').slice(0, 64) };
+    const apt = /^\d{78}$/.test(o.ap || '') ? aptAddr(numAddr(o.ap)) : /^[\w-]{43}$/.test(o.ap || '') ? aptAddr('0x' + Array.from(atob(o.ap.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0).toString(16).padStart(2, '0')).join('')) : null;
+    const sol = /^[123]\d{78}$/.test(o.s || '') ? solFromNum(o.s.slice(1)) : null, mask = w | (sol ? Number(o.s[0]) << 9 : 0), own = { aptos: apt, solana: sol };
+    const routes = K_ROUTES.filter((r, i) => mask & (1 << i)).filter(r => KNOWN_NETS.includes(r[0]) && (!(r[0] in own) || own[r[0]]));
+    if (!routes.includes(first) || first[0] in own) return null;
+    if (open) return { open, chan: /^[A-Z2-7]{16}$/.test(o.c || '') ? o.c : '', line: location.hash.slice(1), m: o.m.toLowerCase(), apt, sol, routes, first, a: o.amt || '', n: cleanName(o.name || '').slice(0, 64) };
+    return { m: o.m.toLowerCase(), apt, sol, h: o.inv.toLowerCase(), o: o.inv.slice(28, 34).toUpperCase(), routes, first, a: o.amt, t: parseInt(o.t, 36), n: cleanName(o.name || '').slice(0, 64) };
   } catch(e){ return null; }
 }
 /* Короткий код обычного счёта (shortCode ниже): та же строка без w — сеть и
@@ -1822,7 +1829,7 @@ function readCounter(){
 }
 /* Из кода кассы — обычный счёт в одной сети. Дальше всё как по ссылке. */
 function counterInv(r){
-  return { m: r[0] === 'aptos' ? counter.apt : counter.m, a: counter.a, c: r[1], o: counter.o, n: counter.n, i: '', net: r[0], t: counter.t, h: counter.h, w: null, r: null };
+  return { m: r[0] === 'aptos' ? counter.apt : r[0] === 'solana' ? counter.sol : counter.m, a: counter.a, c: r[1], o: counter.o, n: counter.n, i: '', net: r[0], t: counter.t, h: counter.h, w: null, r: null };
 }
 const ROUTE_KEY = 'tavarov.pay.route', SUM_KEY = 'tavarov.pay.sum';
 /* «5», «5,5», «05.50» — это «5.00», «5.50», «5.50». Всё прочее — не сумма. */
@@ -1834,6 +1841,29 @@ function openId(){
   const b = new Uint8Array(16); crypto.getRandomValues(b);
   return '0x' + Array.from(b, x => x.toString(16).padStart(2, '0')).join('') + '0'.repeat(30) + '01';
 }
+/* Сумма с кассы. Пока на кассе открыта продажа, наш сервер по номеру из кода
+   отдаёт её сумму и номер счёта (functions/api/stand.js), и покупателю остаётся
+   выбрать, чем платить. Адрес магазина — всегда из самого кода. Спрашиваем, пока
+   он не выбрал: сумму могли назвать позже или поправить. Молчит — он введёт её
+   сам, как раньше. Поле для суммы показываем после первого ответа, чтобы оно не
+   мелькало перед теми, у кого сумма уже есть. */
+let askT = null, asks = 0;
+async function askCounter(){
+  clearTimeout(askT);
+  if (inv || !counter || !counter.chan || ++asks > 400) return;
+  const ctl = new AbortController(), stop = setTimeout(() => ctl.abort(), 6000);
+  if (!document.hidden) try{
+    const r = await fetch('/api/stand?c=' + counter.chan, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal }), d = r.ok ? await r.json() : {};
+    if (!inv && d.i !== counter.h && /^0x[0-9a-f]{32}0{32}$/.test(d.i || '') && /^\d{1,9}\.\d\d$/.test(d.a || '') && parseFloat(d.a) > 0){
+      Object.assign(counter, { due: true, a: d.a, h: d.i, o: d.i.slice(28, 34).toUpperCase(), t: Math.floor(Date.now() / 1000) + 900 }); startPick();
+    }
+  } catch(e){}
+  clearTimeout(stop);
+  if (inv) return;
+  $('pickAsk').style.visibility = '';
+  askT = setTimeout(askCounter, asks < 60 ? 2000 : 5000);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && asks) askCounter(); });
 function startPick(){
   document.title = counter.a || counter.n ? t('titlePay', counter.a || counter.n) : t('title');
   $('main').classList.add('hidden');
@@ -1850,6 +1880,10 @@ function startPick(){
     f.oninput = () => $('pickAsk').classList.remove('bad');
     f.onkeydown = e => { if (e.key === 'Enter') pickRoute(counter.first); };
     if (!matchMedia('(pointer:coarse)').matches) f.focus();
+    if (counter.chan && !asks){
+      $('pickAsk').style.visibility = 'hidden'; setTimeout(() => { $('pickAsk').style.visibility = ''; }, 1200);
+      askCounter();
+    }
   }
   let last = null;
   try{ last = localStorage.getItem(ROUTE_KEY); } catch(e){}
@@ -1863,7 +1897,7 @@ function startPick(){
     const box = $('pickNets'); box.textContent = '';
     list.forEach(r => { const b = document.createElement('button'); b.type = 'button'; way(b, r); box.appendChild(b); });
   };
-  draw(aptWalletsHere().length ? 'aptos' : null);
+  draw(aptWalletsHere().length ? 'aptos' : solProvider() && !window.ethereum ? 'solana' : null);
   try{
     if (window.ethereum && window.ethereum.request) window.ethereum.request({ method: 'eth_chainId' }).then(id => {
       const here = Object.keys(CHAIN_IDS).find(k => CHAIN_IDS[k] === parseInt(id, 16));
@@ -1875,7 +1909,7 @@ function pickRoute(r){
   if (counter.open){
     const a = $('pickAsk').classList.contains('hidden') ? counter.a : typedSum($('pickInput').value);
     if (!a){ $('pickAsk').classList.add('bad'); $('pickInput').focus(); return; }
-    counter.a = a; counter.h = openId(); counter.o = counter.h.slice(28, 34).toUpperCase();
+    if (!counter.due){ counter.a = a; counter.h = openId(); counter.o = counter.h.slice(28, 34).toUpperCase(); }
   }
   try{ localStorage.setItem(ROUTE_KEY, r.join(':')); } catch(e){}
   $('pickCard').classList.add('hidden');
@@ -1889,7 +1923,7 @@ function pickRoute(r){
 }
 $('pickAgain').onclick = () => {
   if (!counter || !counter.open){ location.reload(); return; }
-  try{ sessionStorage.setItem(SUM_KEY, counter.a); } catch(e){}
+  if (!counter.due) try{ sessionStorage.setItem(SUM_KEY, counter.a); } catch(e){}
   location.replace(location.pathname + '#' + counter.line);        // смена адреса открывает страницу заново (hashchange ниже)
 };
 
