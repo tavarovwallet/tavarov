@@ -2,7 +2,7 @@
    The till's own files only: nodes and exchange rates always go to the network.
    scripts/till.py puts the version in, made from the files themselves. */
 'use strict';
-const CACHE = 'till-70dc17bd7857';
+const CACHE = 'till-4aec0993244d';
 const FILES = ['./', 'till.css', 'core.js', 'words.js', 'app.js', 'lib/qrcode.min.js', 'lib/card.js', 'lib/solcore.js', 'manifest.json', 'mark.svg', 'icon-192.png',
   'fonts/manrope-latin.woff2', 'fonts/manrope-latin-ext.woff2', 'fonts/manrope-cyrillic.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache:'reload' }))))));

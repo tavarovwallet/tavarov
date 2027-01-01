@@ -209,6 +209,7 @@ function viewFirst(){
       if (before && before !== cfg.address) {
         cfg.changed = Date.now(); cfg.changedTo = cfg.address;
         owns.forEach(f => delete cfg[f.own]); cfg.routes = cfg.routes.filter(r => !isOwn(r));       // another wallet has other addresses there too
+        delete cfg.key; delete cfg.chan;                                                         // the codes on paper lead to the old address: no amounts for them
         if (!cfg.routes.some(r => r.startsWith('bnb:'))) cfg.routes = FIRST_ROUTES; }
       store.set(K.was, cfg.address); movedName = false; save(); show(first ? 's2' : 'set'); } },
     h('h1', {}, T('s1Title')), h('p', { class:'lead' }, T('s1Sub')), input, status, box, go,
@@ -405,7 +406,7 @@ async function split(s, n){
 }
 function finish(s, more){
   clearTimeout(loopT); store.del(K.open); sale = null; typed = ''; cart = [];
-  if (!s.demo && cfg && cfg.key){ standUsed(); if (!s.seen) lend(null); }
+  if (!s.demo && cfg && cfg.key){ standUsed(); lend(null); }
   last = enter(s, more); chime(); show('paid');
   if (conf().autoPrint && !s.demo) printReceipt(last);
 }

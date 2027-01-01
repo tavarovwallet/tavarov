@@ -1897,9 +1897,10 @@ function startPick(){
     const box = $('pickNets'); box.textContent = '';
     list.forEach(r => { const b = document.createElement('button'); b.type = 'button'; way(b, r); box.appendChild(b); });
   };
-  draw(aptWalletsHere().length ? 'aptos' : solProvider() && !window.ethereum ? 'solana' : null);
+  const solFirst = (window.phantom && window.phantom.solana) || (solProvider() && !window.ethereum);      // у Phantom есть и Ethereum, но доллары в нём чаще в Solana
+  draw(aptWalletsHere().length ? 'aptos' : solFirst ? 'solana' : null);
   try{
-    if (window.ethereum && window.ethereum.request) window.ethereum.request({ method: 'eth_chainId' }).then(id => {
+    if (!solFirst && window.ethereum && window.ethereum.request) window.ethereum.request({ method: 'eth_chainId' }).then(id => {
       const here = Object.keys(CHAIN_IDS).find(k => CHAIN_IDS[k] === parseInt(id, 16));
       if (here && !inv) draw(here);
     }).catch(() => {});
