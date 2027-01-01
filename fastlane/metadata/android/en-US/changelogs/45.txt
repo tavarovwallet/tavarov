@@ -1,0 +1,1 @@
+Scan the printed code at a till, and the amount the cashier has typed appears by itself. You only choose the network and the coin. Solana now works at the online till too.

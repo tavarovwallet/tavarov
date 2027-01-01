@@ -2143,9 +2143,14 @@ async function solPayInjected(){
     const msg = raw.slice(1 + 64);
     if (std){
       /* Стандарт: вся операция байтами (подпись пустая — её поставит кошелёк). */
-      const f = std.features['solana:signAndSendTransaction'];
+      const f = std.features['solana:signAndSendTransaction'], send = tx => f.signAndSendTransaction({ account: acc, transaction: tx, chain: 'solana:mainnet' });
+      /* Trust Wallet'у сразу отдаём операцию в формате v0 (1.01.2027): прежний
+         формат он не подписывает (почему — ниже), и первая попытка у людей
+         срывалась. Второй раз ему не предлагаем ничего: по чужой ошибке не
+         видно, не ушли ли деньги. */
+      const trust = /^trust/i.test(String(std.name || ''));
       try{
-        await f.signAndSendTransaction({ account: acc, transaction: raw, chain: 'solana:mainnet' });
+        await send(trust ? solV0(msg) : raw);
       } catch(e1){
         /* Trust Wallet на iPhone (8.10.2026) разбирает байты как VersionedTransaction,
            а для операции старого формата (legacy) потом зовёт у неё
@@ -2153,8 +2158,8 @@ async function solPayInjected(){
            function». Ошибка случается ДО подписи, поэтому повтор безопасен:
            отдаём ту же операцию в формате v0 — его Trust подписывает через
            message.serialize(). Отмену пользователем и прочие отказы не повторяем. */
-        if (!/serializeMessage/i.test(String(e1 && e1.message || e1))) throw e1;
-        await f.signAndSendTransaction({ account: acc, transaction: solV0(msg), chain: 'solana:mainnet' });
+        if (trust || !/serializeMessage/i.test(String(e1 && e1.message || e1))) throw e1;
+        await send(solV0(msg));
       }
     } else if (p.isPhantom && typeof p.request === 'function'){
       await p.request({ method: 'signAndSendTransaction', params: { message: SOL.b58enc(msg) } });

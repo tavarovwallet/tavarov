@@ -88,10 +88,26 @@ const msg = Buffer.from(lastTx, 'base64').slice(65);
 ok('кошельку отдано ровно это сообщение (base58) на подпись и отправку', req.length === 1 && req[0].method === 'signAndSendTransaction' && Buffer.from(SOL.b58dec(req[0].params.message)).equals(msg), JSON.stringify(req).slice(0, 120));
 ok('ошибки не показано', !(await vis(pg, 'solPayErr')), await pg.textContent('#solPayErr'));
 ok('плательщик запомнен — «оплачено» будет своим', await pg.evaluate(b => inv.payer === b, BUYER));
-await pg.evaluate(() => { window.phantom.solana.request = async () => { throw new Error('User rejected the request.'); }; });
+ok('ушло — второй раз нажать нельзя', await pg.evaluate(() => document.getElementById('solPayHere').disabled));
+await pg.reload(); await pg.waitForTimeout(700); await pg.evaluate(() => { window.phantom.solana.request = async () => { throw new Error('User rejected the request.'); }; });
 await pg.click('#solPayHere'); await pg.waitForTimeout(700);
 ok('отказ в кошельке — сказано словами', await vis(pg, 'solPayErr') && /User rejected/.test(await pg.textContent('#solPayErr')), await pg.textContent('#solPayErr'));
 await ctx.close();
+
+// ---- внутри Trust Wallet и Solflare (Wallet Standard) ----
+for (const [name, old, want] of [['Trust Wallet', true, ['v0']], ['Solflare', false, ['legacy']], ['Другой, как Trust', true, ['legacy', 'v0']]]){
+  ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx.addInitScript(([buyer, name, old]) => { window.__got = []; const acc = { address: buyer, chains: ['solana:mainnet'], features: [] };
+    const w = { version: '1.0.0', name, icon: 'data:,', chains: ['solana:mainnet'], accounts: [acc], features: { 'standard:connect': { version: '1.0.0', connect: async () => ({ accounts: [acc] }) },
+      'solana:signAndSendTransaction': { version: '1.0.0', supportedTransactionVersions: ['legacy', 0], signAndSendTransaction: async o => { const v0 = o.transaction[65] === 0x80; window.__got.push([v0 ? 'v0' : 'legacy', Array.from(o.transaction)]); if (old && !v0) throw new Error('e.serializeMessage is not a function'); if (window.__no) throw new Error('User rejected'); return [{ signature: new Uint8Array(64) }]; } } } };
+    window.addEventListener('wallet-standard:app-ready', e => e.detail.register(w)); }, [BUYER, name, old]);
+  pg = await ctx.newPage(); pg.on('pageerror', e => errs.push(e.message)); await pg.goto(URL0); await pg.waitForTimeout(700);
+  if (name === 'Trust Wallet'){ await pg.evaluate(() => { window.__no = true; }); await pg.click('#solPayHere'); await pg.waitForTimeout(700); ok('Trust: отказ — сказано словами, второго окна с подписью нет', (await pg.evaluate(() => window.__got.length)) === 1 && /User rejected/.test(await pg.textContent('#solPayErr'))); await pg.evaluate(() => { window.__no = false; window.__got = []; }); }
+  await pg.click('#solPayHere'); await pg.waitForTimeout(800); const got = await pg.evaluate(() => window.__got), m = Buffer.from(lastTx, 'base64').slice(65), last = Buffer.from(got.at(-1)[1]);
+  ok(name + ': формат операции — ' + want.join(', потом '), JSON.stringify(got.map(x => x[0])) === JSON.stringify(want), JSON.stringify(got.map(x => x[0])));
+  ok(name + ': внутри ровно та операция, что собрал сервер', want.at(-1) === 'v0' ? last.slice(66, 66 + m.length).equals(m) && last.length === 65 + m.length + 2 && last.at(-1) === 0 : last.slice(65).equals(m), last.length + ' ' + m.length);
+  ok(name + ': ушло, кнопка больше не нажимается', !(await vis(pg, 'solPayErr')) && await pg.evaluate(() => document.getElementById('solPayHere').disabled)); await ctx.close();
+}
 
 // ---- счёт не в Solana ----
 ctx = await browser.newContext(); pg = await ctx.newPage(); pg.on('pageerror', e => errs.push(e.message));

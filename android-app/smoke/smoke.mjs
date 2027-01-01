@@ -127,6 +127,16 @@ try {
   check('the typed amount and the number stay after a change of the network', f.net === 'aptos' && f.to === SHOPA && f.amt === '3.5' && f.inv === was, JSON.stringify(f));
   await js(`reviewSend();0`); await wait(800); await shot('reusable-code-review');
   check('and it goes to the last look', await js(`!!(pendingSend&&pendingSend.amount==='3.5'&&pendingSend.merchant)`)); await js('cancelSend();0');
+  // The same kind of code while the till has a sale open: its amount and its number come from our server by themselves
+  // (here the answer is made up, the phone has no internet), and Solana is one more network to choose.
+  const SHOPS = 'GmaDrppBC7P5ARKV8g3djiwP89vz1jLK23V2GBjuAEGB', sale2 = TILL.newId(), chan = 'ABCDEFGH23456723';
+  await js(`(()=>{window.__asked=[];const f=window.fetch;window.fetch=(u,o)=>{if(!String(u).includes('/api/stand'))return f(u,o);window.__asked.push(String(u));return Promise.resolve(new Response(JSON.stringify({a:'0.10',i:'${sale2}',left:800})));};switchNetwork('bnb')})();0`); await wait(1200);
+  await js(`setTab('pay');setPayMode('buy');applyScannedPayment(${JSON.stringify(TILL.counterLink({ to: SHOP, apt: SHOPA, sol: SHOPS, routes: TILL.ROUTES, first: 'bnb:USDT', name: 'Coffee', c: chan }))});0`); await wait(2500); await shot('printed-code'); f = await form();
+  check('the printed code: the amount of the till is there by itself', f.net === 'bnb' && f.to === SHOP && f.amt === '0.10' && f.inv === sale2 && /Solana/.test(f.say) && !/enter it yourself/.test(f.say), JSON.stringify(f));
+  check('our server is asked by its full address, with the number of the counter only', (await js('window.__asked[0]')) === 'https://wallet.tavarov.com/api/stand?c=' + chan, await js('JSON.stringify(window.__asked)'));
+  await js(`switchNetwork('solana');0`); await wait(1500); await shot('printed-code-solana'); f = await form();
+  check('on Solana: the address of Solana, the same sale', f.net === 'solana' && f.to === SHOPS && f.amt === '0.10' && f.inv === sale2 && !f.back, JSON.stringify(f));
+  await js(`clearScannedPaymentFields();switchNetwork('bnb');0`); await wait(800);
   await js(`(()=>{const e=document.getElementById('sendTo');e.value='';sendToInput(e);document.getElementById('sendAmount').value='';setTab('wallet');})()`); await wait(600);
   // the scanner asks for the camera
   await js(`document.getElementById('quickScan').click()`); await wait(3000); await shot('camera-question');

@@ -1,0 +1,1 @@
+Pindai kode cetak di kasir, dan jumlah yang diketik kasir muncul sendiri. Anda tinggal memilih jaringan dan koin. Solana kini juga bisa dipakai di kasir online.
