@@ -1,0 +1,270 @@
+01-01 18:27:41.554   523   552 I ActivityManager: Start proc 2998:com.google.android.webview:webview_service/u0a134 for service {com.google.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
+01-01 18:27:43.040  1788  2356 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:27:44.462  3047  3220 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+01-01 18:27:44.638   523   552 I ActivityManager: Start proc 3253:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {com.tavarov.wallet/org.chromium.content.app.SandboxedProcessService0:0}
+01-01 18:27:44.788  3047  3047 D Capacitor: Starting BridgeActivity
+01-01 18:27:44.806  1788  2356 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:27:44.807  3047  3047 D Capacitor: Registering plugin instance: CapacitorCookies
+01-01 18:27:44.809  1788  2356 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:27:44.812  3047  3047 D Capacitor: Registering plugin instance: WebView
+01-01 18:27:44.814  3047  3047 D Capacitor: Registering plugin instance: CapacitorHttp
+01-01 18:27:44.820  3047  3047 D Capacitor: Registering plugin instance: NonShare
+01-01 18:27:44.823  3047  3047 D Capacitor: Registering plugin instance: NonBars
+01-01 18:27:44.827  3047  3047 D Capacitor: Registering plugin instance: NativeBiometric
+01-01 18:27:44.864  3047  3047 E Capacitor: Unable to read public/cordova.js file, Cordova plugins will not work
+01-01 18:27:44.872  3047  3047 W Capacitor: Unable to read file at path public/plugins
+01-01 18:27:44.873  3047  3047 E Capacitor: Unable to read public/cordova_plugins.js file, Cordova plugins will not work
+01-01 18:27:44.879  3047  3047 D Capacitor: Loading app at https://localhost
+01-01 18:27:45.060  3047  3047 D Capacitor: App started
+01-01 18:27:45.090  1788  2356 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:27:45.091  1788  2356 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:27:45.100  3047  3047 D Capacitor: App resumed
+01-01 18:27:45.255  3047  3220 D Capacitor: Handling local request: https://localhost/
+01-01 18:27:45.380  3253  3253 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+01-01 18:27:46.636  3047  3221 D Capacitor: Handling local request: https://localhost/lib/ethers.umd.min.js
+01-01 18:27:46.654  3047  3222 D Capacitor: Handling local request: https://localhost/lib/nacl-fast.min.js
+01-01 18:27:46.666  3047  3223 D Capacitor: Handling local request: https://localhost/lib/aptcore.js?v=2
+01-01 18:27:46.676  3047  3231 D Capacitor: Handling local request: https://localhost/lib/dna.js?v=3
+01-01 18:27:46.678  3047  3238 D Capacitor: Handling local request: https://localhost/lib/qrcode.min.js
+01-01 18:27:47.243  3047  3221 D Capacitor: Handling local request: https://localhost/lib/qr-scanner.umd.min.js
+01-01 18:27:47.244  3047  3221 D Capacitor: Handling local request: https://localhost/lib/tokens-top.js?v=f119add9c8
+01-01 18:27:47.244  3047  3221 D Capacitor: Handling local request: https://localhost/lib/coin-logos.js?v=73d144a04e
+01-01 18:27:47.303  3047  3222 D Capacitor: Handling local request: https://localhost/creator/bridge.js?v=fbccfdfa0416
+01-01 18:27:48.019  3047  3220 D Capacitor: Handling local request: https://localhost/fonts/manrope-latin.woff2
+01-01 18:27:48.022  3047  3221 D Capacitor: Handling local request: https://localhost/fonts/unbounded-latin.woff2
+01-01 18:27:48.033  3047  3220 D Capacitor: Handling local request: https://localhost/fonts/manrope-cyrillic.woff2
+01-01 18:27:48.785  3047  3220 D Capacitor: Handling local request: https://localhost/creator/core.mjs?v=af131599c2d5
+01-01 18:27:50.548  1788  2334 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:27:50.549  1788  2334 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:27:50.845  1426  3115 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:27:50.991  1788  2334 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:27:50.994  1788  2334 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:27:51.144  3047  3047 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 130632468, pluginId: NativeBiometric, methodName: isAvailable
+01-01 18:27:51.144  3047  3047 V Capacitor: callback: 130632468, pluginId: NativeBiometric, methodName: isAvailable, methodData: {}
+01-01 18:27:51.247  1788  2356 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:27:51.247  1788  2356 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:27:51.363  3047  3047 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 130632469, pluginId: NonBars, methodName: look
+01-01 18:27:51.363  3047  3047 V Capacitor: callback: 130632469, pluginId: NonBars, methodName: look, methodData: {"dark":false,"color":"#F4F4F6"}
+01-01 18:27:51.492  1426  3115 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:27:51.588  3047  3047 I Capacitor/Console: File:  - Line 353 - Msg: undefined
+01-01 18:27:51.719  1788  2356 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:27:51.719  1788  2356 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:28:01.780  1426  1519 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:28:01.781  1426  1519 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:28:01.802  1426  3395 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:28:03.338  3047  3222 D Capacitor: Handling local request: https://localhost/img/coins.webp?v=0e68f8cac0
+01-01 18:28:03.402  3047  3220 D Capacitor: Handling local request: https://localhost/fonts/manrope-latin-ext.woff2
+01-01 18:28:05.331  1426  1519 I HeterodyneSyncScheduler: Scheduling Phenotype for a PhenotypeSyncImmediately(6, org.chromium.net.cronet) one off with window [1, 2] in seconds [CONTEXT service_id=51 ]
+01-01 18:28:05.345  1426  3395 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:28:05.676  1426  3395 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:28:05.777  1426  3395 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:28:06.243  1426  3395 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:28:06.301  1426  3395 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:28:06.419  1426  3395 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:28:06.446  1426  3395 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:28:06.518  1426  3395 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:28:06.520  1426  3395 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:28:06.583  1426  3344 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:28:06.584  1426  3344 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:28:06.639  1426  1501 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:28:06.641  1426  1501 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:28:06.685  1426  1501 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:28:06.688  1426  1501 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:28:12.399  4589  4589 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+01-01 18:28:18.637  3047  3047 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 130632470, pluginId: NonShare, methodName: shareFile
+01-01 18:28:18.638  3047  3047 V Capacitor: callback: 130632470, pluginId: NonShare, methodName: shareFile, methodData: {"name":"tavarov-wallet-2027-01-01.tavarov","text":"{\"v\":1,\"app\":\"NoN Wallet\",\"kdf\":\"PBKDF2-SHA256\",\"iterations\":600000,\"salt\":\"WRIMHy7jahnHEsvCl\/Ysmg==\",\"iv\":\"wWqk69TBGP2dYdAq\",\"data\":\"c99LUDmgouuuLtwelnCBA0RQOvTVjLRli+UetO19LhMiL1gjojVsCOHH\/ap6lhFxqd+eJXiS2+WvvXHUv4Sm+KCikNfIP7HdVsYUgCiStOjjw83VX2S0QX+tRvlch5LJnLptRLlVQ7k+mSfDWuoO+xxptPnOAiK8mAMf13l0hZJ2INRzdaw05RRtCfehOoZxjkM5blL+8KOhVZBi4vRlNjP0UU9XmcL9epmHgmCbHWF4YWEo6NwcvwZ03r6z1VcACllrHh4smTGo2XlhOBgYyVALq9aFXo58GAa+xjpShMD4vgKIPjDnMJ8LPM7hB8Nzg6JsGllYpyMZMYOfefutxanv58jmh3N2z8hzPAbldbsS88zz1GImiBxDJ9\/ZTwOGCYwXEvcuJ618WSsxBIUhgVwgNMtajly09V23AyoZQIKGI+9IXF52nKSo2hWVkMs29jpBmFJbFil8PImWCqORieAhIjaAvQOshxp\/OCch9yMWIxRQa78QKtrYZcppgmUxj98Fp+Dg7AEsyINEk\/GZH8UYeq8P25OMGBpBy96i4I6Pt8f3eOFfa1pH\/oQQcp6Y9QoIRvJyC8Te1tjt\/5NdU5KJ6f6upe\/9AytMQ8j4+7A25qvMEzwY2h8vlMJyc3kHMAcoH1UU4dEFdV0CMwnSwANtfKEATaJ4p7HskVZNSL3aQaBz6IjiRDLhjjC8H8WlrJY5i3dl5oKPGob3vxLijrRl7bPIAtCJXCtb2ZpWNCCMi9Acc1ziUGoHwLRnviJtRGZ2E4uslFl8va\/q9E+XHtzHFa\/RJmK4\/u3F1CGl0RfSwp7onzQxSRgCYaAzrjqY0NBGvD75J5IJgr4u3wnI1dgCoGK7dMFXHyLAKfhHwiLTLmMPV07X\/ZhyPgG45RWlcuelxm5KhLYOacfHdGvjinAmhuySHBgpfJZddSEoUEd\/jCVKe91vOLOtSlhqJbaagdXUwaj8cWdrPdO\/nYmjjjqxsEoI9RRIa3FA4HcKBCIJXA7zz6NQUUP\/dmVDJzEYM96E1iahaJ+TFhKqnzSDlUbkO3EUCH8i7UepDx566GO87i1+YTXxy+V8fXD8Rq2vjnKqeLJujGPcoLg1IRiCS31BTLd8xBgHJj9l2GXXf06wr+4J\",\"createdAt\":\"2027-01-01T18:28:03.287Z\"}","title":"NoN Wallet"}
+01-01 18:28:18.667  3047  3047 D Capacitor: App paused
+01-01 18:28:23.827  3047  3047 D Capacitor: Unable to find a Capacitor plugin to handle requestCode, trying Cordova plugins 1201232100
+01-01 18:28:23.831  3047  3047 D Capacitor: App resumed
+01-01 18:28:45.170  3047  3047 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 130632471, pluginId: NonBars, methodName: look
+01-01 18:28:45.170  3047  3047 V Capacitor: callback: 130632471, pluginId: NonBars, methodName: look, methodData: {"dark":true,"color":"#08080A"}
+01-01 18:28:45.472  3047  3047 I Capacitor/Console: File:  - Line 353 - Msg: undefined
+01-01 18:28:48.788  3047  3047 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 130632472, pluginId: NonBars, methodName: look
+01-01 18:28:48.788  3047  3047 V Capacitor: callback: 130632472, pluginId: NonBars, methodName: look, methodData: {"dark":false,"color":"#F4F4F6"}
+01-01 18:28:49.226  3047  3047 I Capacitor/Console: File:  - Line 353 - Msg: undefined
+01-01 18:29:17.456  3047  3321 E cr_VideoCapture: 	at Dw0.i(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:15)
+01-01 18:29:17.456  3047  3321 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.isLegacyOrDeprecatedDevice(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:1)
+01-01 18:29:17.456  3047  3321 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.getDeviceName(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:1)
+01-01 18:29:17.483  3047  3321 E cr_VideoCapture: 	at Dw0.i(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:15)
+01-01 18:29:17.483  3047  3321 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.isLegacyOrDeprecatedDevice(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:1)
+01-01 18:29:17.483  3047  3321 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.getDeviceId(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:1)
+01-01 18:29:17.484  3047  3321 E cr_VideoCapture: 	at Dw0.i(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:15)
+01-01 18:29:17.484  3047  3321 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.isLegacyOrDeprecatedDevice(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:1)
+01-01 18:29:17.484  3047  3321 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.getCaptureApiType(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:1)
+01-01 18:29:17.486  3047  3321 E cr_VideoCapture: 	at Dw0.i(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:15)
+01-01 18:29:17.486  3047  3321 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.isLegacyOrDeprecatedDevice(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:1)
+01-01 18:29:17.486  3047  3321 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.getFacingMode(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:1)
+01-01 18:29:17.489  3047  3321 E cr_VideoCapture: 	at Dw0.i(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:15)
+01-01 18:29:17.489  3047  3321 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.isLegacyOrDeprecatedDevice(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:1)
+01-01 18:29:17.489  3047  3321 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.isZoomSupported(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:1)
+01-01 18:29:17.491  3047  3321 E cr_VideoCapture: 	at Dw0.i(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:15)
+01-01 18:29:17.491  3047  3321 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.isLegacyOrDeprecatedDevice(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:1)
+01-01 18:29:17.491  3047  3321 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.getDeviceSupportedFormats(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:1)
+01-01 18:29:17.583  1426  1498 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:29:17.596  1426  1498 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:29:17.721  3047  3321 E cr_VideoCapture: 	at Dw0.i(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:15)
+01-01 18:29:17.721  3047  3321 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.isLegacyOrDeprecatedDevice(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:1)
+01-01 18:29:17.721  3047  3321 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.getDeviceName(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:1)
+01-01 18:29:17.732  3047  3321 E cr_VideoCapture: 	at Dw0.i(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:15)
+01-01 18:29:17.732  3047  3321 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.isLegacyOrDeprecatedDevice(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:1)
+01-01 18:29:17.732  3047  3321 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.getDeviceId(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:1)
+01-01 18:29:17.737  3047  3321 E cr_VideoCapture: 	at Dw0.i(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:15)
+01-01 18:29:17.737  3047  3321 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.isLegacyOrDeprecatedDevice(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:1)
+01-01 18:29:17.737  3047  3321 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.getCaptureApiType(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:1)
+01-01 18:29:17.746  3047  3321 E cr_VideoCapture: 	at Dw0.i(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:15)
+01-01 18:29:17.746  3047  3321 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.isLegacyOrDeprecatedDevice(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:1)
+01-01 18:29:17.746  3047  3321 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.getFacingMode(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:1)
+01-01 18:29:17.814  3047  3047 D Capacitor: App paused
+01-01 18:29:19.534  1426  3344 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:29:19.536  1426  3344 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:29:21.360  5139  5139 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+01-01 18:29:23.269  3047  3047 D Capacitor: Unable to find a Capacitor plugin to handle permission requestCode, trying Cordova plugins 1004175428
+01-01 18:29:23.287  3047  3047 D Capacitor: App resumed
+01-01 18:29:23.321  3047  3321 E cr_VideoCapture: 	at Dw0.i(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:15)
+01-01 18:29:23.321  3047  3321 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.isLegacyOrDeprecatedDevice(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:1)
+01-01 18:29:23.321  3047  3321 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.getDeviceName(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:1)
+01-01 18:29:23.330  3047  3321 E cr_VideoCapture: 	at Dw0.i(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:15)
+01-01 18:29:23.330  3047  3321 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.isLegacyOrDeprecatedDevice(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:1)
+01-01 18:29:23.330  3047  3321 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.getDeviceId(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:1)
+01-01 18:29:23.331  3047  3321 E cr_VideoCapture: 	at Dw0.i(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:15)
+01-01 18:29:23.331  3047  3321 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.isLegacyOrDeprecatedDevice(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:1)
+01-01 18:29:23.331  3047  3321 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.getCaptureApiType(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:1)
+01-01 18:29:23.340  3047  3321 E cr_VideoCapture: 	at Dw0.i(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:15)
+01-01 18:29:23.340  3047  3321 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.isLegacyOrDeprecatedDevice(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:1)
+01-01 18:29:23.340  3047  3321 E cr_VideoCapture: 	at org.chromium.media.VideoCaptureFactory.getFacingMode(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:1)
+01-01 18:29:24.340  3047  3047 I Capacitor/Console: File: https://localhost/lib/qr-scanner.umd.min.js - Line 25 - Msg: Scanner error: No QR code found
+01-01 18:29:24.934  3047  3047 I Capacitor/Console: File: https://localhost/lib/qr-scanner.umd.min.js - Line 25 - Msg: Scanner error: No QR code found
+01-01 18:29:25.018  3047  3047 I Capacitor/Console: File: https://localhost/lib/qr-scanner.umd.min.js - Line 25 - Msg: Scanner error: No QR code found
+01-01 18:29:25.200  3047  3047 I Capacitor/Console: File: https://localhost/lib/qr-scanner.umd.min.js - Line 25 - Msg: Scanner error: No QR code found
+01-01 18:29:25.587  3047  3047 I Capacitor/Console: File: https://localhost/lib/qr-scanner.umd.min.js - Line 25 - Msg: Scanner error: No QR code found
+01-01 18:29:25.814  3047  3047 I Capacitor/Console: File: https://localhost/lib/qr-scanner.umd.min.js - Line 25 - Msg: Scanner error: No QR code found
+01-01 18:29:26.047  3047  3047 I Capacitor/Console: File: https://localhost/lib/qr-scanner.umd.min.js - Line 25 - Msg: Scanner error: No QR code found
+01-01 18:29:26.346  3047  3047 I Capacitor/Console: File: https://localhost/lib/qr-scanner.umd.min.js - Line 25 - Msg: Scanner error: No QR code found
+01-01 18:29:26.430  3047  3047 I Capacitor/Console: File: https://localhost/lib/qr-scanner.umd.min.js - Line 25 - Msg: Scanner error: No QR code found
+01-01 18:29:26.670  3047  3047 I Capacitor/Console: File: https://localhost/lib/qr-scanner.umd.min.js - Line 25 - Msg: Scanner error: No QR code found
+01-01 18:29:26.907  3047  3047 I Capacitor/Console: File: https://localhost/lib/qr-scanner.umd.min.js - Line 25 - Msg: Scanner error: No QR code found
+01-01 18:29:27.160  3047  3047 I Capacitor/Console: File: https://localhost/lib/qr-scanner.umd.min.js - Line 25 - Msg: Scanner error: No QR code found
+01-01 18:29:27.750  3047  3047 I Capacitor/Console: File: https://localhost/lib/qr-scanner.umd.min.js - Line 25 - Msg: Scanner error: No QR code found
+01-01 18:29:27.980  3047  3047 I Capacitor/Console: File: https://localhost/lib/qr-scanner.umd.min.js - Line 25 - Msg: Scanner error: No QR code found
+01-01 18:29:28.150  3047  3047 I Capacitor/Console: File: https://localhost/lib/qr-scanner.umd.min.js - Line 25 - Msg: Scanner error: No QR code found
+01-01 18:29:28.644  3047  3047 I Capacitor/Console: File: https://localhost/lib/qr-scanner.umd.min.js - Line 25 - Msg: Scanner error: No QR code found
+01-01 18:29:28.992  3047  3047 I Capacitor/Console: File: https://localhost/lib/qr-scanner.umd.min.js - Line 25 - Msg: Scanner error: No QR code found
+01-01 18:29:29.183  3047  3047 I Capacitor/Console: File: https://localhost/lib/qr-scanner.umd.min.js - Line 25 - Msg: Scanner error: No QR code found
+01-01 18:29:29.343  3047  3047 I Capacitor/Console: File: https://localhost/lib/qr-scanner.umd.min.js - Line 25 - Msg: Scanner error: No QR code found
+01-01 18:29:35.166  1426  3344 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:29:35.170  1426  3344 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:29:44.285  3047  3047 D Capacitor: App paused
+01-01 18:29:45.444  3047  3047 D Capacitor: App stopped
+01-01 18:29:45.445  3047  3047 D Capacitor: Saving instance state!
+01-01 18:29:45.445  3047  3047 E Capacitor: Couldn't save last NonShare's Plugin shareFile call
+01-01 18:29:45.813  1788  2356 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:29:45.813  1788  2356 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:29:45.852  1788  2334 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:29:45.905  3047  3047 D Capacitor: App restarted
+01-01 18:29:45.905  3047  3047 D Capacitor: App started
+01-01 18:29:45.906  3047  3047 D Capacitor: App resumed
+01-01 18:29:48.797   523   647 I ActivityManager: Killing 3253:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a192i0 (adj 0): isolated not needed
+01-01 18:29:49.112  1788  2356 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:29:49.112  1788  2356 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:29:49.248  1788  2356 W A       : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:29:49.901   523   552 I ActivityManager: Start proc 5531:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i1 for  {com.tavarov.wallet/org.chromium.content.app.SandboxedProcessService0:0}
+01-01 18:29:49.902  5492  5528 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+01-01 18:29:49.914  5531  5531 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+01-01 18:29:49.918  5492  5530 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+01-01 18:29:49.968  5492  5492 D Capacitor: Starting BridgeActivity
+01-01 18:29:49.978  5492  5492 D Capacitor: Registering plugin instance: CapacitorCookies
+01-01 18:29:49.980  5492  5492 D Capacitor: Registering plugin instance: WebView
+01-01 18:29:49.981  5492  5492 D Capacitor: Registering plugin instance: CapacitorHttp
+01-01 18:29:49.983  5492  5492 D Capacitor: Registering plugin instance: NonShare
+01-01 18:29:49.984  5492  5492 D Capacitor: Registering plugin instance: NonBars
+01-01 18:29:49.984  5492  5492 D Capacitor: Registering plugin instance: NativeBiometric
+01-01 18:29:50.001  5492  5492 E Capacitor: Unable to read public/cordova.js file, Cordova plugins will not work
+01-01 18:29:50.001  5492  5492 W Capacitor: Unable to read file at path public/plugins
+01-01 18:29:50.002  5492  5492 E Capacitor: Unable to read public/cordova_plugins.js file, Cordova plugins will not work
+01-01 18:29:50.004  5492  5492 D Capacitor: Loading app at https://localhost
+01-01 18:29:50.046  5492  5492 D Capacitor: App started
+01-01 18:29:50.048  5492  5492 D Capacitor: App resumed
+01-01 18:29:50.067  5492  5527 D Capacitor: Handling local request: https://localhost/
+01-01 18:29:50.147  5492  5528 D Capacitor: Handling local request: https://localhost/lib/ethers.umd.min.js
+01-01 18:29:50.180  5492  5532 D Capacitor: Handling local request: https://localhost/lib/aptcore.js?v=2
+01-01 18:29:50.183  5492  5529 D Capacitor: Handling local request: https://localhost/lib/qrcode.min.js
+01-01 18:29:50.183  5492  5530 D Capacitor: Handling local request: https://localhost/lib/qr-scanner.umd.min.js
+01-01 18:29:50.183  5492  5552 D Capacitor: Handling local request: https://localhost/lib/dna.js?v=3
+01-01 18:29:50.185  5492  5527 D Capacitor: Handling local request: https://localhost/lib/nacl-fast.min.js
+01-01 18:29:50.336  5492  5528 D Capacitor: Handling local request: https://localhost/lib/tokens-top.js?v=f119add9c8
+01-01 18:29:50.337  5492  5530 D Capacitor: Handling local request: https://localhost/lib/coin-logos.js?v=73d144a04e
+01-01 18:29:50.347  5492  5527 D Capacitor: Handling local request: https://localhost/creator/bridge.js?v=fbccfdfa0416
+01-01 18:29:50.635  5492  5528 D Capacitor: Handling local request: https://localhost/fonts/manrope-latin.woff2
+01-01 18:29:50.637  5492  5529 D Capacitor: Handling local request: https://localhost/fonts/unbounded-latin.woff2
+01-01 18:29:50.641  5492  5527 D Capacitor: Handling local request: https://localhost/fonts/manrope-cyrillic.woff2
+01-01 18:29:50.683  5492  5492 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 17839438, pluginId: NativeBiometric, methodName: isAvailable
+01-01 18:29:50.684  5492  5492 V Capacitor: callback: 17839438, pluginId: NativeBiometric, methodName: isAvailable, methodData: {}
+01-01 18:29:50.694  5492  5527 D Capacitor: Handling local request: https://localhost/creator/core.mjs?v=af131599c2d5
+01-01 18:29:50.698  5492  5492 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 17839439, pluginId: NonBars, methodName: look
+01-01 18:29:50.698  5492  5492 V Capacitor: callback: 17839439, pluginId: NonBars, methodName: look, methodData: {"dark":false,"color":"#F4F4F6"}
+01-01 18:29:52.433  5492  5492 I Capacitor/Console: File:  - Line 353 - Msg: undefined
+01-01 18:29:56.112   832   866 V WindowManagerShell: Transition requested: android.os.BinderProxy@7a73ffc TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=9 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=com.tavarov.wallet/com.example.multichainwallet.MainActivity } baseActivity=ComponentInfo{com.tavarov.wallet/com.example.multichainwallet.MainActivity} topActivity=ComponentInfo{com.android.chrome/org.chromium.chrome.browser.document.ChromeLauncherActivity} origActivity=null realActivity=ComponentInfo{com.tavarov.wallet/com.example.multichainwallet.MainActivity} numActivities=2 lastActiveTime=175867 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{android.window.IWindowContainerToken$Stub$Proxy@9d3685} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=null topActivityInfo=ActivityInfo{96aecda com.google.android.apps.chrome.IntentDispatcher} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=true isVisible=true isVisibleRequested=true isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+01-01 18:29:56.121  5492  5492 D Capacitor: App paused
+01-01 18:29:56.188   523  2563 I ActivityTaskManager: START u0 {cmp=com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity (has extras)} with LAUNCH_SINGLE_TOP from uid 10149 (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+01-01 18:29:56.243  2735  2735 D MainContentCaptureSession: handleScheduleFlush(act:com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity [state=1 (WAITING_FOR_SERVER), disabled=false], reason=FORCE_FLUSH): not a timeout reason because mDirectServiceInterface is not ready yet
+01-01 18:29:56.258   523  2557 D CoreBackPreview: Window{e4546a7 u0 com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@3c2639f, mPriority=-1, mIsAnimationCallback=false}
+01-01 18:29:56.258   523  2557 D CoreBackPreview: Window{e4546a7 u0 com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@190cec, mPriority=0, mIsAnimationCallback=false}
+01-01 18:29:56.638   523   540 I ActivityTaskManager: Displayed com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity for user 0: +421ms
+01-01 18:29:56.638   523   540 V WindowManager: Sent Transition #19 createdAt=01-01 18:29:56.105 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=9 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=com.tavarov.wallet/com.example.multichainwallet.MainActivity } baseActivity=ComponentInfo{com.tavarov.wallet/com.example.multichainwallet.MainActivity} topActivity=ComponentInfo{com.android.chrome/org.chromium.chrome.browser.document.ChromeLauncherActivity} origActivity=null realActivity=ComponentInfo{com.tavarov.wallet/com.example.multichainwallet.MainActivity} numActivities=2 lastActiveTime=175867 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{RemoteToken{5a69bf4 Task{65b30df #9 type=standard A=10192:com.tavarov.wallet}}} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=null topActivityInfo=ActivityInfo{7fcef69 com.google.android.apps.chrome.IntentDispatcher} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=true isVisible=true isVisibleRequested=true isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+01-01 18:29:56.752  5492  5492 D Capacitor: App stopped
+01-01 18:29:56.757  5492  5492 D Capacitor: Saving instance state!
+01-01 18:29:56.812  2735  5637 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+01-01 18:29:56.822  2735  2735 I chromium: [INFO:policy_logger.cc(142)] :components/enterprise/browser/controller/chrome_browser_cloud_management_controller.cc(272) Deferring CBCM Controller Initialization until it is unblocked.
+01-01 18:29:56.936  2735  2735 D MainContentCaptureSession: Destroying session (ctx=org.chromium.chrome.browser.document.ChromeLauncherActivity@38dd856, id=345884186) with 0 event(s) for pkg:com.android.chrome [state=0 (UNKNOWN), disabled=false]
+01-01 18:29:56.936  2735  2735 D MainContentCaptureSession: Destroying session (ctx=org.chromium.chrome.browser.document.ChromeLauncherActivity@dddeff4, id=1085141305) with 0 event(s) for pkg:com.android.chrome [state=0 (UNKNOWN), disabled=false]
+01-01 18:29:56.954   523   552 I ActivityManager: Start proc 5665:com.android.chrome:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai0 for  {com.android.chrome/org.chromium.content.app.SandboxedProcessService0:0}
+01-01 18:29:57.003   523   552 I ActivityManager: Start proc 5674:com.android.chrome:privileged_process0/u0a149 for service {com.android.chrome/org.chromium.content.app.PrivilegedProcessService0}
+01-01 18:29:57.019  5665  5665 I cr_SplitCompatApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=true processName=com.android.chrome:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0 isIsolated=true
+01-01 18:29:58.094   523   550 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.android.chrome/org.chromium.chrome.browser.quickactionsearchwidget.QuickActionSearchWidgetProvider$QuickActionSearchWidgetProviderSearch} won't be persisted.
+01-01 18:29:58.095   523   550 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.android.chrome/org.chromium.chrome.browser.quickactionsearchwidget.QuickActionSearchWidgetProvider$QuickActionSearchWidgetProviderDino} won't be persisted.
+01-01 18:29:58.095   523   550 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.android.chrome/org.chromium.chrome.browser.searchwidget.SearchWidgetProvider} won't be persisted.
+01-01 18:30:02.304   523   647 I ActivityManager: Killing 5531:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a192i1 (adj 0): isolated not needed
+01-01 18:30:03.138   523   552 I ActivityManager: Start proc 5819:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i2 for  {com.tavarov.wallet/org.chromium.content.app.SandboxedProcessService0:0}
+01-01 18:30:03.153  5788  5831 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+01-01 18:30:03.172  5819  5819 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+01-01 18:30:03.173  5788  5830 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.tavarov.wallet/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+01-01 18:30:03.173  5788  5830 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+01-01 18:30:03.173  5788  5830 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.tavarov.wallet/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+01-01 18:30:03.174  5788  5830 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+01-01 18:30:03.210  5788  5788 D Capacitor: Starting BridgeActivity
+01-01 18:30:03.219  5788  5788 D Capacitor: Registering plugin instance: CapacitorCookies
+01-01 18:30:03.221  5788  5788 D Capacitor: Registering plugin instance: WebView
+01-01 18:30:03.223  5788  5788 D Capacitor: Registering plugin instance: CapacitorHttp
+01-01 18:30:03.225  5788  5788 D Capacitor: Registering plugin instance: NonShare
+01-01 18:30:03.226  5788  5788 D Capacitor: Registering plugin instance: NonBars
+01-01 18:30:03.227  5788  5788 D Capacitor: Registering plugin instance: NativeBiometric
+01-01 18:30:03.244  5788  5788 E Capacitor: Unable to read public/cordova.js file, Cordova plugins will not work
+01-01 18:30:03.245  5788  5788 W Capacitor: Unable to read file at path public/plugins
+01-01 18:30:03.245  5788  5788 E Capacitor: Unable to read public/cordova_plugins.js file, Cordova plugins will not work
+01-01 18:30:03.248  5788  5788 D Capacitor: Loading app at https://localhost
+01-01 18:30:03.272  5788  5788 D Capacitor: App started
+01-01 18:30:03.276  5788  5788 D Capacitor: App resumed
+01-01 18:30:03.294  5788  5830 D Capacitor: Handling local request: https://localhost/
+01-01 18:30:03.440  5788  5840 D Capacitor: Handling local request: https://localhost/lib/ethers.umd.min.js
+01-01 18:30:03.446  5788  5830 D Capacitor: Handling local request: https://localhost/lib/nacl-fast.min.js
+01-01 18:30:03.447  5788  5832 D Capacitor: Handling local request: https://localhost/lib/dna.js?v=3
+01-01 18:30:03.447  5788  5835 D Capacitor: Handling local request: https://localhost/lib/aptcore.js?v=2
+01-01 18:30:03.447  5788  5831 D Capacitor: Handling local request: https://localhost/lib/qrcode.min.js
+01-01 18:30:03.451  5788  5824 D Capacitor: Handling local request: https://localhost/lib/qr-scanner.umd.min.js
+01-01 18:30:03.510  5788  5831 D Capacitor: Handling local request: https://localhost/lib/tokens-top.js?v=f119add9c8
+01-01 18:30:03.510  5788  5831 D Capacitor: Handling local request: https://localhost/lib/coin-logos.js?v=73d144a04e
+01-01 18:30:03.513  5788  5831 D Capacitor: Handling local request: https://localhost/creator/bridge.js?v=fbccfdfa0416
+01-01 18:30:03.680   523  2287 D CoreBackPreview: Window{e4546a7 u0 com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@f3cfd4c, mPriority=-1, mIsAnimationCallback=false}
+01-01 18:30:03.885  5788  5824 D Capacitor: Handling local request: https://localhost/fonts/manrope-latin.woff2
+01-01 18:30:03.887  5788  5830 D Capacitor: Handling local request: https://localhost/fonts/unbounded-latin.woff2
+01-01 18:30:03.890  5788  5830 D Capacitor: Handling local request: https://localhost/fonts/manrope-cyrillic.woff2
+01-01 18:30:03.971  5788  5824 D Capacitor: Handling local request: https://localhost/creator/core.mjs?v=af131599c2d5
+01-01 18:30:05.684  5788  5788 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 109769910, pluginId: NativeBiometric, methodName: isAvailable
+01-01 18:30:05.684  5788  5788 V Capacitor: callback: 109769910, pluginId: NativeBiometric, methodName: isAvailable, methodData: {}
+01-01 18:30:05.723  5788  5788 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 109769911, pluginId: NonBars, methodName: look
+01-01 18:30:05.726  5788  5788 V Capacitor: callback: 109769911, pluginId: NonBars, methodName: look, methodData: {"dark":false,"color":"#F4F4F6"}
+01-01 18:30:05.834  5788  5788 I Capacitor/Console: File:  - Line 353 - Msg: undefined
+01-01 18:30:10.193  1426  3344 W HeterodyneSyncer: 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:30:10.195  1426  3344 E bwfc    : 	at org.chromium.net.impl.CronetUrlRequest.onError(:com.google.android.gms.dynamite_cronetdynamite@231818047@23.18.18 (190800-0):5)
+01-01 18:30:16.600  5788  5824 D Capacitor: Handling local request: https://localhost/img/coins.webp?v=0e68f8cac0
+01-01 18:30:16.613  5788  5824 D Capacitor: Handling local request: https://localhost/fonts/manrope-latin-ext.woff2

@@ -1,0 +1,39 @@
+Android 14, API 34
+Current WebView package (name, version): (com.google.android.webview, 113.0.5672.136)
+UA Mozilla/5.0 (Linux; Android 14; sdk_gphone64_x86_64 Build/UE1A.230829.050; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/113.0.5672.136 Mobile Safari/537.36
+insets top 0px, bottom 0px, window 412x842
+ok   the page opened — NoN Wallet
+ok   version — 1.1.11 / 2027-01-01.4 / native true
+message: The name was not registered yet. You can claim it later in Settings, in the name section.
+ok   a wallet is created
+front topResumedActivity=ActivityRecord{82c8a7e u0 com.android.intentresolver/.ChooserActivity t8}
+ok   back from the share window keeps the app open
+ok   the back button leaves the settings — history
+ok   the till's code fills the payment in — {"net":"bnb","to":"0x5e11e7c0ffee000000000000000000000000beef","amt":"0.10","cur":"USDT","inv":"0x3581754956569474935269347299649900000000000000000000000000000000","say":"Merchant: Coffee. Amount: 0.10 USDT. The register set the amount — check it and press “Review and send”. You can also pay this till on: Base, Aptos — switch the network at the top.","back":false}
+ok   after the change to Aptos the same code is paid there — {"net":"aptos","to":"0x5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a","amt":"0.10","cur":"USDT","inv":"0x3581754956569474935269347299649900000000000000000000000000000000","say":"Merchant: Coffee. Amount: 0.10 USDT. The register set the amount — check it and press “Review and send”. You can also pay this till on: BNB Chain, Base — switch the network at the top.","back":false}
+ok   a network the shop does not take is said in words, with the way back — {"net":"solana","to":"0x5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a","amt":"0.10","cur":"USDT","inv":"0x3581754956569474935269347299649900000000000000000000000000000000","say":"This code cannot be paid on Solana. It can be paid on: BNB Chain, Base, Aptos.Back to Aptos","back":true}
+ok   one tap leads back to the payment — {"net":"aptos","to":"0x5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a","amt":"0.10","cur":"USDT","inv":"0x3581754956569474935269347299649900000000000000000000000000000000","say":"Merchant: Coffee. Amount: 0.10 USDT. The register set the amount — check it and press “Review and send”. You can also pay this till on: BNB Chain, Base — switch the network at the top.","back":false}
+ok   the reusable code asks for the amount — {"net":"bnb","to":"0x5e11e7c0ffee000000000000000000000000beef","amt":"","cur":"USDT","inv":"0xd81e27224be86e82db6331980545847900000000000000000000000000000001","say":"Merchant: Coffee. There is no amount — enter it yourself, as the merchant says. You can also pay this till on: Ethereum, Base, X Layer, Aptos — switch the network at the top.","back":false}
+ok   the typed amount and the number stay after a change of the network — {"net":"aptos","to":"0x5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a","amt":"3.5","cur":"USDT","inv":"0xd81e27224be86e82db6331980545847900000000000000000000000000000001","say":"Merchant: Coffee. There is no amount — enter it yourself, as the merchant says. You can also pay this till on: BNB Chain, Ethereum, Base, X Layer — switch the network at the top.","back":false}
+ok   and it goes to the last look
+ok   the printed code: the amount of the till is there by itself — {"net":"bnb","to":"0x5e11e7c0ffee000000000000000000000000beef","amt":"0.10","cur":"USDT","inv":"0x6278738325414759603941852205705300000000000000000000000000000000","say":"Merchant: Coffee. Amount: 0.10 USDT. The register set the amount — check it and press “Review and send”. You can also pay this till on: Ethereum, Base, X Layer, Aptos, Solana — switch the network at the top.","back":false}
+ok   our server is asked by its full address, with the number of the counter only — ["https://wallet.tavarov.com/api/stand?c=ABCDEFGH23456723","https://wallet.tavarov.com/api/stand?c=ABCDEFGH23456723"]
+ok   on Solana: the address of Solana, the same sale — {"net":"solana","to":"GmaDrppBC7P5ARKV8g3djiwP89vz1jLK23V2GBjuAEGB","amt":"0.10","cur":"USDT","inv":"0x6278738325414759603941852205705300000000000000000000000000000000","say":"Merchant: Coffee. Amount: 0.10 USDT. The register set the amount — check it and press “Review and send”. You can also pay this till on: BNB Chain, Ethereum, Base, X Layer, Aptos — switch the network at the top.","back":false}
+ok   the camera question appears
+bars Appearance=LIGHT_STATUS_BARS LIGHT_NAVIGATION_BARS
+ok   the camera works in the page — 768x1024
+ok   the back button closes the scanner
+ok   the back button walks to the first screen and puts the app away — pay < wallet < pay < pay < pay < pay < wallet < history < cashback < pay < market < wallet
+ok   the wallet is still open after coming back
+ok   after a restart the app asks for the password
+ok   the policy and the terms are linked — https://tavarov.com/privacy.html https://tavarov.com/terms.html https://tavarov.com/privacy.html https://tavarov.com/terms.html
+front topResumedActivity=ActivityRecord{32e7178 u0 com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity t10}
+ok   the policy opens outside the wallet — https://localhost/
+ok   a wallet comes in by its phrase — ok, ok, ok, ok, ok, ok, ok, ok
+ok   the Market tab opens after the import — ok market
+ok   the Pay tab opens after the import — ok pay
+ok   the Partners tab opens after the import — ok cashback
+ok   the History tab opens after the import — ok history
+ok   the Wallet tab opens after the import — ok wallet
+ok   no crash in the system log — 01-01 18:28:12.198  4589  4589 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<< | 01-01 18:28:12.215  4589  4589 I AndroidRuntime: Using default boot image | 01-01 18:28:12.215  4589  4589 I AndroidRuntime: Leaving lock profiling enabled | 01-01 18:28:12.482  4589  4589 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher | 01-01 18:29:21.316  5139  5139 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<< | 01-01 18:29:21.319  5139  5139 I AndroidRuntime: Using default boot image | 01-01 18:29:21.319  5139  5139 I AndroidRuntime: Leaving lock profiling enabled | 01-01 18:29:21.381  5139  5139 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+all checks passed
